@@ -124,7 +124,7 @@ export default function ConfirmDialog({
                             <AlertTriangle className="h-5 w-5" aria-hidden="true" />
                         </span>
                     )}
-                    <div>
+                    <div className="min-w-0 wrap-anywhere">
                         <h2
                             id="confirm-dialog-title"
                             className="text-title font-display uppercase text-neutral-900"

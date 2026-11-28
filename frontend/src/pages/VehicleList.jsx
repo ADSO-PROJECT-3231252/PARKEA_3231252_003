@@ -88,19 +88,19 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
                 </div>
 
                 <div className="grid min-w-0 grid-cols-2 gap-x-8 gap-y-2 lg:grid-cols-[130px_140px_minmax(0,1fr)]">
-                    <div className="lg:col-start-1 lg:row-start-1">
+                    <div className="min-w-0 wrap-anywhere lg:col-start-1 lg:row-start-1">
                         <p className="text-caption text-neutral-600">Marca</p>
                         <p className="text-body font-medium text-neutral-900">{vehicle.brand}</p>
                     </div>
-                    <div className="lg:col-start-2 lg:row-start-1">
+                    <div className="min-w-0 wrap-anywhere lg:col-start-2 lg:row-start-1">
                         <p className="text-caption text-neutral-600">Modelo</p>
                         <p className="text-body font-medium text-neutral-900">{vehicle.model}</p>
                     </div>
-                    <div className="lg:col-start-1 lg:row-start-2">
+                    <div className="min-w-0 wrap-anywhere lg:col-start-1 lg:row-start-2">
                         <p className="text-caption text-neutral-600">Color</p>
                         <p className="text-body font-medium text-neutral-900">{vehicle.color}</p>
                     </div>
-                    <div className="lg:col-start-2 lg:row-start-2">
+                    <div className="min-w-0 wrap-anywhere lg:col-start-2 lg:row-start-2">
                         <p className="text-caption text-neutral-600">Tipo</p>
                         <p className="text-body font-medium text-neutral-900">{typeLabel}</p>
                     </div>
