@@ -298,6 +298,23 @@ describe('Reservation notices before submitting (#305)', () => {
         expect(screen.getAllByText('Esta zona ya no acepta reservas')).toHaveLength(1);
     });
 
+    test('while the zone is read again, the notice already shows and the button stays blocked', async () => {
+        const active = zoneWith([], true);
+        await renderScreen(active);
+        getZone.mockReturnValueOnce(new Promise(() => {}));
+        createReservation.mockRejectedValueOnce({ response: { data: { code: 'ZONE_INACTIVE' } } });
+
+        typeEntry('10:00');
+        typeExit('12:00');
+        const button = screen.getByRole('button', { name: 'Reservar cupo' });
+        fireEvent.submit(button.closest('form'));
+
+        expect(await screen.findByText('Esta zona ya no acepta reservas')).toBeInTheDocument();
+        expect(button).toHaveAttribute('aria-disabled', 'true');
+        fireEvent.submit(button.closest('form'));
+        expect(createReservation).toHaveBeenCalledTimes(1);
+    });
+
     test('a balance reported again on submit shows a single message and link', async () => {
         hasPendingBalance.mockResolvedValue(true);
         createReservation.mockRejectedValueOnce({ response: { data: { code: 'PENDING_BALANCE' } } });
