@@ -1,5 +1,7 @@
+const express = require('express');
 const request = require('supertest');
 const app = require('../src/app');
+const { registerLimiter } = require('../src/middlewares/rateLimit');
 
 // Limits on repeated attempts (card #191). Almost every request here fails in
 // the validators (empty fields), so it never reads the database. Each test
@@ -215,29 +217,113 @@ describe('Sign-up limit (30 created accounts every hour)', () => {
     });
 });
 
-describe('Sign-up conflict limit (#383)', () => {
-    test('counts only 409 responses and blocks the next attempt after 20 conflicts', async () => {
-        const express = require('express');
-        const { registerLimiter } = require('../src/middlewares/rateLimit');
-        const testApp = express();
+// #383: the conflict limit counts only some answers, so this small app has
+// the same limits as the sign-up route and answers with the status each test
+// asks for. Each sign-up has another email, as a script would send them.
+const signUpApp = express();
+signUpApp.set('trust proxy', 1);
+signUpApp.use(express.json());
+signUpApp.post('/register', registerLimiter, (req, res) => {
+    setTimeout(() => res.status(Number(req.query.status)).json({}), Number(req.query.delay ?? 0));
+});
+let signUps = 0;
+const signUp = (ip, status, delay = 0) =>
+    request(signUpApp)
+        .post(`/register?status=${status}&delay=${delay}`)
+        .set('X-Forwarded-For', ip)
+        .send({ email: `persona${++signUps}@correo.test`, documentNumber: String(1000000 + signUps) });
 
-        // Simulate the registration result after the real middleware runs.
-        let registrationStatus = 400;
-        testApp.post('/register', registerLimiter, (_req, res) => {
-            res.sendStatus(registrationStatus);
-        });
+async function signUpTimes(times, ip, status) {
+    const statuses = [];
+    for (let i = 0; i < times; i++) {
+        statuses.push((await signUp(ip, status)).status);
+    }
+    return statuses;
+}
 
-        // Neither a form error nor a created account uses a conflict attempt.
-        await request(testApp).post('/register').expect(400);
-        registrationStatus = 201;
-        await request(testApp).post('/register').expect(201);
+describe('Sign-up conflict limit (20 rejected sign-ups every 15 minutes per network, #383)', () => {
+    afterEach(() => {
+        jest.useRealTimers();
+    });
 
-        registrationStatus = 409;
-        for (let attempt = 1; attempt <= 20; attempt++) {
-            await request(testApp).post('/register').expect(409);
-        }
+    test('after 20 sign-ups rejected with 409, the next one answers 429, also for a new person', async () => {
+        // Arrange
+        const ip = '203.0.113.30';
+        const conflicts = await signUpTimes(20, ip, 409);
 
-        const blocked = await request(testApp).post('/register').expect(429);
-        expect(blocked.body.code).toBe('TOO_MANY_REQUESTS');
+        // Act
+        const res = await signUp(ip, 201);
+
+        // Assert
+        expect(conflicts.every((status) => status === 409)).toBe(true);
+        expect(res.status).toBe(429);
+        expect(res.body).toEqual({ code: 'TOO_MANY_REQUESTS', message: 'Too many attempts. Please try again later' });
+        expect(Number(res.headers['retry-after'])).toBeGreaterThan(890);
+    });
+
+    test('form errors, created accounts and server errors do not count', async () => {
+        // Arrange
+        const ip = '203.0.113.31';
+        await signUpTimes(25, ip, 400);
+        await signUpTimes(25, ip, 201);
+        await signUpTimes(25, ip, 500);
+
+        // Act
+        const conflicts = await signUpTimes(20, ip, 409);
+
+        // Assert
+        expect(conflicts.every((status) => status === 409)).toBe(true);
+    });
+
+    test('another network can still sign up', async () => {
+        // Arrange
+        await signUpTimes(20, '203.0.113.32', 409);
+
+        // Act
+        const res = await signUp('203.0.113.33', 409);
+
+        // Assert
+        expect(res.status).toBe(409);
+    });
+
+    test('the count starts again after 15 minutes', async () => {
+        // Arrange: only the clock is fake, so the requests still run
+        jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
+        const ip = '203.0.113.34';
+        await signUpTimes(20, ip, 409);
+        jest.advanceTimersByTime(15 * 60 * 1000 - 1000);
+        const stillBlocked = await signUp(ip, 409);
+
+        // Act
+        jest.advanceTimersByTime(1000);
+        const res = await signUp(ip, 409);
+
+        // Assert
+        expect(stillBlocked.status).toBe(429);
+        expect(res.status).toBe(409);
+    });
+
+    test('a class on the same network can sign up at the same time', async () => {
+        // Arrange: 25 sign-ups that take a moment, all running at once
+        const ip = '203.0.113.35';
+
+        // Act
+        const responses = await Promise.all(Array.from({ length: 25 }, () => signUp(ip, 201, 100)));
+
+        // Assert
+        expect(responses.every((res) => res.status === 201)).toBe(true);
+    });
+
+    test('conflicts sent at the same time get at most 30 answers, and then the network waits', async () => {
+        // Arrange
+        const ip = '203.0.113.36';
+        const responses = await Promise.all(Array.from({ length: 40 }, () => signUp(ip, 409, 100)));
+
+        // Act
+        const res = await signUp(ip, 201);
+
+        // Assert
+        expect(responses.filter((answer) => answer.status === 409).length).toBeLessThanOrEqual(30);
+        expect(res.status).toBe(429);
     });
 });
