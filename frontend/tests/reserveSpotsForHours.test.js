@@ -277,7 +277,8 @@ describe('The free spots for the chosen hours on the reserve screen (#375)', () 
     test.each([
         ['the zone was deactivated', 'Esta zona ya no acepta reservas.', { response: { status: 409, data: { code: 'ZONE_INACTIVE' } } }],
         ['the hours of the zone changed', 'El martes esta zona abre de 7:00 a. m. a 6:00 p. m. La reserva debe quedar dentro de ese horario, con la entrada al menos 30 minutos antes del cierre.', { response: { status: 400, data: { code: 'OUTSIDE_ZONE_HOURS', hours: { day: 2, opensAt: '07:00', closesAt: '18:00' } } } }],
-        ['there is no network', 'No pudimos consultar los cupos para ese horario. Igual puedes intentar reservar.', new Error('Network Error')],
+        ['there is no network', 'No pudimos consultar los cupos para ese horario. El servidor no respondió. Intenta de nuevo en unos segundos. Igual puedes intentar reservar.', new Error('Network Error')],
+        ['the hosting answers its own page (#385)', 'No pudimos consultar los cupos para ese horario. El servidor no respondió. Intenta de nuevo en unos segundos. Igual puedes intentar reservar.', { response: { status: 503, data: '<html></html>' } }],
     ])('when %s it says "%s", and the reservation can still be sent', async (_case, text, error) => {
         // Arrange
         getAvailabilityForHours.mockRejectedValue(error);

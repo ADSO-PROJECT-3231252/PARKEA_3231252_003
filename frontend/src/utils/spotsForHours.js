@@ -33,7 +33,11 @@ export function spotsForHoursMessage(spots, openEnded) {
             : null;
         if (hours) return { tone: 'error', text: hours };
         if (spots.code) return { tone: 'error', text: withPeriod(translateError(spots.code)) };
-        return { tone: 'error', text: 'No pudimos consultar los cupos para ese horario. Igual puedes intentar reservar.' };
+        // #385: an error without a code never got an answer from the API
+        return {
+            tone: 'error',
+            text: `No pudimos consultar los cupos para ese horario. ${withPeriod(translateError('NO_RESPONSE'))} Igual puedes intentar reservar.`,
+        };
     }
     return {
         tone: 'idle',
