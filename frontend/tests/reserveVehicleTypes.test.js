@@ -257,7 +257,8 @@ describe('The vehicles the zone accepts (AC-10)', () => {
         );
 
         // Act
-        await screen.findByText('No pudimos cargar tus vehículos.');
+        // #385: the list failed with no answer of the API
+        await screen.findByText('No pudimos cargar tus vehículos. El servidor no respondió. Intenta de nuevo en unos segundos.');
         typeHours(tomorrowAt(10), tomorrowAt(12));
         await new Promise((resolve) => setTimeout(resolve, 700));
 

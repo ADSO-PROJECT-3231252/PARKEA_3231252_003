@@ -25,7 +25,7 @@ import { acceptedTypesOf, getZoneAvailability, joinTypes, zoneTypeOf } from '../
 import { VEHICLE_TYPES, vehicleTypeLabel, vehicleTypePlural } from '../utils/vehicleTypes';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
 import { REQUIRED_MESSAGE } from '../utils/validators';
-import { translateError } from '../utils/errorMessages';
+import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import {
     closingOf,
     colombiaTime,
@@ -200,7 +200,7 @@ export default function ReserveSpot() {
                 setZone(data.zone);
                 setZoneError(false);
             })
-            .catch(() => setZoneError(true))
+            .catch((err) => setZoneError(loadFailure(err)))
             .finally(() => setZoneLoading(false));
     }, [zoneId]);
 
@@ -223,7 +223,7 @@ export default function ReserveSpot() {
                 setVehicles(data.vehicles);
                 setVehiclesError(false);
             })
-            .catch(() => setVehiclesError(true))
+            .catch((err) => setVehiclesError(loadFailure(err)))
             .finally(() => setVehiclesLoading(false));
     }, []);
 
@@ -459,7 +459,7 @@ export default function ReserveSpot() {
                 <div role="alert" className="mt-6 flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                     <p className="flex items-center gap-2 text-body text-danger">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        No pudimos cargar esta zona.
+                        {loadErrorText('No pudimos cargar esta zona.', zoneError, null)}
                     </p>
                     <div className="flex gap-3">
                         <button
@@ -599,7 +599,7 @@ export default function ReserveSpot() {
                 <div className="mt-6 space-y-6">
                     {vehiclesError && (
                         <div role="alert" className="flex items-center justify-between gap-3 rounded-md bg-danger-soft px-3 py-2">
-                            <p className="text-caption text-danger">No pudimos cargar tus vehículos.</p>
+                            <p className="text-caption text-danger">{loadErrorText('No pudimos cargar tus vehículos.', vehiclesError, null)}</p>
                             <button
                                 type="button"
                                 onClick={handleRetryVehicles}

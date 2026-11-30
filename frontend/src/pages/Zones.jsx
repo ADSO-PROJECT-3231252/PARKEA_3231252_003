@@ -9,6 +9,7 @@ import { normalizeText } from '../utils/normalizeText';
 import { VEHICLE_TYPES, vehicleTypeLabel, vehicleTypePlural } from '../utils/vehicleTypes';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
 import ZoneTypeSpots from '../components/ZoneTypeSpots';
+import { loadErrorText, loadFailure } from '../utils/errorMessages';
 
 // HU-25: Leaflet is only downloaded when the map view is opened. If that
 // download fails, the page falls back to the list like any other map error.
@@ -192,7 +193,7 @@ export default function Zones() {
                 setZones(data.zones);
                 setError(false);
             })
-            .catch(() => setError(true))
+            .catch((err) => setError(loadFailure(err)))
             .finally(() => setLoading(false));
     }, []);
 
@@ -388,7 +389,7 @@ export default function Zones() {
                     <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            No pudimos cargar las zonas. Intenta de nuevo.
+                            {loadErrorText('No pudimos cargar las zonas.', error)}
                         </p>
                         <button
                             type="button"

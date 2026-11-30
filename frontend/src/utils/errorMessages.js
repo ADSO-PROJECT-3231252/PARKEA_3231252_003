@@ -115,3 +115,17 @@ export function translateError(code) {
 export function isNoResponse(error) {
     return !error?.response?.data?.code;
 }
+
+// #385: what a screen keeps when it could not load its data: 'noResponse'
+// when the API did not answer, so the screen can say so, or else true
+export function loadFailure(error) {
+    return isNoResponse(error) ? 'noResponse' : true;
+}
+
+// #385: the text of a screen that could not load its data. `what` says what
+// failed. The message of NO_RESPONSE follows it when the API did not answer,
+// and `retry` (if any) for any other error.
+export function loadErrorText(what, failure, retry = 'Intenta de nuevo.') {
+    const next = failure === 'noResponse' ? `${errorMessages.NO_RESPONSE}.` : retry;
+    return next ? `${what} ${next}` : what;
+}
