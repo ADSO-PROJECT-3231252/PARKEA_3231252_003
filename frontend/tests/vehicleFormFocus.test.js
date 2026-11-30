@@ -298,6 +298,21 @@ describe('Edit a vehicle: the focus goes to the error (#390)', () => {
         expect(field('brand')).toHaveFocus();
     });
 
+    test('the type and the brand fail: the type of vehicle, which comes first, gets the focus', async () => {
+        // Arrange: ABC123 is a plate of a car, so it does not fit a motorcycle
+        const user = userEvent.setup();
+        await openEdit();
+        fill('vehicleType', 'motorcycle');
+        fill('brand', '');
+
+        // Act
+        await save(user);
+
+        // Assert
+        expect(field('vehicleType')).toHaveFocus();
+        expect(updateVehicle).not.toHaveBeenCalled();
+    });
+
     test('the fields fail one after another: each save moves the focus to the next one, in the order of the form', async () => {
         // Arrange
         const user = userEvent.setup();
