@@ -2,9 +2,13 @@ import axios from 'axios';
 import { API_URL } from '../config';
 import { saveExpiredSessionReturn } from '../utils/expiredSessionReturn';
 import { readSavedSession } from '../utils/session';
+import { startRequest, settleRequest } from './slowRequests';
 
 const api = axios.create({
     baseURL: API_URL,
+    // #385: a request that gets no answer fails after 60 seconds instead of
+    // waiting forever. The sleeping API takes 30 to 60 seconds to wake up.
+    timeout: 60000,
     headers: {
         'Content-Type': 'application/json',
     },
@@ -14,6 +18,11 @@ api.interceptors.request.use((config) => {
     const token = localStorage.getItem('token');
     if (token) {
         config.headers.Authorization = `Bearer ${token}`;
+    }
+    // #385: counted for the notice of a slow server, unless the request asks
+    // not to be (slowNotice: false)
+    if (config.slowNotice !== false) {
+        config.slowRequestId = startRequest();
     }
     return config;
 });
@@ -38,8 +47,12 @@ export function endSession(reason) {
 }
 
 api.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        settleRequest(response.config.slowRequestId);
+        return response;
+    },
     (error) => {
+        settleRequest(error.config?.slowRequestId);
         const code = error.response?.data?.code;
         const sessionEndingCodes = ['NO_TOKEN', 'INVALID_TOKEN', 'ACCOUNT_DEACTIVATED', 'FORBIDDEN_ROLE'];
         const hadSession = Boolean(localStorage.getItem('token'));
