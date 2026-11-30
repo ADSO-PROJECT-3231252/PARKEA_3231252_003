@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import api from '../src/services/api';
 import { isNoResponse, loadErrorText, loadFailure } from '../src/utils/errorMessages';
@@ -14,6 +15,7 @@ import Home from '../src/pages/Home';
 import AdminPanel from '../src/pages/AdminPanel';
 import EditVehicle from '../src/pages/EditVehicle';
 import EditZone from '../src/pages/EditZone';
+import Profile from '../src/pages/Profile';
 
 // #385: a screen that could not load its data says what failed and, when the
 // API did not answer (no connection, the 60-second timeout or a page of the
@@ -115,6 +117,7 @@ const SCREENS = [
     ['Reservar cupo', '/reserve/7', '/reserve/:zoneId', <ReserveSpot />, 'No pudimos cargar esta zona.', false],
     ['Editar vehículo', '/vehicles/3/edit', '/vehicles/:id/edit', <EditVehicle />, 'No pudimos cargar los datos del vehículo.', true],
     ['Editar zona', '/admin/zones/7/edit', '/admin/zones/:id/edit', <EditZone />, 'No pudimos cargar los datos de la zona.', true],
+    ['Mi perfil', '/profile', '/profile', <Profile />, 'No pudimos cargar tu perfil.', true],
 ];
 
 describe.each(Object.keys(FAILURES))('with %s', (name) => {
@@ -129,8 +132,8 @@ describe.each(Object.keys(FAILURES))('with %s', (name) => {
         // Act
         renderAt(path, pattern, element);
 
-        // Assert
-        expect(await screen.findByText(text)).toBeInTheDocument();
+        // Assert: screen readers hear it at once
+        expect((await screen.findByText(text)).closest('[role="alert"]')).not.toBeNull();
         expect(screen.getByRole('button', { name: /Reintentar/ })).toBeInTheDocument();
     });
 
@@ -144,8 +147,8 @@ describe.each(Object.keys(FAILURES))('with %s', (name) => {
         renderAt('/admin/users', '/admin/users', <AdminUsers />);
 
         // Assert
-        expect(await screen.findByText(users)).toBeInTheDocument();
-        expect(await screen.findByText(logs)).toBeInTheDocument();
+        expect((await screen.findByText(users)).closest('[role="alert"]')).not.toBeNull();
+        expect((await screen.findByText(logs)).closest('[role="alert"]')).not.toBeNull();
     });
 
     test('Reservar cupo: the vehicles of the user', async () => {
@@ -160,7 +163,7 @@ describe.each(Object.keys(FAILURES))('with %s', (name) => {
         renderAt('/reserve/7', '/reserve/:zoneId', <ReserveSpot />);
 
         // Assert
-        expect(await screen.findByText(text)).toBeInTheDocument();
+        expect((await screen.findByText(text)).closest('[role="alert"]')).not.toBeNull();
         answers['/zones/7'] = { zone: null };
     });
 
@@ -172,7 +175,27 @@ describe.each(Object.keys(FAILURES))('with %s', (name) => {
         renderAt('/', '/', <Home />);
 
         // Assert
-        expect(await screen.findAllByText(text)).toHaveLength(3);
+        const shown = await screen.findAllByText(text);
+        expect(shown).toHaveLength(3);
+        shown.forEach((element) => expect(element.closest('[role="alert"]')).not.toBeNull());
+    });
+
+    test('Mi perfil: no form without the profile, and "Reintentar" reads it again', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        renderAt('/profile', '/profile', <Profile />);
+        await screen.findByText(/No pudimos cargar tu perfil/);
+        expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+        fails = () => false;
+        answers['/users/me'] = { user: { id: 1, fullName: 'Laura Gómez', phone: '3101234567', email: 'laura@correo.test' } };
+
+        // Act
+        await user.click(screen.getByRole('button', { name: /Reintentar/ }));
+
+        // Assert
+        expect(await screen.findByDisplayValue('Laura Gómez')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        delete answers['/users/me'];
     });
 
     test('the dashboard: its five sections', async () => {
@@ -184,6 +207,8 @@ describe.each(Object.keys(FAILURES))('with %s', (name) => {
         renderAt('/admin/panel', '/admin/panel', <AdminPanel />);
 
         // Assert
-        expect(await screen.findAllByText(text)).toHaveLength(5);
+        const shown = await screen.findAllByText(text);
+        expect(shown).toHaveLength(5);
+        shown.forEach((element) => expect(element.closest('[role="alert"]')).not.toBeNull());
     });
 });
