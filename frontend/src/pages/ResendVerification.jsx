@@ -41,7 +41,7 @@ export default function ResendVerification() {
             setSent(true);
         } catch (err) {
             if (!err.response) {
-                setServerError(translateError('INTERNAL_ERROR'));
+                setServerError(translateError('NO_RESPONSE'));
             } else if (err.response.data?.code === 'TOO_MANY_REQUESTS') {
                 setServerError(translateError('TOO_MANY_REQUESTS'));
             } else {

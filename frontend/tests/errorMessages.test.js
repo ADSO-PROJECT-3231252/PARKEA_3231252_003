@@ -33,8 +33,14 @@ describe('translateError', () => {
         expect(translateError('INTERNAL_ERROR')).toBe(GENERIC);
     });
 
-    test.each(['SOMETHING_NEW', '', undefined, null])('returns the generic message for an unknown code (%p)', (code) => {
-        expect(translateError(code)).toBe(GENERIC);
+    test('returns the generic message for an unknown code', () => {
+        expect(translateError('SOMETHING_NEW')).toBe(GENERIC);
+    });
+
+    // #385: every answer of the API has a code, so an error without one never
+    // got an answer from it (no connection or the 60-second timeout)
+    test.each(['', undefined, null])('says the server did not answer when there is no code (%p)', (code) => {
+        expect(translateError(code)).toBe('El servidor no respondió. Intenta de nuevo en unos segundos');
     });
 
     test('does not match by the English message', () => {

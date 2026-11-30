@@ -23,7 +23,7 @@ export default function ResendEmailButton({ email }) {
         } catch (err) {
             if (!err.response) {
                 // The request never reached the server (no connection)
-                setError(translateError('INTERNAL_ERROR'));
+                setError(translateError('NO_RESPONSE'));
             } else if (err.response.data?.code === 'TOO_MANY_REQUESTS') {
                 setError(translateError('TOO_MANY_REQUESTS'));
             } else {

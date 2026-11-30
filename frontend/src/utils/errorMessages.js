@@ -97,8 +97,14 @@ const errorMessages = {
     TOO_MANY_REQUESTS: 'Hiciste demasiados intentos. Espera unos minutos e intenta de nuevo',
     ROUTE_NOT_FOUND: 'No encontramos lo que buscas',
     INTERNAL_ERROR: 'Ocurrió un error inesperado. Intenta de nuevo',
+    // #385: not sent by the backend. See translateError.
+    NO_RESPONSE: 'El servidor no respondió. Intenta de nuevo en unos segundos',
 };
 
 export function translateError(code) {
+    // Every answer of the API has a code, so an error without one never came
+    // from it: no connection, the 60-second timeout of api.js, or an error
+    // page of the hosting while the API is down or waking up.
+    if (!code) return errorMessages.NO_RESPONSE;
     return errorMessages[code] || errorMessages.INTERNAL_ERROR;
 }

@@ -47,7 +47,7 @@ export default function ForgotPassword() {
                 // No response at all (network down or server off): the request
                 // never reached the backend, so showing an error reveals nothing
                 // about the account.
-                setServerError(translateError('INTERNAL_ERROR'));
+                setServerError(translateError('NO_RESPONSE'));
             } else if (err.response.data?.code === 'TOO_MANY_REQUESTS') {
                 // Card #191: too many requests from this visitor. The limit counts
                 // visitors, not emails, so the message reveals nothing about the

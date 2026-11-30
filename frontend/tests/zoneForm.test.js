@@ -349,9 +349,9 @@ describe('mapZoneApiError', () => {
         expect(result).toEqual({ general: 'No tienes permiso para realizar esta acción' });
     });
 
-    test('an error without a response (no connection) becomes the generic message', () => {
+    test('an error without a response (no connection) says the server did not answer', () => {
         const result = mapZoneApiError(new Error('Network Error'));
-        expect(result).toEqual({ general: 'Ocurrió un error inesperado. Intenta de nuevo' });
+        expect(result).toEqual({ general: 'El servidor no respondió. Intenta de nuevo en unos segundos' });
     });
 });
 
