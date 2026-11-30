@@ -109,7 +109,6 @@ export function translateError(code) {
     return errorMessages[code] || errorMessages.INTERNAL_ERROR;
 }
 
-
 // #385: true when a failed request got no answer from the API (see
 // translateError), for example a 503 page of the hosting while it wakes up
 export function isNoResponse(error) {
