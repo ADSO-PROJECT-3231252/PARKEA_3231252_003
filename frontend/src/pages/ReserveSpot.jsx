@@ -431,7 +431,7 @@ export default function ReserveSpot() {
                 // NO_SPOTS_AVAILABLE (AC-14), ZONE_NOT_FOUND, ZONE_INACTIVE,
                 // MISSING_REQUIRED_FIELDS, PENDING_BALANCE (HU-27 AC-11),
                 // TOO_MANY_PENDING_RESERVATIONS (#299), or any other error shown in the banner.
-                setServerErrorCode(code ?? 'INTERNAL_ERROR');
+                setServerErrorCode(code ?? 'NO_RESPONSE');
             }
         } finally {
             setSubmitting(false);

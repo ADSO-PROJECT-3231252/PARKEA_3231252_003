@@ -4,16 +4,19 @@ import { MemoryRouter } from 'react-router-dom';
 import ForgotPassword from '../src/pages/ForgotPassword';
 import ResendVerification from '../src/pages/ResendVerification';
 import CheckEmail from '../src/pages/CheckEmail';
-import { forgotPassword, resendVerification } from '../src/services/authService';
+import VerifyEmail from '../src/pages/VerifyEmail';
+import { forgotPassword, resendVerification, verifyEmail } from '../src/services/authService';
 
 // #385: when the API does not answer (no connection, the 60-second timeout of
 // api.js or a page of the hosting), the three screens that send an email say
-// so. Any answer of the API still shows the same text as a success, so the
-// screens never reveal whether an account exists (HU-07 AC-04, HU-30 AC-05).
+// so, and so does the link of the confirmation email. Any answer of the API
+// still shows the same text as a success, so the screens never reveal whether
+// an account exists (HU-07 AC-04, HU-30 AC-05).
 
 jest.mock('../src/services/authService', () => ({
     forgotPassword: jest.fn(),
     resendVerification: jest.fn(),
+    verifyEmail: jest.fn(),
 }));
 
 const NO_RESPONSE = 'El servidor no respondió. Intenta de nuevo en unos segundos';
@@ -27,6 +30,7 @@ const HOSTING_PAGE = { response: { status: 503, data: '<html><body>Service Unava
 beforeEach(() => {
     forgotPassword.mockReset();
     resendVerification.mockReset();
+    verifyEmail.mockReset();
 });
 
 async function sendForgotPassword() {
@@ -145,5 +149,26 @@ describe('"Reenviar correo" after signing up', () => {
         // Assert
         expect(await screen.findByText(/te enviamos un nuevo enlace/i)).toBeInTheDocument();
         expect(screen.queryByText(NO_RESPONSE)).toBeNull();
+    });
+});
+
+describe('"Confirmar correo" (the link of the email)', () => {
+    test('with no answer of the API it says so and lets the person try again', async () => {
+        // Arrange
+        verifyEmail.mockRejectedValueOnce(TIMED_OUT).mockResolvedValueOnce({ data: {} });
+        const user = userEvent.setup();
+        render(
+            <MemoryRouter initialEntries={[`/verify-email?token=${'a'.repeat(64)}`]}>
+                <VerifyEmail />
+            </MemoryRouter>,
+        );
+
+        // Act
+        expect(await screen.findByRole('alert')).toHaveTextContent(NO_RESPONSE);
+        await user.click(screen.getByRole('button', { name: 'Intentar de nuevo' }));
+
+        // Assert
+        expect(await screen.findByRole('heading', { name: 'Correo confirmado' })).toBeInTheDocument();
+        expect(verifyEmail).toHaveBeenCalledTimes(2);
     });
 });
