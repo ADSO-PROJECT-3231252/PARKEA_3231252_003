@@ -1,0 +1,137 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import ForgotPassword from '../src/pages/ForgotPassword';
+import ResendVerification from '../src/pages/ResendVerification';
+import CheckEmail from '../src/pages/CheckEmail';
+import { forgotPassword, resendVerification } from '../src/services/authService';
+
+// #385: when the server does not answer (no connection or the 60-second
+// timeout of api.js), the three screens that send an email say so. Any answer
+// of the server still shows the same text as a success, so the screens never
+// reveal whether an account exists (HU-07 AC-04, HU-30 AC-05).
+
+jest.mock('../src/services/authService', () => ({
+    forgotPassword: jest.fn(),
+    resendVerification: jest.fn(),
+}));
+
+const NO_RESPONSE = 'El servidor no respondió. Intenta de nuevo en unos segundos';
+// What axios rejects with when the 60 seconds pass: no response at all
+const TIMED_OUT = { code: 'ECONNABORTED', message: 'timeout of 60000ms exceeded' };
+const SERVER_ERROR = { response: { status: 500, data: { code: 'INTERNAL_ERROR' } } };
+
+beforeEach(() => {
+    forgotPassword.mockReset();
+    resendVerification.mockReset();
+});
+
+async function sendForgotPassword() {
+    const user = userEvent.setup();
+    render(
+        <MemoryRouter>
+            <ForgotPassword />
+        </MemoryRouter>,
+    );
+    await user.type(screen.getByLabelText('Correo electrónico'), 'laura@correo.test');
+    await user.click(screen.getByRole('button', { name: 'Enviar enlace de recuperación' }));
+}
+
+async function sendResendVerification() {
+    const user = userEvent.setup();
+    render(
+        <MemoryRouter>
+            <ResendVerification />
+        </MemoryRouter>,
+    );
+    await user.type(screen.getByLabelText('Correo electrónico'), 'laura@correo.test');
+    await user.click(screen.getByRole('button', { name: 'Enviar nuevo enlace' }));
+}
+
+async function clickResendButton() {
+    const user = userEvent.setup();
+    render(
+        <MemoryRouter initialEntries={[{ pathname: '/verify-email/sent', state: { email: 'laura@correo.test' } }]}>
+            <CheckEmail />
+        </MemoryRouter>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Reenviar correo' }));
+}
+
+describe('"¿Olvidaste tu contraseña?"', () => {
+    test('says the server did not answer, and not that the link was sent', async () => {
+        // Arrange
+        forgotPassword.mockRejectedValue(TIMED_OUT);
+
+        // Act
+        await sendForgotPassword();
+
+        // Assert
+        expect(await screen.findByRole('alert')).toHaveTextContent(NO_RESPONSE);
+        expect(screen.queryByText(/te hemos enviado un enlace/)).toBeNull();
+    });
+
+    test('an error of the server still shows the text of a success', async () => {
+        // Arrange
+        forgotPassword.mockRejectedValue(SERVER_ERROR);
+
+        // Act
+        await sendForgotPassword();
+
+        // Assert
+        expect(await screen.findByRole('status')).toHaveTextContent('te hemos enviado un enlace');
+        expect(screen.queryByText(NO_RESPONSE)).toBeNull();
+    });
+});
+
+describe('"Pedir un nuevo enlace de confirmación"', () => {
+    test('says the server did not answer, and not that the link was sent', async () => {
+        // Arrange
+        resendVerification.mockRejectedValue(TIMED_OUT);
+
+        // Act
+        await sendResendVerification();
+
+        // Assert
+        expect(await screen.findByRole('alert')).toHaveTextContent(NO_RESPONSE);
+        expect(screen.queryByText(/Si la cuenta aún no está confirmada/)).toBeNull();
+    });
+
+    test('an error of the server still shows the text of a success', async () => {
+        // Arrange
+        resendVerification.mockRejectedValue(SERVER_ERROR);
+
+        // Act
+        await sendResendVerification();
+
+        // Assert
+        expect(await screen.findByRole('status')).toHaveTextContent('Si la cuenta aún no está confirmada');
+        expect(screen.queryByText(NO_RESPONSE)).toBeNull();
+    });
+});
+
+describe('"Reenviar correo" after signing up', () => {
+    test('says the server did not answer, and not that the link was sent', async () => {
+        // Arrange
+        resendVerification.mockRejectedValue(TIMED_OUT);
+
+        // Act
+        await clickResendButton();
+
+        // Assert
+        expect(await screen.findByRole('alert')).toHaveTextContent(NO_RESPONSE);
+        expect(screen.queryByText(/te enviamos un nuevo enlace/i)).toBeNull();
+    });
+
+    test('an error of the server still shows the text of a success', async () => {
+        // Arrange
+        resendVerification.mockRejectedValue(SERVER_ERROR);
+
+        // Act
+        await clickResendButton();
+
+        // Assert
+        expect(await screen.findByText(/te enviamos un nuevo enlace/i)).toBeInTheDocument();
+        expect(screen.queryByText(NO_RESPONSE)).toBeNull();
+    });
+});
