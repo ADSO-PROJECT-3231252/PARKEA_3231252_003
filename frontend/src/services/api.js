@@ -73,4 +73,11 @@ api.interceptors.response.use(
     }
 );
 
+// #385: called once when the app opens. The API wakes up while the visitor is
+// still reading or typing, so the first real request does not have to wait
+// for it. It shows no notice and its result does not matter.
+export function wakeUpApi() {
+    return api.get('/health', { slowNotice: false }).catch(() => {});
+}
+
 export default api;
