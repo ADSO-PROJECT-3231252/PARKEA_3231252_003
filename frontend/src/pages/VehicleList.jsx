@@ -12,7 +12,7 @@ import {
     Info,
 } from 'lucide-react';
 import { getVehicles, setDefaultVehicle, deleteVehicle } from '../services/vehicleService';
-import { translateError } from '../utils/errorMessages';
+import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { vehicleTypeLabel } from '../utils/vehicleTypes';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
@@ -191,7 +191,7 @@ export default function VehicleList() {
                 setVehicles(data.vehicles);
                 setError(false);
             })
-            .catch(() => setError(true))
+            .catch((err) => setError(loadFailure(err)))
             .finally(() => setLoading(false));
     }, []);
 
@@ -328,7 +328,7 @@ export default function VehicleList() {
                     <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            No pudimos cargar tus vehículos. Intenta de nuevo.
+                            {loadErrorText('No pudimos cargar tus vehículos.', error)}
                         </p>
                         <button
                             type="button"

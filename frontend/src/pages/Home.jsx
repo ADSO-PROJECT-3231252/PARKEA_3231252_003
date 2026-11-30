@@ -25,6 +25,7 @@ import { pickHomeReservation } from '../utils/homeReservation';
 import { nextReservationChange, shownStatus } from '../utils/reservationStatus';
 import { MAX_TIMER_MS } from '../utils/extendStay';
 import { spotLabel } from '../utils/vehicleTypes';
+import { loadErrorText, loadFailure } from '../utils/errorMessages';
 
 import heroVisitorIllustration from '../assets/hero-visitor.webp';
 import heroUserIllustration from '../assets/hero-user.webp';
@@ -86,10 +87,10 @@ function LoadingMessage() {
     );
 }
 
-function ErrorMessage() {
+function ErrorMessage({ failure }) {
     return (
         <p role="alert" className="text-body text-danger">
-            No pudimos cargar tu información.
+            {loadErrorText('No pudimos cargar tu información.', failure, null)}
         </p>
     );
 }
@@ -210,8 +211,8 @@ function AuthenticatedHome({ user }) {
                 setNow(Date.now());
                 setReservations(res.data.reservations);
             })
-            .catch(() => {
-                if (active) setReservationsError(true);
+            .catch((err) => {
+                if (active) setReservationsError(loadFailure(err));
             })
             .finally(() => {
                 if (active) setReservationsLoading(false);
@@ -221,8 +222,8 @@ function AuthenticatedHome({ user }) {
             .then((res) => {
                 if (active) setZones(res.data.zones.slice(0, 3));
             })
-            .catch(() => {
-                if (active) setZonesError(true);
+            .catch((err) => {
+                if (active) setZonesError(loadFailure(err));
             })
             .finally(() => {
                 if (active) setZonesLoading(false);
@@ -232,8 +233,8 @@ function AuthenticatedHome({ user }) {
             .then((res) => {
                 if (active) setHistory(res.data.reservations);
             })
-            .catch(() => {
-                if (active) setHistoryError(true);
+            .catch((err) => {
+                if (active) setHistoryError(loadFailure(err));
             })
             .finally(() => {
                 if (active) setHistoryLoading(false);
@@ -298,7 +299,7 @@ function AuthenticatedHome({ user }) {
                     <p className="mb-2 text-label text-neutral-600">Tus reservas</p>
 
                     {cardLoading && <LoadingMessage />}
-                    {!cardLoading && reservationsError && <ErrorMessage />}
+                    {!cardLoading && reservationsError && <ErrorMessage failure={reservationsError} />}
                     {!cardLoading && !reservationsError && !currentReservation && (
                         <p className="text-body text-neutral-600">Aún no tienes reservas registradas.</p>
                     )}
@@ -359,7 +360,7 @@ function AuthenticatedHome({ user }) {
                     <p className="mb-2 text-label text-neutral-600">Zonas disponibles</p>
 
                     {zonesLoading && <LoadingMessage />}
-                    {!zonesLoading && zonesError && <ErrorMessage />}
+                    {!zonesLoading && zonesError && <ErrorMessage failure={zonesError} />}
                     {!zonesLoading && !zonesError && zones.length === 0 && (
                         <p className="text-body text-neutral-600">No hay zonas registradas.</p>
                     )}
@@ -399,7 +400,7 @@ function AuthenticatedHome({ user }) {
                     <p className="mb-2 text-label text-neutral-600">Últimas reservas</p>
 
                     {historyLoading && <LoadingMessage />}
-                    {!historyLoading && historyError && <ErrorMessage />}
+                    {!historyLoading && historyError && <ErrorMessage failure={historyError} />}
                     {!historyLoading && !historyError && history.length === 0 && (
                         <p className="text-body text-neutral-600">Aún no tienes historial de reservas.</p>
                     )}

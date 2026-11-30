@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Car, IdCard, Tag, Layers, Palette, Eye, ChevronDown, AlertCircle, RefreshCw } from 'lucide-react';
 import { isNotEmpty, isValidPlate, REQUIRED_MESSAGE } from '../utils/validators';
 import { getVehicle, updateVehicle } from '../services/vehicleService';
-import { translateError } from '../utils/errorMessages';
+import { isNoResponse, loadErrorText, translateError } from '../utils/errorMessages';
 import { MAX_LENGTH } from '../utils/vehicleFieldLimits';
 import { isValidVehicleText, normalizeVehicleText, VEHICLE_TEXT_RULE_MESSAGE } from '../utils/vehicleRules';
 import { VEHICLE_TYPE_OPTIONS, vehicleTypeLabel } from '../utils/vehicleTypes';
@@ -23,7 +23,7 @@ export default function EditVehicle() {
     const [errors, setErrors] = useState({});
     const [serverError, setServerError] = useState('');
     const [loading, setLoading] = useState(true);
-    const [fetchError, setFetchError] = useState(null); // null | 'not_found' | 'generic'
+    const [fetchError, setFetchError] = useState(null); // null | 'not_found' | 'noResponse' | 'generic'
     const [saving, setSaving] = useState(false);
     // HU-31 AC-13: the type the vehicle has, which it keeps while it has a
     // reservation that has not ended
@@ -46,7 +46,8 @@ export default function EditVehicle() {
             })
             .catch((err) => {
                 const code = err.response?.data?.code;
-                setFetchError(code === 'VEHICLE_NOT_FOUND' ? 'not_found' : 'generic');
+                if (code === 'VEHICLE_NOT_FOUND') setFetchError('not_found');
+                else setFetchError(isNoResponse(err) ? 'noResponse' : 'generic');
             })
             .finally(() => setLoading(false));
     }, [id]);
@@ -176,7 +177,7 @@ border-danger-soft bg-danger-soft p-5`}
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {fetchError === 'not_found'
                             ? 'No encontramos este vehículo.'
-                            : 'No pudimos cargar los datos del vehículo. ' + 'Intenta de nuevo.'}
+                            : loadErrorText('No pudimos cargar los datos del vehículo.', fetchError)}
                     </p>
                     {fetchError === 'not_found' ? (
                         <button

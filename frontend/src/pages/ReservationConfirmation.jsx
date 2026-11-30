@@ -43,6 +43,7 @@ import {
 } from '../utils/openStay';
 import { MAX_TIMER_MS, canExtendStay, limitedByClosing } from '../utils/extendStay';
 import { spotText } from '../utils/vehicleTypes';
+import { loadErrorText, loadFailure } from '../utils/errorMessages';
 
 // Once the 15-minute hold runs out, the backend job (every 60 s) is what
 // actually marks the reservation as Expired, so the screen asks again every
@@ -186,7 +187,7 @@ export default function ReservationConfirmation() {
                     if (err.response?.data?.code === 'RESERVATION_NOT_FOUND') {
                         setNotFound(true);
                     } else {
-                        setError(true);
+                        setError(loadFailure(err));
                     }
                 })
                 .finally(() => setLoading(false));
@@ -377,7 +378,7 @@ export default function ReservationConfirmation() {
                 <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                     <p className="flex items-center gap-2 text-body text-danger">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        No pudimos cargar esta reserva.
+                        {loadErrorText('No pudimos cargar esta reserva.', error, null)}
                     </p>
                     <button
                         type="button"
