@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { X, Save, Power, PowerOff, AlertCircle, RefreshCw, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { getZone, getAllZones, updateZone, toggleZone } from '../services/zoneService';
-import { translateError } from '../utils/errorMessages';
+import { isNoResponse, loadErrorText, translateError } from '../utils/errorMessages';
 import { formatCurrency } from '../utils/format';
 import { getZoneToggleDialog, getZoneToggleSuccess, getTypesOffDialog } from '../utils/zones';
 import { VEHICLE_TYPES, vehicleTypePlural } from '../utils/vehicleTypes';
@@ -46,14 +46,15 @@ export default function EditZone() {
     const [adminTypes, setAdminTypes] = useState(null);
     const [activeReservations, setActiveReservations] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [fetchError, setFetchError] = useState(null); // null | 'not_found' | 'generic'
+    const [fetchError, setFetchError] = useState(null); // null | 'not_found' | 'noResponse' | 'generic'
 
     const fetchZone = useCallback(() => {
         Promise.allSettled([getZone(id), getAllZones()])
             .then(([one, all]) => {
                 if (one.status === 'rejected') {
                     const code = one.reason.response?.data?.code;
-                    setFetchError(code === 'ZONE_NOT_FOUND' ? 'not_found' : 'generic');
+                    if (code === 'ZONE_NOT_FOUND') setFetchError('not_found');
+                    else setFetchError(isNoResponse(one.reason) ? 'noResponse' : 'generic');
                     return;
                 }
                 setZone(one.value.data.zone);
@@ -97,10 +98,10 @@ export default function EditZone() {
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {fetchError === 'not_found'
                             ? 'No encontramos esta zona. Puede que el enlace esté incompleto.'
-                            : 'No pudimos cargar los datos de la zona. Intenta de nuevo.'}
+                            : loadErrorText('No pudimos cargar los datos de la zona.', fetchError)}
                     </p>
                     <div className="flex flex-wrap gap-3">
-                        {fetchError === 'generic' && (
+                        {fetchError !== 'not_found' && (
                             <button
                                 type="button"
                                 onClick={handleRetry}

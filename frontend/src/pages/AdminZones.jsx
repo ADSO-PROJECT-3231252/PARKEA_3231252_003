@@ -13,7 +13,7 @@ import {
     RefreshCw,
 } from 'lucide-react';
 import { getAllZones, toggleZone } from '../services/zoneService';
-import { translateError } from '../utils/errorMessages';
+import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import { formatCurrency } from '../utils/format';
 import { normalizeText } from '../utils/normalizeText';
 import { getZoneAvailability, getZoneToggleDialog, getZoneToggleSuccess } from '../utils/zones';
@@ -164,7 +164,7 @@ export default function AdminZones() {
                     setSavedZoneId(saved.id);
                 }
             })
-            .catch(() => setError(true))
+            .catch((err) => setError(loadFailure(err)))
             .finally(() => {
                 setLoading(false);
                 // Set once the page is on screen, so the live region already
@@ -383,7 +383,7 @@ export default function AdminZones() {
                     <div role="alert" className="flex flex-col items-start gap-3 p-6">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            No pudimos cargar las zonas. Intenta de nuevo.
+                            {loadErrorText('No pudimos cargar las zonas.', error)}
                         </p>
                         <button
                             type="button"
