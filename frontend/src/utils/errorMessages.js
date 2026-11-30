@@ -108,3 +108,10 @@ export function translateError(code) {
     if (!code) return errorMessages.NO_RESPONSE;
     return errorMessages[code] || errorMessages.INTERNAL_ERROR;
 }
+
+
+// #385: true when a failed request got no answer from the API (see
+// translateError), for example a 503 page of the hosting while it wakes up
+export function isNoResponse(error) {
+    return !error?.response?.data?.code;
+}

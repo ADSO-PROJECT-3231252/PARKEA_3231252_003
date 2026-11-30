@@ -6,10 +6,10 @@ import ResendVerification from '../src/pages/ResendVerification';
 import CheckEmail from '../src/pages/CheckEmail';
 import { forgotPassword, resendVerification } from '../src/services/authService';
 
-// #385: when the server does not answer (no connection or the 60-second
-// timeout of api.js), the three screens that send an email say so. Any answer
-// of the server still shows the same text as a success, so the screens never
-// reveal whether an account exists (HU-07 AC-04, HU-30 AC-05).
+// #385: when the API does not answer (no connection, the 60-second timeout of
+// api.js or a page of the hosting), the three screens that send an email say
+// so. Any answer of the API still shows the same text as a success, so the
+// screens never reveal whether an account exists (HU-07 AC-04, HU-30 AC-05).
 
 jest.mock('../src/services/authService', () => ({
     forgotPassword: jest.fn(),
@@ -20,6 +20,9 @@ const NO_RESPONSE = 'El servidor no respondió. Intenta de nuevo en unos segundo
 // What axios rejects with when the 60 seconds pass: no response at all
 const TIMED_OUT = { code: 'ECONNABORTED', message: 'timeout of 60000ms exceeded' };
 const SERVER_ERROR = { response: { status: 500, data: { code: 'INTERNAL_ERROR' } } };
+// What the hosting answers while the API is down or waking up: its own page,
+// with no code of the API, so the request never reached PARKEA
+const HOSTING_PAGE = { response: { status: 503, data: '<html><body>Service Unavailable</body></html>' } };
 
 beforeEach(() => {
     forgotPassword.mockReset();
@@ -59,9 +62,12 @@ async function clickResendButton() {
 }
 
 describe('"¿Olvidaste tu contraseña?"', () => {
-    test('says the server did not answer, and not that the link was sent', async () => {
+    test.each([
+        ['the timeout', TIMED_OUT],
+        ['a page of the hosting', HOSTING_PAGE],
+    ])('%s says the server did not answer, and not that the link was sent', async (name, error) => {
         // Arrange
-        forgotPassword.mockRejectedValue(TIMED_OUT);
+        forgotPassword.mockRejectedValue(error);
 
         // Act
         await sendForgotPassword();
@@ -85,9 +91,12 @@ describe('"¿Olvidaste tu contraseña?"', () => {
 });
 
 describe('"Pedir un nuevo enlace de confirmación"', () => {
-    test('says the server did not answer, and not that the link was sent', async () => {
+    test.each([
+        ['the timeout', TIMED_OUT],
+        ['a page of the hosting', HOSTING_PAGE],
+    ])('%s says the server did not answer, and not that the link was sent', async (name, error) => {
         // Arrange
-        resendVerification.mockRejectedValue(TIMED_OUT);
+        resendVerification.mockRejectedValue(error);
 
         // Act
         await sendResendVerification();
@@ -111,9 +120,12 @@ describe('"Pedir un nuevo enlace de confirmación"', () => {
 });
 
 describe('"Reenviar correo" after signing up', () => {
-    test('says the server did not answer, and not that the link was sent', async () => {
+    test.each([
+        ['the timeout', TIMED_OUT],
+        ['a page of the hosting', HOSTING_PAGE],
+    ])('%s says the server did not answer, and not that the link was sent', async (name, error) => {
         // Arrange
-        resendVerification.mockRejectedValue(TIMED_OUT);
+        resendVerification.mockRejectedValue(error);
 
         // Act
         await clickResendButton();

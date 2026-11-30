@@ -4,7 +4,7 @@ import { Mail, ArrowLeft } from 'lucide-react';
 import AuthCard from '../components/AuthCard';
 import { isValidEmail, isNotEmpty } from '../utils/validators';
 import { resendVerification } from '../services/authService';
-import { translateError } from '../utils/errorMessages';
+import { isNoResponse, translateError } from '../utils/errorMessages';
 
 // HU-30 (AC-03 and AC-05): asks for a new verification link when the screen
 // does not know the email (for example, from a link that is no longer valid).
@@ -40,7 +40,7 @@ export default function ResendVerification() {
             await resendVerification({ email });
             setSent(true);
         } catch (err) {
-            if (!err.response) {
+            if (isNoResponse(err)) {
                 setServerError(translateError('NO_RESPONSE'));
             } else if (err.response.data?.code === 'TOO_MANY_REQUESTS') {
                 setServerError(translateError('TOO_MANY_REQUESTS'));
