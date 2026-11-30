@@ -1,10 +1,10 @@
 import { getInitials } from '../utils/format';
 import { useState, useEffect } from 'react';
-import { User, Lock, Eye, EyeOff, Info, Calendar, Save } from 'lucide-react';
+import { User, Lock, Eye, EyeOff, Info, Calendar, Save, AlertCircle, RefreshCw } from 'lucide-react';
 import { isNotEmpty, isValidPassword, normalizePhone, PASSWORD_MESSAGE } from '../utils/validators';
 import { isValidName, isValidPhone, NAME_RULE_MESSAGE, PHONE_RULE_MESSAGE } from '../utils/personRules';
 import { getProfile, updateProfile, changePassword } from '../services/userService';
-import { translateError } from '../utils/errorMessages';
+import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import { useAuth } from '../hooks/useAuth';
 
 const DOCUMENT_LABELS = {
@@ -28,6 +28,10 @@ export default function Profile() {
 
     const [profile, setProfile] = useState(null);
     const [loadingProfile, setLoadingProfile] = useState(true);
+    // #385: why the profile could not be read (see loadFailure), and the
+    // counter that "Reintentar" bumps to read it again
+    const [loadError, setLoadError] = useState(false);
+    const [reloadKey, setReloadKey] = useState(0);
     const [saving, setSaving] = useState(false);
 
     const [form, setForm] = useState({ fullName: '', phone: '' });
@@ -51,11 +55,18 @@ export default function Profile() {
                 setProfile(data.user);
                 setForm({ fullName: data.user.fullName || '', phone: data.user.phone || '' });
             })
+            .catch((err) => active && setLoadError(loadFailure(err)))
             .finally(() => active && setLoadingProfile(false));
         return () => {
             active = false;
         };
-    }, []);
+    }, [reloadKey]);
+
+    const handleRetry = () => {
+        setLoadingProfile(true);
+        setLoadError(false);
+        setReloadKey((key) => key + 1);
+    };
 
     // Tracked separately (not just a combined "did anything change") so validation
     // and the save payload can each act only on the field that actually changed —
@@ -200,6 +211,32 @@ export default function Profile() {
             <div className="min-h-screen flex items-center justify-center bg-neutral-50">
                 <title>Mi perfil | PARKEA</title>
                 <p className="text-body text-neutral-600">Cargando perfil...</p>
+            </div>
+        );
+    }
+
+    // #385: without the profile there is nothing to edit, so the form is not shown
+    if (loadError) {
+        return (
+            <div className="min-h-screen bg-neutral-50 px-4 py-8">
+                <title>Mi perfil | PARKEA</title>
+                <div className="max-w-4xl mx-auto">
+                    <h1 className="font-display text-title text-neutral-900 uppercase">Mi perfil</h1>
+                    <div role="alert" className="mt-6 flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
+                        <p className="flex items-center gap-2 text-body text-danger">
+                            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            {loadErrorText('No pudimos cargar tu perfil.', loadError)}
+                        </p>
+                        <button
+                            type="button"
+                            onClick={handleRetry}
+                            className="flex items-center gap-1.5 rounded-md border border-danger px-3 py-1.5 text-label text-danger transition-colors hover:bg-white"
+                        >
+                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                            Reintentar
+                        </button>
+                    </div>
+                </div>
             </div>
         );
     }
