@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { X, Save, Power, PowerOff, AlertCircle, RefreshCw, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { getZone, getAllZones, updateZone, toggleZone } from '../services/zoneService';
-import { isNoResponse, loadErrorText, translateError } from '../utils/errorMessages';
+import { isNoResponse, loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import { formatCurrency } from '../utils/format';
 import { getZoneToggleDialog, getZoneToggleSuccess, getTypesOffDialog } from '../utils/zones';
 import { VEHICLE_TYPES, vehicleTypePlural } from '../utils/vehicleTypes';
@@ -175,19 +175,23 @@ function EditZoneForm({ initialZone, adminTypes, activeReservations }) {
             // The reservations of now: some may have come while the form was
             // open. Without the count, the question says they stay valid.
             let openReservations = null;
+            let countFailure = null;
             try {
                 const { data } = await getAllZones();
                 const current = data.zones.find((z) => z.id === zone.id);
                 if (current) openReservations = countsOf(current.vehicleTypes, 'openReservations');
-            } catch {
-                // The question without the count
+            } catch (err) {
+                // The question without the count, and #385: it says why
+                countFailure = loadFailure(err);
             }
-            setTypesDialog(
-                getTypesOffDialog(
-                    zone.name,
-                    turnedOff.map((type) => ({ type, openReservations: openReservations ? (openReservations[type] ?? 0) : null })),
-                ),
+            const dialog = getTypesOffDialog(
+                zone.name,
+                turnedOff.map((type) => ({ type, openReservations: openReservations ? (openReservations[type] ?? 0) : null })),
             );
+            if (countFailure) {
+                dialog.message += ` ${loadErrorText('No pudimos consultar el número de reservas.', countFailure, null)}`;
+            }
+            setTypesDialog(dialog);
             return;
         }
         save();
