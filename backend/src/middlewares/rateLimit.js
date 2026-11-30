@@ -1,4 +1,4 @@
-const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator, MemoryStore } = require('express-rate-limit');
 const ErrorCodes = require('../constants/errorCodes');
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
@@ -97,14 +97,45 @@ const resendVerificationLimiter = emailLimits();
 
 // HU-01 (Audit 1): 30 new accounts every hour for each network. Only accounts
 // that are created are counted, so mistakes in the form never use tries, and
-// a class or the demo can sign up from the same Wi-Fi.
-const registerLimiter = rateLimit({
+// a class or the demo can sign up from the same Wi-Fi. While a sign-up runs it
+// counts too, so a burst of many at once stops at 30.
+const createdAccountsLimiter = rateLimit({
     ...common,
     keyGenerator: networkKey,
     windowMs: ONE_HOUR,
     limit: 30,
     skipFailedRequests: true,
 });
+
+// #383 (AUD-008): with the answer 409 a script could find out which emails
+// and document numbers have an account. Each network gets 20 sign-ups
+// rejected for that every 15 minutes; then every sign-up of that network
+// answers 429 until the 15 minutes end, so the answer no longer tells a taken
+// email from a free one. A 409 counts once it is sent: a sign-up that is
+// still running is not a conflict, so a class on the same Wi-Fi can sign up
+// at the same time. Form errors, created accounts and server errors never
+// count.
+const CONFLICTS_PER_NETWORK = 20;
+const conflictStore = new MemoryStore();
+conflictStore.init({ windowMs: FIFTEEN_MINUTES });
+
+async function conflictsLimiter(req, res, next) {
+    const key = networkKey(req);
+    const conflicts = await conflictStore.get(key);
+    if (conflicts && conflicts.totalHits >= CONFLICTS_PER_NETWORK && conflicts.resetTime > new Date()) {
+        // Like the other limits: the seconds until the count starts again
+        res.set('Retry-After', String(Math.ceil((conflicts.resetTime.getTime() - Date.now()) / 1000)));
+        return res.status(429).json(common.message);
+    }
+    res.on('finish', () => {
+        if (res.statusCode === 409) conflictStore.increment(key);
+    });
+    return next();
+}
+
+// A burst of conflicts sent at once is stopped by the limit of created
+// accounts, which counts the sign-ups that are running: at most 30 answers.
+const registerLimiter = [createdAccountsLimiter, conflictsLimiter];
 
 module.exports = {
     loginLimiter,
