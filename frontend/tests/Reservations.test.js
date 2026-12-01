@@ -46,6 +46,11 @@ const paid = row('bbbbbbbb-2222-4222-8222-222222222222', 'Zona Pagada', {
     paymentStatus: 'Paid',
 });
 
+// #395: the values of the card, long words with no spaces that #234 accepts
+const LONG_BRAND = 'MercedesBenzVolkswagenGroupAutomotiveCorporation';
+const LONG_MODEL = 'AMGGLE63S4MATICPlusCoupeEdicionEspecialNegroMate24';
+const LONG_COLOR = 'GrisGrafitoMetalizadoPerladoX';
+
 const answer = (reservations) => {
     getReservations.mockResolvedValue({
         data: { reservations, pagination: { page: 1, limit: 10, total: reservations.length, totalPages: 1 } },
@@ -498,5 +503,27 @@ describe('The spot of each reservation (HU-31 AC-03)', () => {
         // Assert
         expect((await screen.findAllByText('Cupo 4')).length).toBeGreaterThan(0);
         expect(screen.getAllByText('Cupo —').length).toBeGreaterThan(0);
+    });
+});
+
+describe('A long vehicle in the list (#395)', () => {
+    test('a long brand, model and color break inside the vehicle, and the plate never breaks', async () => {
+        // Arrange: the list shows each reservation twice (the table and the cards)
+        answer([row('cccccccc-3333-4333-8333-333333333333', 'Zona Larga', {
+            status: 'Pending',
+            vehicle: { id: 'vehicle-2', plate: 'LNG123', brand: LONG_BRAND, model: LONG_MODEL, color: LONG_COLOR },
+        })]);
+
+        // Act
+        renderList();
+
+        // Assert
+        for (const line of await screen.findAllByText(new RegExp(LONG_BRAND))) {
+            expect(line).toHaveClass('wrap-anywhere');
+        }
+        for (const plate of screen.getAllByText('LNG123')) {
+            expect(plate).not.toHaveClass('wrap-anywhere');
+            expect(plate.parentElement).not.toHaveClass('wrap-anywhere');
+        }
     });
 });
