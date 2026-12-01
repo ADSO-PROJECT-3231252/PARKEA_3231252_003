@@ -24,6 +24,11 @@ const vehicle = {
     isDefault: false,
 };
 
+// #395: the values of the card, long words with no spaces that #234 accepts
+const LONG_BRAND = 'MercedesBenzVolkswagenGroupAutomotiveCorporation';
+const LONG_MODEL = 'AMGGLE63S4MATICPlusCoupeEdicionEspecialNegroMate24';
+const LONG_COLOR = 'GrisGrafitoMetalizadoPerladoX';
+
 const notFoundError = {
     response: { status: 404, data: { code: 'VEHICLE_NOT_FOUND' } },
 };
@@ -212,4 +217,19 @@ test('removes the deleted vehicle and focuses the heading before the list is loa
     });
     expect(screen.queryByText(vehicle.plate)).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Mis vehículos' })).toHaveFocus();
+});
+
+test('a long brand, model and color break inside their columns (#395)', async () => {
+    // Arrange
+    getVehicles.mockReset().mockResolvedValue({
+        data: { vehicles: [{ ...vehicle, brand: LONG_BRAND, model: LONG_MODEL, color: LONG_COLOR }] },
+    });
+
+    // Act
+    renderVehicleList();
+
+    // Assert
+    for (const text of [LONG_BRAND, LONG_MODEL, LONG_COLOR]) {
+        expect((await screen.findByText(text)).parentElement).toHaveClass('min-w-0', 'wrap-anywhere');
+    }
 });
