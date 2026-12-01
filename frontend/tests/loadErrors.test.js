@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import api from '../src/services/api';
@@ -186,16 +186,30 @@ describe.each(Object.keys(FAILURES))('with %s', (name) => {
         renderAt('/profile', '/profile', <Profile />);
         await screen.findByText(/No pudimos cargar tu perfil/);
         expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-        fails = () => false;
-        answers['/users/me'] = { user: { id: 1, fullName: 'Laura Gómez', phone: '3101234567', email: 'laura@correo.test' } };
+        // From now on the profile arrives only when the test says so
+        let answer;
+        api.defaults.adapter = (config) =>
+            new Promise((resolve) => {
+                answer = () =>
+                    resolve({
+                        data: { user: { id: 1, fullName: 'Laura Gómez', phone: '3101234567', email: 'laura@correo.test' } },
+                        status: 200,
+                        statusText: 'OK',
+                        headers: {},
+                        config,
+                    });
+            });
 
         // Act
         await user.click(screen.getByRole('button', { name: /Reintentar/ }));
 
-        // Assert
+        // Assert: while it reads the profile again there is no empty form
+        expect(screen.getByText('Cargando perfil...')).toBeInTheDocument();
+        expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+        await waitFor(() => expect(answer).toBeInstanceOf(Function));
+        await act(async () => answer());
         expect(await screen.findByDisplayValue('Laura Gómez')).toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-        delete answers['/users/me'];
     });
 
     test('the dashboard: its five sections', async () => {
