@@ -156,6 +156,18 @@ describe('Registering a vehicle (HU-10)', () => {
         ['a truck with a motorcycle plate', 'truck', 'ABC12D'],
         ['a motorcycle with a car plate', 'motorcycle', 'ABC123'],
         ['a car with a plate too short', 'car', 'AB123'],
+        // #427: the old motorcycle plate is only for motorcycles
+        ['a car with an old motorcycle plate', 'car', 'ABC12'],
+        ['a truck with an old motorcycle plate', 'truck', 'ABC12'],
+        // #427: trailers (one letter and five digits) and diplomatic plates
+        // (two letters and four digits) are not accepted for any type
+        ['a car with a trailer plate', 'car', 'R12345'],
+        ['a motorcycle with a trailer plate', 'motorcycle', 'R12345'],
+        ['a car with a diplomatic plate', 'car', 'CD1234'],
+        ['a motorcycle with a diplomatic plate', 'motorcycle', 'CD1234'],
+        // #427: only a to z become capitals, so a letter of another alphabet
+        // that toUpperCase would turn into "I" stays rejected
+        ['a car with the Turkish dotless i', 'car', 'ıBC123'],
     ])('%s answers 400 INVALID_PLATE_FORMAT', async (name, vehicleType, plate) => {
         // Act
         const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType, plate });
@@ -174,12 +186,65 @@ describe('Registering a vehicle (HU-10)', () => {
         expect(res.status).toBe(201);
     });
 
+    // #427: the old motorcycle plates have no final letter, and people type
+    // the plate with spaces, hyphens or periods
+    test.each([
+        ['NRJ95', 'NRJ95'],
+        ['nrj 95', 'NRJ95'],
+        ['NRJ-95', 'NRJ95'],
+        ['nrj.95', 'NRJ95'],
+        ['NRJ·95', 'NRJ95'],
+        [' NRJ\u00a095 ', 'NRJ95'],
+        ['ght 42d', 'GHT42D'],
+    ])('the motorcycle plate "%s" is accepted and saved as %s', async (typed, saved) => {
+        // Act
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'motorcycle', plate: typed });
+
+        // Assert: the duplicate check and the saved vehicle use the clean plate
+        expect(res.status).toBe(201);
+        expect(findPlate).toHaveBeenCalledWith({ where: { plate: saved } });
+        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ plate: saved }), { transaction });
+    });
+
+    test('a car plate typed with a space and a hyphen is saved clean (#427)', async () => {
+        // Act
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, plate: 'abc - 123' });
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ plate: 'ABC123' }), { transaction });
+    });
+
+    test('a plate of only spaces and hyphens answers 400 VALIDATION_ERROR, as an empty plate (#427)', async () => {
+        // Act
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, plate: ' - . ' });
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('VALIDATION_ERROR');
+        expect(res.body.errors).toEqual([expect.objectContaining({ path: 'plate', msg: 'Plate is required' })]);
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
     test('a plate already registered answers 409 PLATE_ALREADY_REGISTERED', async () => {
         // Arrange
         findPlate.mockResolvedValue(vehicle({ userId: 'another-user' }));
 
         // Act
         const res = await send('post', '/api/vehicles', NEW_CAR);
+
+        // Assert
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe('PLATE_ALREADY_REGISTERED');
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('a registered plate typed again with a space answers 409 PLATE_ALREADY_REGISTERED (#427)', async () => {
+        // Arrange: NRJ95 is already registered
+        findPlate.mockImplementation(async ({ where }) => (where.plate === 'NRJ95' ? vehicle({ plate: 'NRJ95' }) : null));
+
+        // Act
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'motorcycle', plate: 'nrj 95' });
 
         // Assert
         expect(res.status).toBe(409);
@@ -565,6 +630,22 @@ describe('Editing a vehicle (HU-12)', () => {
         expect(res.status).toBe(400);
         expect(res.body.code).toBe('INVALID_PLATE_FORMAT');
         expect(actual.update).not.toHaveBeenCalled();
+    });
+
+    test('a motorcycle with an old plate keeps its type, but cannot become a car (#427)', async () => {
+        // Arrange
+        const actual = vehicle({ plate: 'NRJ95', vehicleType: 'motorcycle' });
+        jest.spyOn(Vehiculo, 'findOne').mockResolvedValue(actual);
+
+        // Act
+        const kept = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'motorcycle', brand: 'Yamaha', model: 'DT 125', color: 'Azul' });
+        const changed = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'car', brand: 'Yamaha', model: 'DT 125', color: 'Azul' });
+
+        // Assert
+        expect(kept.status).toBe(200);
+        expect(actual.update).toHaveBeenCalledTimes(1);
+        expect(changed.status).toBe(400);
+        expect(changed.body.code).toBe('INVALID_PLATE_FORMAT');
     });
 
     test('the data is saved and the plate and the default are never changed', async () => {
