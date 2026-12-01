@@ -76,9 +76,10 @@ describe('slow server notice', () => {
         await wait(1);
         expect(region).toHaveTextContent(NOTICE);
         expect(region.textContent).toBe(NOTICE);
-        // It covers the bottom of the page but never takes its clicks, and
-        // the icon stops turning for people who ask for less motion
-        expect(region).toHaveClass('pointer-events-none', 'fixed');
+        // It covers the bottom of the page but never takes its clicks, it
+        // stays above the dialogs (z-50), and the icon stops turning for
+        // people who ask for less motion
+        expect(region).toHaveClass('pointer-events-none', 'fixed', 'z-60');
         expect(region.querySelector('svg')).toHaveClass('animate-spin', 'motion-reduce:animate-none');
         expect(region.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
 
