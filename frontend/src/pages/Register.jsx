@@ -16,7 +16,9 @@ const DOCUMENT_TYPES = [
     { value: 'PASSPORT', label: 'Pasaporte' },
 ];
 
-// Length limits agreed with the team. The inputs enforce them with maxLength.
+// Length limits agreed with the team. The inputs enforce them with maxLength,
+// which counts the same as the backend for these two fields. The password has
+// no maxLength: isValidPassword counts it like the backend (#388).
 const MAX_LENGTH = {
     documentNumber: 15,
     email: 100,
@@ -298,7 +300,6 @@ export default function Register() {
                                         type={showPassword ? 'text' : 'password'}
                                         autoComplete="new-password"
                                         aria-required="true"
-                                        maxLength={20}
                                         value={form.password}
                                         onChange={handleChange}
                                         aria-invalid={Boolean(errors.password)}
@@ -337,7 +338,6 @@ export default function Register() {
                                         type={showConfirmPassword ? 'text' : 'password'}
                                         autoComplete="new-password"
                                         aria-required="true"
-                                        maxLength={20}
                                         value={form.confirmPassword}
                                         onChange={handleChange}
                                         aria-invalid={Boolean(errors.confirmPassword)}

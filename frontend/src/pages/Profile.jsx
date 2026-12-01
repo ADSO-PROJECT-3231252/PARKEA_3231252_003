@@ -448,7 +448,6 @@ export default function Profile() {
                                     name="newPassword"
                                     type={showNew ? 'text' : 'password'}
                                     autoComplete="new-password"
-                                    maxLength={20}
                                     placeholder="Ingresa tu nueva contraseña"
                                     value={pwForm.newPassword}
                                     onChange={handlePwChange}
@@ -492,7 +491,6 @@ export default function Profile() {
                                     name="confirmNewPassword"
                                     type={showConfirm ? 'text' : 'password'}
                                     autoComplete="new-password"
-                                    maxLength={20}
                                     placeholder="Confirma tu nueva contraseña"
                                     value={pwForm.confirmNewPassword}
                                     onChange={handlePwChange}

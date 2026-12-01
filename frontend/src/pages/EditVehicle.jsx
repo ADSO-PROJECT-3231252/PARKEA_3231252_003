@@ -106,6 +106,14 @@ export default function EditVehicle() {
                 newErrors[field] = `Usa máximo ${MAX_LENGTH[field]} caracteres.`;
             }
         }
+        // #388: the textarea has no maxLength (it counts UTF-16 units and cut
+        // emojis and accents written apart). The column is VARCHAR(255) and
+        // MySQL counts code points, so the description is counted like that,
+        // after NFC (an accent written apart joins its letter) and the trim
+        const description = form.visualDescription.normalize('NFC').trim();
+        if ([...description].length > MAX_LENGTH.visualDescription) {
+            newErrors.visualDescription = `Usa máximo ${MAX_LENGTH.visualDescription} caracteres.`;
+        }
         setErrors(newErrors);
         return newErrors;
     };
@@ -128,7 +136,7 @@ export default function EditVehicle() {
                 // ignores "undefined" fields on an update() and leaves the old value
                 // untouched, so omitting it when the user clears it would mean the
                 // old description could never be deleted.
-                visualDescription: form.visualDescription.trim(),
+                visualDescription: form.visualDescription.normalize('NFC').trim(),
             };
             await updateVehicle(id, payload);
             // AC-08: success message + return to list with updated data.
@@ -355,18 +363,24 @@ focus:ring-2 focus:ring-parkea-600 ${errors.model ? 'border-danger' : 'border-ne
                             id="visualDescription"
                             name="visualDescription"
                             rows={3}
-                            maxLength={MAX_LENGTH.visualDescription}
                             value={form.visualDescription}
                             onChange={handleChange}
                             placeholder={
                                 'Ejemplo: Rayón en la puerta delantera derecha, ' +
                                 'calcomanía en el vidrio trasero.'
                             }
+                            aria-invalid={Boolean(errors.visualDescription)}
+                            aria-describedby={errors.visualDescription ? 'visualDescription-error' : undefined}
                             className={`mt-1 w-full resize-none rounded-md border
-border-neutral-200 px-3 py-2.5 text-body text-neutral-900
+px-3 py-2.5 text-body text-neutral-900
 placeholder:text-neutral-500 focus:outline-none focus:ring-2
-focus:ring-parkea-600`}
+focus:ring-parkea-600 ${errors.visualDescription ? 'border-danger' : 'border-neutral-200'}`}
                         />
+                        {errors.visualDescription && (
+                            <p id="visualDescription-error" role="alert" className="mt-1 text-caption text-danger">
+                                {errors.visualDescription}
+                            </p>
+                        )}
                         <p className="mt-1 text-caption text-neutral-600">
                             Información adicional para identificar tu vehículo fácilmente.
                         </p>
