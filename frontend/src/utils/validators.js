@@ -36,13 +36,12 @@ export const PASSWORD_MESSAGE = 'Entre 8 y 20 caracteres, con una mayúscula, un
 
 // The length is counted like isLength of express-validator: an emoji (two
 // UTF-16 units) is one character, and a variation selector (U+FE0E, U+FE0F)
-// after another character does not count. So the same text is accepted or
-// rejected on both sides. The maxLength of an input counts UTF-16 units, so the
-// fields that the backend checks with isLength use this instead (#388).
-export const lengthLikeBackend = (text) => text.length
+// after another character does not count. So the same password is accepted or
+// rejected on both sides.
+const passwordLength = (text) => text.length
     - (text.match(/[^\uFE0E\uFE0F][\uFE0E\uFE0F]/g) || []).length
     - (text.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g) || []).length;
 
 export const isValidPassword = (password) => typeof password === 'string'
-    && lengthLikeBackend(password) >= 8 && lengthLikeBackend(password) <= 20
+    && passwordLength(password) >= 8 && passwordLength(password) <= 20
     && /[A-Z]/.test(password) && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password);
