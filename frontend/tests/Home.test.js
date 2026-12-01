@@ -481,3 +481,49 @@ describe('The spot on the reservation card of the home (HU-31 AC-03)', () => {
         expect(await within(card).findByText('Cupo 4')).toBeInTheDocument();
     });
 });
+
+describe('Retrying a single home card (#432)', () => {
+    beforeEach(() => {
+        localStorage.setItem('token', 'test-token');
+        localStorage.setItem('user', JSON.stringify({ id: 'user-1', fullName: 'Laura Gómez', role: 'user' }));
+    });
+
+    test.each(['Reservas', 'Zonas', 'Historial'])('%s retries independently and restores focus', async (title) => {
+        // Arrange: all three cards fail independently on their first request.
+        const summary = jest.fn();
+        const zones = jest.fn();
+        const history = jest.fn();
+        for (const request of [summary, zones, history]) request.mockRejectedValue(new Error('Offline'));
+        getZones.mockImplementation(zones);
+        getReservations.mockImplementation(({ status }) => status ? history() : summary());
+        renderHome();
+        const card = screen.getByRole('group', { name: title });
+        const controls = within(card);
+        const retry = await controls.findByRole('button', { name: 'Reintentar' });
+        const request = { Reservas: summary, Zonas: zones, Historial: history }[title];
+
+        // Act: retry once while still offline, then retry again when data is available.
+        retry.focus();
+        await act(async () => { retry.click(); });
+        expect(controls.getByRole('alert')).toHaveFocus();
+        let finish;
+        request.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+        await act(async () => { controls.getByRole('button', { name: 'Reintentar' }).click(); });
+        expect(controls.getByRole('status')).toHaveTextContent('Cargando');
+        expect(card).toHaveFocus();
+        expect(screen.getAllByRole('alert')).toHaveLength(2);
+        const name = 'Zona recuperada';
+        const data = title === 'Zonas'
+            ? { zones: [{ id: 'z1', name, totalSlots: 10, availableSlots: 5 }] }
+            : { reservations: [reservation('r1', name, title === 'Historial' ? 'Finished' : 'Active', -1, 1)] };
+        await act(async () => { finish({ data }); });
+
+        // Assert: only this card retried, and its content now has keyboard focus.
+        expect(controls.getByText(name)).toBeInTheDocument();
+        expect(controls.queryByRole('alert')).not.toBeInTheDocument();
+        expect(card).toHaveFocus();
+        for (const other of [summary, zones, history]) {
+            expect(other).toHaveBeenCalledTimes(other === request ? 3 : 1);
+        }
+    });
+});

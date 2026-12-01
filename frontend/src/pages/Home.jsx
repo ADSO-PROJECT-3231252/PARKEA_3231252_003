@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
     MapPin,
@@ -87,22 +87,43 @@ function LoadingMessage() {
     );
 }
 
-function ErrorMessage({ failure }) {
-    return (
-        <p role="alert" className="text-body text-danger">
-            {loadErrorText('No pudimos cargar tu información.', failure, null)}
-        </p>
-    );
-}
+function CardShell({ title, icon: Icon, children, footerTo, footerLabel, step, failure, onRetry }) {
+    const contentRef = useRef(null);
+    const errorRef = useRef(null);
 
-function CardShell({ title, icon: Icon, children, footerTo, footerLabel, step }) {
+    function retry() {
+        // This container survives the switch from the retry button to loading and data.
+        contentRef.current.focus();
+        onRetry();
+    }
+
+    useEffect(() => {
+        if (failure && document.activeElement === contentRef.current) errorRef.current?.focus();
+    }, [failure]);
+
     return (
         <Reveal step={step} className={`group flex flex-col rounded-lg border border-neutral-200 bg-white p-5 ${RISE_ON_HOVER}`}>
             <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-title font-display uppercase text-neutral-900">{title}</h2>
                 <Icon className="h-6 w-6 text-parkea-600" aria-hidden="true" />
             </div>
-            <div className="flex-1">{children}</div>
+            <div ref={contentRef} tabIndex={-1} role="group" aria-label={title} className="flex-1">
+                {children}
+                {failure && (
+                    <>
+                        <p ref={errorRef} role="alert" tabIndex={-1} className="text-body text-danger">
+                            {loadErrorText('No pudimos cargar tu información.', failure, null)}
+                        </p>
+                        <button
+                            type="button"
+                            onClick={retry}
+                            className="mt-2 rounded-md border border-parkea-600 px-3 py-2 text-label text-parkea-600 hover:bg-parkea-50"
+                        >
+                            Reintentar
+                        </button>
+                    </>
+                )}
+            </div>
             <Link
                 to={footerTo}
                 className="mt-4 flex items-center justify-center gap-1.5 rounded-md border border-parkea-600 px-4 py-2 text-label text-parkea-600 transition-colors hover:bg-parkea-50"
@@ -184,66 +205,44 @@ function VisitorHome() {
     );
 }
 
-function AuthenticatedHome({ user }) {
-    const [reservations, setReservations] = useState([]);
-    const [reservationsLoading, setReservationsLoading] = useState(true);
-    const [reservationsError, setReservationsError] = useState(false);
-    // The moment the card is decided for (#347): when the reservations arrived,
-    // and again at every moment the card can change by itself
-    const [now, setNow] = useState(null);
+// The summary considers all recent reservations. The history shows the last three finished stays.
+const loadReservations = async () => (await getReservations({ limit: 100 })).data.reservations;
+const loadZones = async () => (await getZones()).data.zones.slice(0, 3);
+const loadHistory = async () => (await getReservations({ status: 'Finished', limit: 3 })).data.reservations;
 
-    const [zones, setZones] = useState([]);
-    const [zonesLoading, setZonesLoading] = useState(true);
-    const [zonesError, setZonesError] = useState(false);
-
-    const [history, setHistory] = useState([]);
-    const [historyLoading, setHistoryLoading] = useState(true);
-    const [historyError, setHistoryError] = useState(false);
-
+function useCardData(load) {
+    const [attempt, setAttempt] = useState(0);
+    const [result, setResult] = useState({ data: [], failure: null, loadedAt: null, attempt: -1 });
     useEffect(() => {
         let active = true;
+        load().then((data) => {
+            if (active) setResult({ data, failure: null, loadedAt: Date.now(), attempt });
+        }).catch((err) => {
+            if (active) setResult({ data: [], failure: loadFailure(err), loadedAt: null, attempt });
+        });
+        return () => { active = false; };
+    }, [load, attempt]);
 
-        // #306: all of them, the latest first (100 is the most the list gives):
-        // the stay running now, the next ones and the latest of any status
-        getReservations({ limit: 100 })
-            .then((res) => {
-                if (!active) return;
-                setNow(Date.now());
-                setReservations(res.data.reservations);
-            })
-            .catch((err) => {
-                if (active) setReservationsError(loadFailure(err));
-            })
-            .finally(() => {
-                if (active) setReservationsLoading(false);
-            });
+    const loading = result.attempt !== attempt;
+    return {
+        data: result.data,
+        loadedAt: result.loadedAt,
+        initialLoading: result.attempt === -1,
+        loading,
+        failure: loading ? null : result.failure,
+        retry: () => setAttempt((previous) => previous + 1),
+    };
+}
 
-        getZones()
-            .then((res) => {
-                if (active) setZones(res.data.zones.slice(0, 3));
-            })
-            .catch((err) => {
-                if (active) setZonesError(loadFailure(err));
-            })
-            .finally(() => {
-                if (active) setZonesLoading(false);
-            });
-
-        getReservations({ status: 'Finished', limit: 3 })
-            .then((res) => {
-                if (active) setHistory(res.data.reservations);
-            })
-            .catch((err) => {
-                if (active) setHistoryError(loadFailure(err));
-            })
-            .finally(() => {
-                if (active) setHistoryLoading(false);
-            });
-
-        return () => {
-            active = false;
-        };
-    }, []);
+function AuthenticatedHome({ user }) {
+    const summary = useCardData(loadReservations);
+    const zoneList = useCardData(loadZones);
+    const recent = useCardData(loadHistory);
+    const reservations = summary.data;
+    const zones = zoneList.data;
+    const history = recent.data;
+    const [clock, setNow] = useState(null);
+    const now = Math.max(clock ?? 0, summary.loadedAt ?? 0, recent.loadedAt ?? 0) || null;
 
     // #306: the stay running now, else the next one, else the last finished.
     // The last finished one is the first of the history (the latest first).
@@ -264,7 +263,7 @@ function AuthenticatedHome({ user }) {
     }, [nextChangeMs, now]);
     // #347: from 00:00 a Pending reservation shows as expired, like in "Mis reservas"
     const currentStatus = currentReservation && shownStatus(currentReservation, now);
-    const cardLoading = reservationsLoading || historyLoading;
+    const cardLoading = summary.loading || recent.initialLoading;
 
     return (
         <div className="mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6">
@@ -295,15 +294,16 @@ function AuthenticatedHome({ user }) {
                     footerTo="/reservations"
                     footerLabel="Ver mis reservas"
                     step={0}
+                    failure={cardLoading ? null : summary.failure}
+                    onRetry={summary.retry}
                 >
                     <p className="mb-2 text-label text-neutral-600">Tus reservas</p>
 
                     {cardLoading && <LoadingMessage />}
-                    {!cardLoading && reservationsError && <ErrorMessage failure={reservationsError} />}
-                    {!cardLoading && !reservationsError && !currentReservation && (
+                    {!cardLoading && !summary.failure && !currentReservation && (
                         <p className="text-body text-neutral-600">Aún no tienes reservas registradas.</p>
                     )}
-                    {!cardLoading && !reservationsError && currentReservation && (
+                    {!cardLoading && !summary.failure && currentReservation && (
                         <div className="rounded-md bg-parkea-50 p-3">
                             <div className="flex items-start justify-between gap-2">
                                 {/* #309: a long name goes on to more lines; the pin stays on the first one */}
@@ -356,15 +356,16 @@ function AuthenticatedHome({ user }) {
                     footerTo="/zones"
                     footerLabel="Explorar zonas"
                     step={1}
+                    failure={zoneList.failure}
+                    onRetry={zoneList.retry}
                 >
                     <p className="mb-2 text-label text-neutral-600">Zonas disponibles</p>
 
-                    {zonesLoading && <LoadingMessage />}
-                    {!zonesLoading && zonesError && <ErrorMessage failure={zonesError} />}
-                    {!zonesLoading && !zonesError && zones.length === 0 && (
+                    {zoneList.loading && <LoadingMessage />}
+                    {!zoneList.loading && !zoneList.failure && zones.length === 0 && (
                         <p className="text-body text-neutral-600">No hay zonas registradas.</p>
                     )}
-                    {!zonesLoading && !zonesError && zones.length > 0 && (
+                    {!zoneList.loading && !zoneList.failure && zones.length > 0 && (
                         <ul className="space-y-2">
                             {zones.map((zone) => {
                                 const availability = getZoneAvailability(zone.availableSlots, zone.totalSlots);
@@ -396,15 +397,16 @@ function AuthenticatedHome({ user }) {
                     footerTo="/reservations"
                     footerLabel="Ver historial completo"
                     step={2}
+                    failure={recent.failure}
+                    onRetry={recent.retry}
                 >
                     <p className="mb-2 text-label text-neutral-600">Últimas reservas</p>
 
-                    {historyLoading && <LoadingMessage />}
-                    {!historyLoading && historyError && <ErrorMessage failure={historyError} />}
-                    {!historyLoading && !historyError && history.length === 0 && (
+                    {recent.loading && <LoadingMessage />}
+                    {!recent.loading && !recent.failure && history.length === 0 && (
                         <p className="text-body text-neutral-600">Aún no tienes historial de reservas.</p>
                     )}
-                    {!historyLoading && !historyError && history.length > 0 && (
+                    {!recent.loading && !recent.failure && history.length > 0 && (
                         <ul className="space-y-1.5">
                             {history.map((item) => (
                                 <li key={item.id} className="flex items-center justify-between gap-2 rounded-md bg-parkea-50 px-3 py-2">
@@ -546,5 +548,5 @@ export default function Home() {
 
     if (!user) return <VisitorHome />;
     if (user.role === 'admin') return <AdminHome />;
-    return <AuthenticatedHome user={user} />;
+    return <AuthenticatedHome key={user.id} user={user} />;
 }
