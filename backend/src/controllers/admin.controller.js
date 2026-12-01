@@ -277,6 +277,7 @@ async function getUsuarios(req, res, next) {
       id: u.id,
       fullName: u.fullName,
       email: u.email,
+      emailVerified: Boolean(u.emailVerifiedAt),
       documentNumber: u.documentNumber,
       role: u.role.name,
       isActive: u.isActive,

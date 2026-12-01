@@ -528,3 +528,28 @@ describe('Searching the admin user list (#304)', () => {
         }));
     });
 });
+describe('Email verification in the admin user list (#379)', () => {
+    test('returns false for an unverified account and true for a verified account', async () => {
+        // Arrange
+        jest.spyOn(Usuario, 'findAndCountAll').mockResolvedValue({
+            count: 2,
+            rows: [
+                { id: TARGET_ID, role: { name: 'user' }, emailVerifiedAt: null },
+                { id: ADMIN_ID, role: { name: 'admin' }, emailVerifiedAt: new Date('2026-01-15T12:00:00Z') },
+            ],
+        });
+        jest.spyOn(Reserva, 'findAll').mockResolvedValue([]);
+
+        // Act
+        const res = await request(app)
+            .get('/api/admin/users')
+            .set('Authorization', `Bearer ${adminToken}`);
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.users).toEqual(expect.arrayContaining([
+            expect.objectContaining({ id: TARGET_ID, emailVerified: false }),
+            expect.objectContaining({ id: ADMIN_ID, emailVerified: true }),
+        ]));
+    });
+});
