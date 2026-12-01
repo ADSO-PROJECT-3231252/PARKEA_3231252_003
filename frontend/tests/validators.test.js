@@ -37,7 +37,8 @@ describe('isValidPlate', () => {
         expect(isValidPlate('ABC123', 'motorcycle')).toBe(false);
     });
 
-    test.each(['', 'AB123', 'ABC1234', 'ABC-123', '123ABC'])('rejects "%s" for a car', (plate) => {
+    // #427: "ABC-123" is now ABC123, so a hyphen alone no longer makes it fail
+    test.each(['', 'AB123', 'ABC1234', 'ABC-1234', '123ABC'])('rejects "%s" for a car', (plate) => {
         expect(isValidPlate(plate, 'car')).toBe(false);
     });
 

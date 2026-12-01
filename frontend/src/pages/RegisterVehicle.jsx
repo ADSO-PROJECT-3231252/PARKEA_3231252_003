@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Car, IdCard, Tag, Layers, Palette, Eye, ChevronDown } from 'lucide-react';
-import { isNotEmpty, isValidPlate, REQUIRED_MESSAGE } from '../utils/validators';
+import { isNotEmpty, isValidPlate, normalizePlate, REQUIRED_MESSAGE } from '../utils/validators';
 import { createVehicle } from '../services/vehicleService';
 import { translateError } from '../utils/errorMessages';
 import { MAX_LENGTH } from '../utils/vehicleFieldLimits';
@@ -13,7 +13,17 @@ import usePendingFocus from '../hooks/usePendingFocus';
 const PLATE_PLACEHOLDER = {
     car: 'Ejemplo: GHT421',
     truck: 'Ejemplo: GHT421',
-    motorcycle: 'Ejemplo: GHT42D',
+    // #427: the old motorcycle plates have no final letter
+    motorcycle: 'Ejemplo: GHT42D o GHT42',
+};
+
+// #427: the format of each type under the field, where it is read whole even
+// on a phone (the example inside the field is cut at 320 px). Spaces, hyphens
+// and periods are removed as the plate is typed, so they need no warning.
+const PLATE_HINT = {
+    car: 'Tres letras y tres números.',
+    truck: 'Tres letras y tres números.',
+    motorcycle: 'Tres letras, dos números y una letra. Las placas antiguas no tienen la letra final.',
 };
 
 // #390: the fields in the order they are shown, to send the focus to the
@@ -53,9 +63,10 @@ export default function RegisterVehicle() {
     const handleChange = (e) => {
         const { name, value } = e.target;
         if (name === 'plate') {
-            // AC-03: plates are alphanumeric, uppercase, no spaces — normalize as
-            // the user types so what they see matches what gets validated/sent.
-            setForm((prev) => ({ ...prev, plate: value.toUpperCase().replace(/\s/g, '') }));
+            // AC-03, #427: without spaces, hyphens or periods and in capital
+            // letters, as the user types, so what they see is what is
+            // validated and sent
+            setForm((prev) => ({ ...prev, plate: normalizePlate(value) }));
         } else {
             setForm((prev) => ({ ...prev, [name]: value }));
         }
@@ -240,7 +251,7 @@ export default function RegisterVehicle() {
                             onChange={handleChange}
                             placeholder={PLATE_PLACEHOLDER[form.vehicleType] || 'Ejemplo: GHT421'}
                             aria-invalid={Boolean(errors.plate)}
-                            aria-describedby={errors.plate ? 'plate-error' : undefined}
+                            aria-describedby={errors.plate ? 'plate-error' : 'plate-hint'}
                             className={`mt-1 w-full rounded-md border px-3 py-2.5 font-mono text-body text-neutral-900 placeholder:font-sans placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-parkea-600 ${errors.plate ? 'border-danger' : 'border-neutral-200'
                                 }`}
                         />
@@ -249,7 +260,9 @@ export default function RegisterVehicle() {
                                 {errors.plate}
                             </p>
                         ) : (
-                            <p className="mt-1 text-caption text-neutral-600">Ingresa la placa sin espacios.</p>
+                            <p id="plate-hint" className="mt-1 text-caption text-neutral-600">
+                                {PLATE_HINT[form.vehicleType] || 'Escríbela como aparece en tu vehículo.'}
+                            </p>
                         )}
                     </FieldRow>
 

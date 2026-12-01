@@ -2,17 +2,35 @@ export const isValidEmail = (email) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 };
 
-// Mirrors backend's PLATE_FORMATS (vehiculo.controller.js) exactly.
-// Cars and trucks share the same plate format; motorcycles differ.
-const PLATE_FORMATS = {
+// The same rules as the backend (backend/src/utils/plateRules.js, #427), so a
+// plate is accepted or rejected the same way on both sides. Cars and trucks:
+// three letters and three digits (GHT421). Motorcycles: three letters, two
+// digits and a letter (GHT42D), or no final letter in the old plates that
+// still circulate (GHT42). Trailers (one letter and five digits) and
+// diplomatic plates (two letters and four digits) are not accepted.
+const PLATE_FORMATS = Object.freeze({
     car: /^[A-Z]{3}\d{3}$/,
     truck: /^[A-Z]{3}\d{3}$/,
-    motorcycle: /^[A-Z]{3}\d{2}[A-Z]$/,
+    motorcycle: /^[A-Z]{3}\d{2}[A-Z]?$/,
+});
+
+// What people type between the letters and the numbers: spaces (also the
+// no-break and full-width ones of some keyboards), hyphens and other dashes,
+// and periods or the middle dot of the printed plate ("GHT·42D").
+const PLATE_SEPARATORS = /[\s\p{Pd}.·]/gu;
+
+// The plate as it is shown, checked and sent (#427): "ght 42", "GHT-42" and
+// "ght.42" are all GHT42. Only the letters a to z become capitals, like the
+// backend: toUpperCase would also turn letters of other alphabets into valid
+// ones (the Turkish "ı" becomes "I").
+export const normalizePlate = (plate) => {
+    if (typeof plate !== 'string') return plate;
+    return plate.replace(PLATE_SEPARATORS, '').replace(/[a-z]/g, (letter) => letter.toUpperCase());
 };
 
 export const isValidPlate = (plate, vehicleType) => {
-    const regex = PLATE_FORMATS[vehicleType];
-    return regex ? regex.test(plate.toUpperCase()) : false;
+    if (typeof plate !== 'string' || !Object.hasOwn(PLATE_FORMATS, vehicleType)) return false;
+    return PLATE_FORMATS[vehicleType].test(normalizePlate(plate));
 };
 
 // People type a phone with spaces, dashes or parentheses ("300 123 4567",
