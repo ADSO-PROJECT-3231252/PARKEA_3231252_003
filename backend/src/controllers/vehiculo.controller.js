@@ -2,20 +2,10 @@ const { validationResult } = require('express-validator');
 const { Op, UniqueConstraintError } = require('sequelize');
 const { Vehiculo, Reserva, Usuario, sequelize } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
-
-const PLATE_FORMATS = {
-    car: /^[A-Z]{3}[0-9]{3}$/,
-    truck: /^[A-Z]{3}[0-9]{3}$/,
-    motorcycle: /^[A-Z]{3}[0-9]{2}[A-Z]$/,
-};
+const { plateMatchesType } = require('../utils/plateRules');
 
 // A user can have at most this many active vehicles at the same time
 const MAX_ACTIVE_VEHICLES = 5;
-
-function plateMatchesType(plate, vehicleType) {
-    const regex = PLATE_FORMATS[vehicleType];
-    return regex ? regex.test(plate.toUpperCase()) : false;
-}
 
 // Only active vehicles have a unique plate (plate_active index), so a unique
 // violation here always means the plate is already registered. It can happen
@@ -32,6 +22,8 @@ async function registrar(req, res, next) {
             return res.status(400).json({ code: ErrorCodes.VALIDATION_ERROR, errors: errores.array() });
         }
 
+        // The plate already comes normalized from the route (plateRules.js, #427):
+        // without spaces, hyphens or periods, and in capital letters
         const { plate, vehicleType, brand, model, color, visualDescription } = req.body;
         const userId = req.usuario.id;
 
@@ -74,7 +66,7 @@ async function registrar(req, res, next) {
             const isDefault = cantidadExistente === 0;
 
             const creado = await Vehiculo.create({
-                plate: plate.toUpperCase(),
+                plate,
                 vehicleType,
                 brand,
                 model,
