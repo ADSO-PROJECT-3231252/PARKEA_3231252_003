@@ -182,7 +182,7 @@ export default function LocationPicker({ position, onPick, focusKey }) {
             {failed && (
                 <div
                     role="alert"
-                    className="absolute inset-0 z-[1000] flex flex-col items-center justify-center gap-2 bg-neutral-50 px-6 text-center"
+                    className="absolute inset-0 z-[1000] flex flex-col items-center justify-center gap-2 overflow-y-auto bg-neutral-50 px-6 text-center"
                 >
                     <AlertCircle className="h-6 w-6 text-neutral-600" aria-hidden="true" />
                     <p className="text-body text-neutral-900">No pudimos cargar el mapa.</p>

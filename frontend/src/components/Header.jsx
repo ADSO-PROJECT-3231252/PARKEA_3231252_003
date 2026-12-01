@@ -95,8 +95,10 @@ export default function Header() {
         });
     }
 
+    // #431: self-stretch and not h-full, so the link still reaches the bottom
+    // of the header when the header grows with a bigger text (min-h-16)
     const desktopNavLinkClass = ({ isActive }) =>
-        `flex h-full items-center gap-1.5 border-b-2 px-1 text-label transition-colors ${FOCUS_RING} ${isActive
+        `flex self-stretch items-center gap-1.5 border-b-2 px-1 text-label transition-colors ${FOCUS_RING} ${isActive
             ? 'border-parkea-600 text-parkea-600'
             : 'border-transparent text-neutral-600 hover:text-parkea-600'
         }`;
@@ -107,7 +109,8 @@ export default function Header() {
 
     return (
         <header className="sticky top-0 z-50 border-b border-neutral-200 bg-white">
-            <div className="mx-auto flex h-16 w-[92%] max-w-[1800px] items-center gap-3 px-4 sm:gap-4 sm:px-6">
+            {/* #431: at least 64 px, and taller when a bigger text needs two lines */}
+            <div className="mx-auto flex min-h-16 w-[92%] max-w-[1800px] items-center gap-3 px-4 sm:gap-4 sm:px-6">
                 <NavLink
                     to={homeLink}
                     className={`flex shrink-0 items-center rounded-md ${FOCUS_RING}`}
@@ -130,7 +133,7 @@ export default function Header() {
 
                 {user && (
                     <nav
-                        className="hidden h-16 flex-1 items-center gap-4 md:flex lg:gap-6"
+                        className="hidden min-h-16 flex-1 items-center gap-4 self-stretch md:flex lg:gap-6"
                         aria-label="Navegación principal"
                     >
                         {navItems.map(({ to, label, icon: Icon, end }) => (

@@ -621,8 +621,9 @@ export default function ReservationConfirmation() {
                                     </p>
                                 </div>
                             </div>
-                            {/* HU-29: without an exit time, the text of its latest end can wrap */}
-                            <div className={`flex items-start gap-3 ${hasExit ? 'shrink-0' : 'min-w-0'}`}>
+                            {/* HU-29: without an exit time, the text of its latest end can wrap.
+                                #431: max-w-full, so with a bigger text it never gets wider than the page */}
+                            <div className={`flex max-w-full items-start gap-3 ${hasExit ? 'shrink-0' : 'min-w-0'}`}>
                                 <span className={ICON_CIRCLE}>
                                     <LogOut className="h-4 w-4" aria-hidden="true" />
                                 </span>
