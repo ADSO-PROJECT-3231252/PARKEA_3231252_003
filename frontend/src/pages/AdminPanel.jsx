@@ -19,6 +19,7 @@ import { ZONE_AXIS_WIDTH, ZONE_TOOLTIP_STYLE, zoneChartHeight, zoneTooltipPositi
 import MetricCard from '../components/MetricCard';
 import ZoneAxisTick from '../components/ZoneAxisTick';
 import { loadErrorText, loadFailure } from '../utils/errorMessages';
+import { useMotionStopped } from '../hooks/useMotionStopped';
 import {
     BarChart,
     Bar,
@@ -147,6 +148,8 @@ function SectionEmpty({ message }) {
 
 export default function AdminPanel() {
     const [range, setRange] = useState('today');
+    // #431: the bars of the chart do not grow when the animations must stop
+    const motionStopped = useMotionStopped();
 
     const [metrics, setMetrics] = useState(null);
     const [metricsLoading, setMetricsLoading] = useState(true);
@@ -481,7 +484,12 @@ export default function AdminPanel() {
                                             contentStyle={ZONE_TOOLTIP_STYLE}
                                             position={zoneTooltipPosition(zoneChartWidth)}
                                         />
-                                        <Bar dataKey="reservationCount" fill="var(--color-parkea-600)" radius={[0, 4, 4, 0]} />
+                                        <Bar
+                                            dataKey="reservationCount"
+                                            fill="var(--color-parkea-600)"
+                                            radius={[0, 4, 4, 0]}
+                                            isAnimationActive={!motionStopped}
+                                        />
                                     </BarChart>
                                 </ResponsiveContainer>
                             </div>
