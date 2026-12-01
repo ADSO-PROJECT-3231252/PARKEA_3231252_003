@@ -17,3 +17,7 @@ React 19 + Vite + Tailwind CSS.
 - `src/services/` — API calls (axios)
 - `src/routes/` — route definitions and route guards
 - `public/server.cjs` — serves the build in Azure with the security headers; Vite copies it into `dist` (see `docs/deployment.md` in `develop`)
+
+## Running tests
+
+Run `npm test` from the `frontend` directory. On a slower computer, use `npm test -- --maxWorkers=2` to run at most two Jest workers at once.

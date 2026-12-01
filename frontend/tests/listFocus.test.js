@@ -24,9 +24,9 @@ jest.mock('../src/services/adminService', () => ({
 jest.mock('../src/services/reservationService', () => ({ getReservations: jest.fn(), cancelReservation: jest.fn() }));
 
 class FakeResizeObserver {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
+    observe() { }
+    unobserve() { }
+    disconnect() { }
 }
 
 const HOUR = 60 * 60 * 1000;
@@ -84,15 +84,18 @@ const reservation = (n) => ({
     holdExpiresAt: null,
 });
 
-// Two pages of 10: the API answers the page that was asked
-const twoPages = (make) => ({ page }) => Promise.resolve({
-    data: {
-        users: range(10, (n) => make(n + (page - 1) * 10)),
-        reservations: range(10, (n) => make(n + (page - 1) * 10)),
-        pagination: { page, limit: 10, total: 20, totalPages: 2 },
-        summary: { total: 20, active: 20, inactive: 0, admins: 0 },
-    },
-});
+// Ten rows on the first page and two on the last page.
+const twoPages = (make) => ({ page }) => {
+    const rows = range(page === 1 ? 10 : 2, (n) => make(n + (page - 1) * 10));
+    return Promise.resolve({
+        data: {
+            users: rows,
+            reservations: rows,
+            pagination: { page, limit: 10, total: 12, totalPages: 2 },
+            summary: { total: 12, active: 12, inactive: 0, admins: 0 },
+        },
+    });
+};
 
 beforeAll(() => {
     globalThis.ResizeObserver = FakeResizeObserver;
@@ -125,7 +128,7 @@ describe.each([
 ])('The pages of "%s" keep the focus (#311)', (screenName, renderList, firstItem, next, previous) => {
     test('Siguiente on the last page and Anterior on the first one keep the focus', async () => {
         // Arrange
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         renderList();
         await screen.findAllByText(firstItem);
         const nextButton = screen.getByRole('button', { name: next });
@@ -176,15 +179,15 @@ describe('The focus goes to "Mostrando…" after a page change (#311)', () => {
         localStorage.setItem('user', JSON.stringify({ id: 'admin-1', fullName: 'Administrador PARKEA', role: 'admin' }));
         getUsers.mockImplementation(twoPages(account));
         getUserLogs.mockResolvedValue({ data: { logs: [] } });
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(<MemoryRouter><AuthProvider><AdminUsers /></AuthProvider></MemoryRouter>);
-        await screen.findByText('Mostrando 1 a 10 de 20 usuarios');
+        await screen.findByText('Mostrando 1 a 10 de 12 usuarios');
 
         // Act
         await user.click(screen.getByRole('button', { name: 'Página siguiente' }));
 
         // Assert
-        expect(await screen.findByText('Mostrando 11 a 20 de 20 usuarios')).toHaveFocus();
+        expect(await screen.findByText('Mostrando 11 a 12 de 12 usuarios')).toHaveFocus();
         expect(screen.getByRole('button', { name: 'Página siguiente' })).toHaveAttribute('aria-disabled', 'true');
         expect(screen.getByRole('button', { name: 'Última página' })).toHaveAttribute('aria-disabled', 'true');
 
@@ -195,7 +198,7 @@ describe('The focus goes to "Mostrando…" after a page change (#311)', () => {
 
         // Assert: no other page is asked for
         expect(getUsers).toHaveBeenCalledTimes(callsOnLastPage);
-        expect(screen.getByText('Mostrando 11 a 20 de 20 usuarios')).toBeInTheDocument();
+        expect(screen.getByText('Mostrando 11 a 12 de 12 usuarios')).toBeInTheDocument();
 
         // Act: "Limpiar filtros" has nothing to clear, so it asks for nothing
         const callsOnSecondPage = getUsers.mock.calls.length;
@@ -208,7 +211,7 @@ describe('The focus goes to "Mostrando…" after a page change (#311)', () => {
         await user.click(screen.getByRole('button', { name: 'Página anterior' }));
 
         // Assert
-        expect(await screen.findByText('Mostrando 1 a 10 de 20 usuarios')).toHaveFocus();
+        expect(await screen.findByText('Mostrando 1 a 10 de 12 usuarios')).toHaveFocus();
         expect(screen.getByRole('button', { name: 'Página anterior' })).toHaveAttribute('aria-disabled', 'true');
         expect(screen.getByRole('button', { name: 'Primera página' })).toHaveAttribute('aria-disabled', 'true');
 
@@ -224,15 +227,15 @@ describe('The focus goes to "Mostrando…" after a page change (#311)', () => {
     test('Mis reservas, whose "Mostrando…" is not a live region, so it is read once', async () => {
         // Arrange
         getReservations.mockImplementation(twoPages(reservation));
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(<MemoryRouter><Reservations /></MemoryRouter>);
-        await screen.findByText('Mostrando 1–10 de 20 reservas');
+        await screen.findByText('Mostrando 1–10 de 12 reservas');
 
         // Act
         await user.click(screen.getByRole('button', { name: 'Siguiente' }));
 
         // Assert
-        const shown = await screen.findByText('Mostrando 11–20 de 20 reservas');
+        const shown = await screen.findByText('Mostrando 11–12 de 12 reservas');
         expect(shown).toHaveFocus();
         expect(shown).not.toHaveAttribute('aria-live');
         expect(screen.getByRole('button', { name: 'Siguiente' })).toHaveAttribute('aria-disabled', 'true');
@@ -243,13 +246,13 @@ describe('The focus goes to "Mostrando…" after a page change (#311)', () => {
 
         // Assert: no other page is asked for
         expect(getReservations).toHaveBeenCalledTimes(callsOnLastPage);
-        expect(screen.getByText('Mostrando 11–20 de 20 reservas')).toBeInTheDocument();
+        expect(screen.getByText('Mostrando 11–12 de 12 reservas')).toBeInTheDocument();
 
         // Act
         await user.click(screen.getByRole('button', { name: 'Anterior' }));
 
         // Assert
-        expect(await screen.findByText('Mostrando 1–10 de 20 reservas')).toHaveFocus();
+        expect(await screen.findByText('Mostrando 1–10 de 12 reservas')).toHaveFocus();
         expect(screen.getByRole('button', { name: 'Anterior' })).toHaveAttribute('aria-disabled', 'true');
 
         // Act: Anterior again, now on the first page

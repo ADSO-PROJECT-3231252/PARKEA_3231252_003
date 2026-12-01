@@ -23,11 +23,16 @@ const errorOf = (id) => document.getElementById(`${id}-error`);
 describe('Registration: full name and phone (#312)', () => {
     async function fillForm(user, { fullName = "Ana María Pérez-O'Neil", phone = '3001234567' } = {}) {
         render(<MemoryRouter><AuthProvider><Register /></AuthProvider></MemoryRouter>);
-        await user.type(field('documentNumber'), '1012345678');
-        await user.type(field('fullName'), fullName);
-        await user.type(field('email'), 'ana@correo.test');
-        await user.type(field('password'), 'Clave123*');
-        await user.type(field('confirmPassword'), 'Clave123*');
+        await user.click(field('documentNumber'));
+        await user.paste('1012345678');
+        await user.click(field('fullName'));
+        await user.paste(fullName);
+        await user.click(field('email'));
+        await user.paste('ana@correo.test');
+        await user.click(field('password'));
+        await user.paste('Clave123*');
+        await user.click(field('confirmPassword'));
+        await user.paste('Clave123*');
         await user.type(field('phone'), phone);
     }
 
@@ -38,7 +43,7 @@ describe('Registration: full name and phone (#312)', () => {
 
     test('sends the example of the card, with the phone written with spaces', async () => {
         // Arrange
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         await fillForm(user, { phone: '300 123 4567' });
 
         // Act
@@ -51,7 +56,7 @@ describe('Registration: full name and phone (#312)', () => {
 
     test('rejects the name "12345 @@@" without calling the API', async () => {
         // Arrange
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         await fillForm(user, { fullName: '12345 @@@' });
 
         // Act
@@ -65,7 +70,7 @@ describe('Registration: full name and phone (#312)', () => {
 
     test('rejects the phone "0000000000" without calling the API', async () => {
         // Arrange
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         await fillForm(user, { phone: '0000000000' });
 
         // Act
@@ -77,7 +82,7 @@ describe('Registration: full name and phone (#312)', () => {
     });
 
     test('the name field accepts 70 Unicode code points when pasted', async () => {
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         const fullName = 'A'.repeat(69) + '𠮷';
         await fillForm(user);
 
@@ -98,7 +103,7 @@ describe('Registration: full name and phone (#312)', () => {
                 },
             },
         });
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         await fillForm(user);
 
         // Act
@@ -137,7 +142,7 @@ describe('Mi perfil: full name and phone (#312)', () => {
     });
 
     test('the profile name field accepts 70 Unicode code points when pasted', async () => {
-        const user = await openProfile(userEvent.setup());
+        const user = await openProfile(userEvent.setup({ delay: null }));
         const fullName = 'A'.repeat(69) + '𠮷';
 
         await user.clear(field('fullName'));
@@ -148,7 +153,7 @@ describe('Mi perfil: full name and phone (#312)', () => {
 
     test('rejects the name "12345 @@@" without calling the API', async () => {
         // Arrange
-        const user = await openProfile(userEvent.setup());
+        const user = await openProfile(userEvent.setup({ delay: null }));
 
         // Act
         await replace(user, 'fullName', '12345 @@@');
@@ -161,7 +166,7 @@ describe('Mi perfil: full name and phone (#312)', () => {
 
     test('rejects the phone "2001234567" without calling the API', async () => {
         // Arrange
-        const user = await openProfile(userEvent.setup());
+        const user = await openProfile(userEvent.setup({ delay: null }));
 
         // Act
         await replace(user, 'phone', '2001234567');
@@ -173,7 +178,7 @@ describe('Mi perfil: full name and phone (#312)', () => {
     });
 
     test('an unchanged formatted phone does not block a name change', async () => {
-        const user = await openProfile(userEvent.setup(), { ...LAURA, phone: '200 123 4567' });
+        const user = await openProfile(userEvent.setup({ delay: null }), { ...LAURA, phone: '200 123 4567' });
 
         await replace(user, 'fullName', 'Laura Ríos');
         await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
@@ -183,7 +188,7 @@ describe('Mi perfil: full name and phone (#312)', () => {
 
     test('an old name that breaks the rules does not block a change of the phone', async () => {
         // Arrange: an account created before #312
-        const user = await openProfile(userEvent.setup(), { ...LAURA, fullName: 'Laura 123' });
+        const user = await openProfile(userEvent.setup({ delay: null }), { ...LAURA, fullName: 'Laura 123' });
 
         // Act
         await replace(user, 'phone', '310 987 6543');
@@ -201,7 +206,7 @@ describe('Mi perfil: full name and phone (#312)', () => {
         updateProfile.mockRejectedValue({
             response: { status: 400, data: { code: 'VALIDATION_ERROR', errors: [{ path: id, msg: 'Rejected' }] } },
         });
-        const user = await openProfile(userEvent.setup());
+        const user = await openProfile(userEvent.setup({ delay: null }));
 
         // Act
         await replace(user, id, value);
@@ -217,7 +222,7 @@ describe('Mi perfil: full name and phone (#312)', () => {
         updateProfile.mockRejectedValue({
             response: { status: 400, data: { code: 'VALIDATION_ERROR', errors: [{ path: 'other', msg: 'Other' }] } },
         });
-        const user = await openProfile(userEvent.setup());
+        const user = await openProfile(userEvent.setup({ delay: null }));
 
         // Act
         await replace(user, 'phone', '3109876543');
