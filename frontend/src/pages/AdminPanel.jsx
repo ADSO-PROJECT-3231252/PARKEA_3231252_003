@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Car, DollarSign, MapPin, RefreshCw, Users } from 'lucide-react';
 import {
@@ -14,6 +14,7 @@ import { getZoneAvailability } from '../utils/zones';
 import { VEHICLE_TYPES, vehicleTypeLabel, vehicleTypePlural } from '../utils/vehicleTypes';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
 import { PAYMENT_STATUS_LABELS } from '../utils/paymentStatus';
+import { wholePercentages } from '../utils/percentages';
 import { ZONE_AXIS_WIDTH, ZONE_TOOLTIP_STYLE, zoneChartHeight, zoneTooltipPosition } from '../utils/zoneChart';
 import MetricCard from '../components/MetricCard';
 import ZoneAxisTick from '../components/ZoneAxisTick';
@@ -28,6 +29,9 @@ import {
     ResponsiveContainer,
 } from 'recharts';
 
+// AC-15: the panel asks again every 5 seconds while it stays open
+const REFRESH_MS = 5000;
+
 const RANGE_OPTIONS = [
     { value: 'today', label: 'Hoy' },
     { value: 'week', label: 'Últimos 7 días' },
@@ -41,12 +45,15 @@ const rangeLabel = (range) => RANGE_OPTIONS.find((opt) => opt.value === range).l
 // AC-06: semantic colours + a text label on every segment, never colour alone.
 // The labels count payments, so they are plural; each row of "Pagos recientes"
 // is one payment and says it in singular (PAYMENT_STATUS_LABELS, #309).
+// #377: no payment is ever saved as Cancelled (a cancelled reservation marks
+// what was paid as Refunded), so its bar was always 0 and is not shown. The
+// API still sends it, because the database keeps the value of the SRS.
 const PAYMENT_STATUS_META = {
     Paid: { label: 'Pagados', color: 'var(--color-parkea-600)' },
     Pending: { label: 'Pendientes', color: 'var(--color-warning)' },
-    Cancelled: { label: 'Cancelados', color: 'var(--color-danger)' },
     Refunded: { label: 'Reembolsados', color: 'var(--color-info)' },
 };
+const PAYMENT_STATUS_BARS = Object.keys(PAYMENT_STATUS_META);
 
 const PAYMENT_METHOD_LABEL = {
     card: 'Tarjeta',
@@ -165,6 +172,30 @@ export default function AdminPanel() {
 
     const [alerts, setAlerts] = useState([]);
 
+    // #377: the number of the last request of each section, and how many
+    // requests have not answered yet. Refs, because they change on every
+    // request and nothing on the screen shows them.
+    const lastRequest = useRef({});
+    const pendingRequests = useRef(0);
+
+    // #377: settles `section` with the answer of `request` only while it is
+    // the last request of that section. The answer of a range that is no
+    // longer selected, or an older one that arrives after a newer one, is
+    // dropped, so it never replaces the numbers of the range on the screen.
+    const ask = useCallback((section, request, { onData, onError, onDone = () => {} }) => {
+        const id = (lastRequest.current[section] ?? 0) + 1;
+        lastRequest.current[section] = id;
+        const isLatest = () => lastRequest.current[section] === id;
+        pendingRequests.current += 1;
+        request
+            .then((res) => { if (isLatest()) onData(res); })
+            .catch((err) => { if (isLatest()) onError(err); })
+            .finally(() => {
+                pendingRequests.current -= 1;
+                if (isLatest()) onDone();
+            });
+    }, []);
+
     // AC-03: the range selector must refresh every metric/chart tied to a
     // period. Occupancy, recent payments and alerts are real-time/point-in-time
     // views (see AC-07/08/09), so they're loaded once and don't depend on range.
@@ -173,49 +204,55 @@ export default function AdminPanel() {
     // "Reintentar" buttons reset that section's state themselves before
     // calling the loader again — same split used in Zones.jsx.
     const loadMetrics = useCallback(() => {
-        getDashboardMetrics(range)
-            .then((res) => { setMetrics(res.data.metrics); setMetricsError(false); })
-            .catch((err) => setMetricsError(loadFailure(err)))
-            .finally(() => setMetricsLoading(false));
-    }, [range]);
+        ask('metrics', getDashboardMetrics(range), {
+            onData: (res) => { setMetrics(res.data.metrics); setMetricsError(false); },
+            onError: (err) => setMetricsError(loadFailure(err)),
+            onDone: () => setMetricsLoading(false),
+        });
+    }, [range, ask]);
 
     const loadReservationsByZone = useCallback(() => {
-        getReservationsByZone(range)
-            .then((res) => { setReservationsByZone(res.data.reservationsByZone); setReservationsByZoneError(false); })
-            .catch((err) => setReservationsByZoneError(loadFailure(err)))
-            .finally(() => setReservationsByZoneLoading(false));
-    }, [range]);
+        ask('reservationsByZone', getReservationsByZone(range), {
+            onData: (res) => { setReservationsByZone(res.data.reservationsByZone); setReservationsByZoneError(false); },
+            onError: (err) => setReservationsByZoneError(loadFailure(err)),
+            onDone: () => setReservationsByZoneLoading(false),
+        });
+    }, [range, ask]);
 
     const loadPaymentsStatus = useCallback(() => {
-        getPaymentsStatus(range)
-            .then((res) => { setPaymentsStatus(res.data.paymentStatus); setPaymentsStatusError(false); })
-            .catch((err) => setPaymentsStatusError(loadFailure(err)))
-            .finally(() => setPaymentsStatusLoading(false));
-    }, [range]);
+        ask('paymentsStatus', getPaymentsStatus(range), {
+            onData: (res) => { setPaymentsStatus(res.data.paymentStatus); setPaymentsStatusError(false); },
+            onError: (err) => setPaymentsStatusError(loadFailure(err)),
+            onDone: () => setPaymentsStatusLoading(false),
+        });
+    }, [range, ask]);
 
     const loadOccupancy = useCallback(() => {
-        getZoneOccupancy()
-            .then((res) => { setOccupancy(res.data.occupancy); setOccupancyError(false); })
-            .catch((err) => setOccupancyError(loadFailure(err)))
-            .finally(() => setOccupancyLoading(false));
-    }, []);
+        ask('occupancy', getZoneOccupancy(), {
+            onData: (res) => { setOccupancy(res.data.occupancy); setOccupancyError(false); },
+            onError: (err) => setOccupancyError(loadFailure(err)),
+            onDone: () => setOccupancyLoading(false),
+        });
+    }, [ask]);
 
     const loadRecentPayments = useCallback(() => {
-        getRecentPayments()
-            .then((res) => { setRecentPayments(res.data.recentPayments); setRecentPaymentsError(false); })
-            .catch((err) => setRecentPaymentsError(loadFailure(err)))
-            .finally(() => setRecentPaymentsLoading(false));
-    }, []);
+        ask('recentPayments', getRecentPayments(), {
+            onData: (res) => { setRecentPayments(res.data.recentPayments); setRecentPaymentsError(false); },
+            onError: (err) => setRecentPaymentsError(loadFailure(err)),
+            onDone: () => setRecentPaymentsLoading(false),
+        });
+    }, [ask]);
 
     // AC-09: alerts are best-effort context, not a section on its own — a
     // failure here shouldn't block the rest of the dashboard or show an error.
     // Only the full-zone alerts are shown: the panel only knows how to write
     // that sentence, with the zone name the backend sends (#313).
     const loadAlerts = useCallback(() => {
-        getDashboardAlerts()
-            .then((res) => setAlerts(res.data.alerts.filter((alert) => alert.type === 'zone_full')))
-            .catch(() => setAlerts([]));
-    }, []);
+        ask('alerts', getDashboardAlerts(), {
+            onData: (res) => setAlerts(res.data.alerts.filter((alert) => alert.type === 'zone_full')),
+            onError: () => setAlerts([]),
+        });
+    }, [ask]);
 
     useEffect(() => {
         loadMetrics();
@@ -228,20 +265,34 @@ export default function AdminPanel() {
         loadRecentPayments();
         loadAlerts();
     }, [loadOccupancy, loadRecentPayments, loadAlerts]);
+
     // Auto-refresh every 5s while the panel stays open, so new reservations,
     // payments and alerts show up without the admin having to do anything.
     // The loaders never flip loading back to true on their own (see above),
     // so this swaps in fresh data quietly, with no flicker or loading reset.
+    // #377: a round is skipped while the tab is hidden (nobody sees it, and
+    // each round costs the API 6 requests) and while a request of before has
+    // not answered (a slow API would get more and more of them). When the tab
+    // is shown again, the panel asks at once instead of waiting 5 seconds.
     useEffect(() => {
-        const interval = setInterval(() => {
+        const refresh = () => {
+            if (document.visibilityState === 'hidden' || pendingRequests.current > 0) return;
             loadMetrics();
             loadReservationsByZone();
             loadPaymentsStatus();
             loadOccupancy();
             loadRecentPayments();
             loadAlerts();
-        }, 5000);
-        return () => clearInterval(interval);
+        };
+        const refreshWhenShown = () => {
+            if (document.visibilityState === 'visible') refresh();
+        };
+        const interval = setInterval(refresh, REFRESH_MS);
+        document.addEventListener('visibilitychange', refreshWhenShown);
+        return () => {
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', refreshWhenShown);
+        };
     }, [
         loadMetrics,
         loadReservationsByZone,
@@ -250,6 +301,27 @@ export default function AdminPanel() {
         loadRecentPayments,
         loadAlerts,
     ]);
+
+    // #377: while the numbers of a new range are on their way, the sections
+    // of the range show that they are loading, so the numbers (or the error)
+    // of the range before are never shown under the name of the new one. The
+    // loaders of the new range settle them; an answer of the range before is
+    // dropped (ask).
+    const changeRange = (value) => {
+        if (value === range) return;
+        setMetricsLoading(true);
+        setMetricsError(false);
+        setReservationsByZoneLoading(true);
+        setReservationsByZoneError(false);
+        setPaymentsStatusLoading(true);
+        setPaymentsStatusError(false);
+        setRange(value);
+    };
+
+    // #377: the bars count only the three statuses they show, and their
+    // percentages always add up to 100
+    const paymentCounts = PAYMENT_STATUS_BARS.map((key) => paymentsStatus?.[key] || 0);
+    const paymentPercentages = wholePercentages(paymentCounts);
 
     const handleRetryMetrics = () => {
         setMetricsLoading(true);
@@ -324,7 +396,7 @@ export default function AdminPanel() {
                             key={opt.value}
                             type="button"
                             aria-pressed={range === opt.value}
-                            onClick={() => setRange(opt.value)}
+                            onClick={() => changeRange(opt.value)}
                             className={`rounded px-2 py-1.5 text-label transition-colors sm:px-3 ${range === opt.value
                                 ? 'bg-parkea-600 text-white'
                                 : 'text-neutral-600 hover:text-parkea-600'
@@ -346,7 +418,9 @@ export default function AdminPanel() {
                         icon={Car}
                         label="Reservas activas"
                         value={metrics.activeReservations}
-                        sublabel="En este momento"
+                        // #377: the reservations used in the range, not only the
+                        // ones running now (HU-22 AC-03 and AC-04)
+                        sublabel={rangeLabel(range)}
                     />
                     <MetricCard
                         icon={DollarSign}
@@ -445,24 +519,27 @@ export default function AdminPanel() {
                         <SectionError failure={paymentsStatusError} onRetry={handleRetryPaymentsStatus} />
                     ) : paymentsStatusLoading ? (
                         <SectionLoading />
-                    ) : Object.values(paymentsStatus).every((count) => count === 0) ? (
+                    ) : paymentCounts.every((count) => count === 0) ? (
                         <SectionEmpty message="No hay pagos en este rango." />
                     ) : (
                         <ul className="space-y-3">
-                            {Object.entries(PAYMENT_STATUS_META).map(([key, meta]) => {
-                                const count = paymentsStatus[key] || 0;
-                                const total = Object.values(paymentsStatus).reduce((sum, c) => sum + c, 0);
-                                const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+                            {PAYMENT_STATUS_BARS.map((key, index) => {
+                                const meta = PAYMENT_STATUS_META[key];
+                                const count = paymentCounts[index];
+                                const pct = paymentPercentages[index];
+                                // #377: at 320 px the name, the count and the percentage
+                                // left no room for the bar, so on a phone the bar goes
+                                // under them, as wide as the box
                                 return (
-                                    <li key={key} className="flex items-center gap-3">
+                                    <li key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                                         <span
                                             className="h-2.5 w-2.5 shrink-0 rounded-full"
                                             style={{ backgroundColor: meta.color }}
                                             aria-hidden="true"
                                         />
-                                        <span className="w-24 shrink-0 text-label text-neutral-900">{meta.label}</span>
+                                        <span className="min-w-0 flex-1 text-label text-neutral-900 sm:w-24 sm:flex-none">{meta.label}</span>
                                         <span className="w-8 shrink-0 text-label text-neutral-600">{count}</span>
-                                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-neutral-100">
+                                        <div className="order-last h-2 w-full overflow-hidden rounded-full bg-neutral-100 sm:order-none sm:w-auto sm:flex-1">
                                             <div
                                                 className="h-full rounded-full"
                                                 style={{ width: `${pct}%`, backgroundColor: meta.color }}

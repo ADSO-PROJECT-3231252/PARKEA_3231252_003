@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AdminPanel from '../src/pages/AdminPanel';
 import {
@@ -230,9 +230,90 @@ describe('"Pagos recientes" and "Estado de pagos" (#309)', () => {
         const box = await section('Estado de pagos');
 
         // Assert
-        for (const label of ['Pagados', 'Pendientes', 'Cancelados', 'Reembolsados']) {
+        for (const label of ['Pagados', 'Pendientes', 'Reembolsados']) {
             expect(await within(box).findByText(label)).toBeInTheDocument();
         }
+    });
+});
+
+describe('"Reservas activas" counts the reservations of the range (#377)', () => {
+    // The tile of a metric, found by its label
+    const tile = async (label) => (await screen.findByText(label)).parentElement;
+
+    test('it says the range it counts, like the revenue, and changes with it', async () => {
+        // Arrange
+        answer();
+        renderPanel();
+        expect(await tile('Reservas activas')).toHaveTextContent('Reservas activas1Hoy');
+
+        // Act
+        fireEvent.click(screen.getByRole('button', { name: 'Últimos 7 días' }));
+
+        // Assert
+        expect(await tile('Reservas activas')).toHaveTextContent('Reservas activas1Últimos 7 días');
+        expect(await tile('Ingresos')).toHaveTextContent('Últimos 7 días');
+        expect(screen.queryByText('En este momento')).not.toBeInTheDocument();
+        expect(getDashboardMetrics).toHaveBeenLastCalledWith('week');
+    });
+});
+
+describe('"Estado de pagos" shows the three statuses that happen (#377)', () => {
+    // The bars of the section, as "label count percentage"
+    const bars = async () => {
+        const box = await section('Estado de pagos');
+        const items = await within(box).findAllByRole('listitem');
+        return items.map((item) => item.textContent);
+    };
+
+    const answerPayments = (paymentStatus) => {
+        answer();
+        getPaymentsStatus.mockResolvedValue({ data: { paymentStatus } });
+    };
+
+    test('it has no bar of cancelled payments, which are never saved', async () => {
+        // Arrange
+        answerPayments({ Paid: 3, Pending: 1, Cancelled: 0, Refunded: 2 });
+
+        // Act
+        renderPanel();
+
+        // Assert
+        expect(await bars()).toEqual(['Pagados350%', 'Pendientes117%', 'Reembolsados233%']);
+        expect(screen.queryByText('Cancelados')).not.toBeInTheDocument();
+    });
+
+    test('the percentages add up to 100 also when they are not exact', async () => {
+        // Arrange: rounded one by one they were 33 + 33 + 33 = 99
+        answerPayments({ Paid: 1, Pending: 1, Cancelled: 0, Refunded: 1 });
+
+        // Act
+        renderPanel();
+
+        // Assert
+        expect(await bars()).toEqual(['Pagados134%', 'Pendientes133%', 'Reembolsados133%']);
+    });
+
+    test('a count of Cancelled from the API does not change the percentages of the other three', async () => {
+        // Arrange
+        answerPayments({ Paid: 1, Pending: 0, Cancelled: 5, Refunded: 1 });
+
+        // Act
+        renderPanel();
+
+        // Assert
+        expect(await bars()).toEqual(['Pagados150%', 'Pendientes00%', 'Reembolsados150%']);
+    });
+
+    test('with only cancelled payments it says there are none in the range', async () => {
+        // Arrange
+        answerPayments({ Paid: 0, Pending: 0, Cancelled: 2, Refunded: 0 });
+
+        // Act
+        renderPanel();
+        const box = await section('Estado de pagos');
+
+        // Assert
+        expect(await within(box).findByText('No hay pagos en este rango.')).toBeInTheDocument();
     });
 });
 
