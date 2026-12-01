@@ -251,7 +251,7 @@ export default function RegisterVehicle() {
                             onChange={handleChange}
                             placeholder={PLATE_PLACEHOLDER[form.vehicleType] || 'Ejemplo: GHT421'}
                             aria-invalid={Boolean(errors.plate)}
-                            aria-describedby={errors.plate ? 'plate-error' : undefined}
+                            aria-describedby={errors.plate ? 'plate-error' : 'plate-hint'}
                             className={`mt-1 w-full rounded-md border px-3 py-2.5 font-mono text-body text-neutral-900 placeholder:font-sans placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-parkea-600 ${errors.plate ? 'border-danger' : 'border-neutral-200'
                                 }`}
                         />
@@ -260,7 +260,7 @@ export default function RegisterVehicle() {
                                 {errors.plate}
                             </p>
                         ) : (
-                            <p className="mt-1 text-caption text-neutral-600">
+                            <p id="plate-hint" className="mt-1 text-caption text-neutral-600">
                                 {PLATE_HINT[form.vehicleType] || 'Escríbela como aparece en tu vehículo.'}
                             </p>
                         )}

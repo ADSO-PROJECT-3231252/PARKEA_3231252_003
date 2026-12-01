@@ -268,6 +268,31 @@ describe('Register a vehicle: the plate (#427)', () => {
         // Assert
         expect(screen.getByText('Escríbela como aparece en tu vehículo.')).toBeInTheDocument();
     });
+
+    test('the screen reader reads the text under the plate as its description', () => {
+        // Arrange
+        renderForm();
+
+        // Assert: before a type is chosen
+        expect(field('plate')).toHaveAttribute('aria-describedby', 'plate-hint');
+        expect(field('plate')).toHaveAccessibleDescription('Escríbela como aparece en tu vehículo.');
+
+        // Act
+        fireEvent.change(field('vehicleType'), { target: { value: 'motorcycle' } });
+
+        // Assert: the format of the chosen type
+        expect(field('plate')).toHaveAccessibleDescription('Tres letras, dos números y una letra. Las placas antiguas no tienen la letra final.');
+    });
+
+    test('when the plate is wrong, the screen reader reads the error instead of the text under it', async () => {
+        // Act
+        await submitWith('car', 'NRJ95');
+
+        // Assert
+        expect(field('plate')).toHaveAttribute('aria-describedby', 'plate-error');
+        expect(field('plate')).toHaveAccessibleDescription('El formato de la placa no corresponde al tipo de vehículo seleccionado');
+        expect(document.getElementById('plate-hint')).toBeNull();
+    });
 });
 
 describe('Edit a vehicle: brand, model and color (#234)', () => {
