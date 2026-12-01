@@ -267,3 +267,67 @@ describe('The spot of the reservation (HU-31 AC-03)', () => {
         expect(screen.queryByText(/4 · /)).not.toBeInTheDocument();
     });
 });
+
+describe('Actions on the reservation confirmation screen (#382)', () => {
+    test('a paid reservation can be cancelled before its entry time', async () => {
+        // Arrange: the entry is two hours after the fixed clock
+        answer({
+            status: 'Active',
+            holdExpiresAt: null,
+            paymentSummary: { ...reservation().paymentSummary, paidTotal: 4000 },
+        });
+
+        // Act
+        renderScreen();
+
+        // Assert
+        expect(await screen.findByRole('button', { name: 'Cancelar reserva' })).toBeEnabled();
+        expect(payLink()).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Terminar estadía' })).not.toBeInTheDocument();
+    });
+
+    test('a running open stay can be finished and can no longer be cancelled', async () => {
+        // Arrange: the user entered half an hour ago and paid the first hour
+        answer({
+            status: 'Active',
+            openEnded: true,
+            holdExpiresAt: null,
+            startTime: at(-30 * MINUTE),
+            endTime: null,
+            durationHours: null,
+            paymentSummary: { ...reservation().paymentSummary, paidTotal: 2000 },
+        });
+
+        // Act
+        renderScreen();
+
+        // Assert
+        expect(await screen.findByRole('button', { name: 'Terminar estadía' })).toBeEnabled();
+        expect(cancelButton()).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Ampliar estadía' })).not.toBeInTheDocument();
+    });
+
+    test('a finished reservation without a balance offers navigation and no payment or stay actions', async () => {
+        // Arrange
+        answer({
+            status: 'Finished',
+            holdExpiresAt: null,
+            startTime: at(-180 * MINUTE),
+            endTime: at(-60 * MINUTE),
+            paymentSummary: { ...reservation().paymentSummary, paidTotal: 4000 },
+        });
+
+        // Act
+        renderScreen();
+
+        // Assert
+        expect(await screen.findByText('Finalizada')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Ver mis reservas' })).toHaveAttribute('href', '/reservations');
+        expect(screen.getByRole('link', { name: 'Hacer otra reserva' })).toHaveAttribute('href', '/zones');
+        expect(payLink()).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: /Pagar saldo/ })).not.toBeInTheDocument();
+        expect(cancelButton()).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Terminar estadía' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Ampliar estadía' })).not.toBeInTheDocument();
+    });
+});
