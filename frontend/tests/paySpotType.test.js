@@ -63,6 +63,7 @@ describe('The spot on the payment screen (HU-31 AC-03)', () => {
         expect(await valueOf('Cupo asignado')).toHaveTextContent(/^3$/);
     });
 });
+
 describe('Paying a pending reservation (#382)', () => {
     beforeEach(() => {
         jest.useFakeTimers();
