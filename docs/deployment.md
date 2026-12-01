@@ -301,7 +301,7 @@ The primary administrator uses `admin@parkeaweb.me`, so its password recovery em
 
 ## Free tier behavior and costs
 
-- The free plan sleeps after about 20 minutes without visits. The first visit after that takes 30 to 60 seconds; then it works normally.
+- The free plan sleeps after about 20 minutes without visits. The first visit after that takes 30 to 60 seconds; then it works normally. Opening the site also wakes the API up. While a request waits 10 seconds or more, the site shows "El servidor se está despertando. Puede tardar hasta un minuto.", and a request with no answer after 60 seconds shows "El servidor no respondió. Intenta de nuevo en unos segundos" (#385).
 - While the API is asleep, its two reservation jobs do not run. A pending reservation stops holding its spot when its 15-minute payment deadline passes. Availability checks use that deadline, so the next request can see the spot as available even if the database still shows the reservation as `Pending`.
 - When the API wakes up, the jobs resume. On their next run, they mark overdue `Pending` reservations as `Expired` and finish `Active` stays whose end time has passed.
 - Each app has a daily CPU quota (60 minutes). Normal use is far below it. Do not run load tests on the live site: if the quota runs out, the app stops until the next day.
@@ -314,11 +314,11 @@ To stop or start an app: web app, **Overview**, **Stop** or **Start**.
 
 | Problem | Cause and fix |
 |---|---|
-| Login shows "Ocurrió un error inesperado" and the browser console says "blocked by CORS policy" | `FRONTEND_URL` in the backend is missing or different from the web app URL. Fix it and click Apply twice. |
+| Login shows "El servidor no respondió. Intenta de nuevo en unos segundos" and the browser console says "blocked by CORS policy" | `FRONTEND_URL` in the backend is missing or different from the web app URL. Fix it and click Apply twice. |
 | `az: command not found` | VS Code was open while Azure CLI was installed. Close VS Code completely, or restart the computer. |
 | Migrations fail with `ETIMEDOUT` | Your IP is not in the database firewall. See Database changes. |
 | Creating a resource fails with "policy violation" | The region is not allowed. Use one of the allowed regions listed above. |
 | The recovery email does not arrive | Check the spam folder, then Resend > Emails. If it is not there, read the API log (row below) and look for `Could not send the recovery email`. If Resend is down or the domain expired, switch back to Mailtrap (see Email (Resend)). |
 | The website shows "Application Error" or does not open | The startup command is not `pm2 start /home/site/wwwroot/server.cjs --no-daemon`, or the zip has no `server.cjs` (it was built before #302). Check the startup command, build again and deploy. |
-| Login shows "Ocurrió un error inesperado" and the browser console has a "Content Security Policy" error about `connect-src` | `API_URL` of the web app is different from the API address of the build. Fix it in Environment variables and click Apply twice. |
+| Login shows "El servidor no respondió. Intenta de nuevo en unos segundos" and the browser console has a "Content Security Policy" error about `connect-src` | `API_URL` of the web app is different from the API address of the build. Fix it in Environment variables and click Apply twice. |
 | The API does not start | Read the live log: `az webapp log tail --resource-group parkea-rg --name parkea-api-sena` (stop with Ctrl + C). |
