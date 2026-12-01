@@ -40,10 +40,16 @@ async function getDashboard(req, res, next) {
     const { inicio, fin } = getRangoFecha(range);
 
     const [activeReservations, activeZones, registeredUsers, revenueResult] = await Promise.all([
-      // Reservations that were Active at some point overlapping the selected range
+      // HU-22 AC-03 and AC-04 (#377): the reservations whose time crosses the
+      // range, the ones running (Active) and the ones already used (Finished).
+      // Only Active counted the ones still running now, so a stay that ended
+      // 3 days ago was not in the last 7 days, while its payment was in the
+      // revenue. A Pending hold, or a Cancelled or Expired reservation, never
+      // counts. An open stay keeps entry + 24 h as its endTime until it ends
+      // (HU-27), so it also crosses the range while it runs.
       Reserva.count({
         where: {
-          status: 'Active',
+          status: { [Op.in]: ['Active', 'Finished'] },
           startTime: { [Op.lte]: fin },
           endTime: { [Op.gte]: inicio },
         },
