@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
     MapPin,
     CalendarCheck,
+    RefreshCw,
     Calendar,
     Map,
     History,
@@ -117,8 +118,9 @@ function CardShell({ title, icon: Icon, children, footerTo, footerLabel, step, f
                         <button
                             type="button"
                             onClick={retry}
-                            className="mt-2 rounded-md border border-parkea-600 px-3 py-2 text-label text-parkea-600 hover:bg-parkea-50"
+                            className="mt-2 flex items-center gap-1.5 rounded-md border border-parkea-600 px-3 py-1.5 text-label text-parkea-600 transition-colors hover:bg-parkea-50"
                         >
+                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                             Reintentar
                         </button>
                     </>
@@ -205,7 +207,8 @@ function VisitorHome() {
     );
 }
 
-// The summary considers all recent reservations. The history shows the last three finished stays.
+// #306: request all statuses, latest first. The list allows at most 100 entries
+// to find the current stay, upcoming reservations and the latest of any status.
 const loadReservations = async () => (await getReservations({ limit: 100 })).data.reservations;
 const loadZones = async () => (await getZones()).data.zones.slice(0, 3);
 const loadHistory = async () => (await getReservations({ status: 'Finished', limit: 3 })).data.reservations;
@@ -241,8 +244,10 @@ function AuthenticatedHome({ user }) {
     const reservations = summary.data;
     const zones = zoneList.data;
     const history = recent.data;
-    const [clock, setNow] = useState(null);
-    const now = Math.max(clock ?? 0, summary.loadedAt ?? 0, recent.loadedAt ?? 0) || null;
+    const [clock, setClock] = useState(null);
+    // #347: decide the card when reservations arrive and again whenever the
+    // displayed reservation can change as time passes.
+    const now = Math.max(clock ?? 0, summary.loadedAt ?? 0) || null;
 
     // #306: the stay running now, else the next one, else the last finished.
     // The last finished one is the first of the history (the latest first).
@@ -258,7 +263,7 @@ function AuthenticatedHome({ user }) {
     useEffect(() => {
         if (nextChangeMs === Infinity) return;
         const delay = Math.max(0, nextChangeMs - Date.now());
-        const timer = setTimeout(() => setNow(Date.now()), Math.min(delay + 100, MAX_TIMER_MS));
+        const timer = setTimeout(() => setClock(Date.now()), Math.min(delay + 100, MAX_TIMER_MS));
         return () => clearTimeout(timer);
     }, [nextChangeMs, now]);
     // #347: from 00:00 a Pending reservation shows as expired, like in "Mis reservas"
