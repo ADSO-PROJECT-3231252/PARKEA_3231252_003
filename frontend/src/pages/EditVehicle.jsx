@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Car, IdCard, Tag, Layers, Palette, Eye, ChevronDown, AlertCircle, RefreshCw } from 'lucide-react';
-import { isNotEmpty, isValidPlate, lengthLikeBackend, REQUIRED_MESSAGE } from '../utils/validators';
+import { isNotEmpty, isValidPlate, REQUIRED_MESSAGE } from '../utils/validators';
 import { getVehicle, updateVehicle } from '../services/vehicleService';
 import { isNoResponse, loadErrorText, translateError } from '../utils/errorMessages';
 import { MAX_LENGTH } from '../utils/vehicleFieldLimits';
@@ -107,9 +107,11 @@ export default function EditVehicle() {
             }
         }
         // #388: the textarea has no maxLength (it counts UTF-16 units and cut
-        // emojis and accents written apart), so the 255 of the backend are
-        // checked here, counted like it and without the spaces at the ends
-        if (lengthLikeBackend(form.visualDescription.trim()) > MAX_LENGTH.visualDescription) {
+        // emojis and accents written apart). The column is VARCHAR(255) and
+        // MySQL counts code points, so the description is counted like that,
+        // after NFC (an accent written apart joins its letter) and the trim
+        const description = form.visualDescription.normalize('NFC').trim();
+        if ([...description].length > MAX_LENGTH.visualDescription) {
             newErrors.visualDescription = `Usa máximo ${MAX_LENGTH.visualDescription} caracteres.`;
         }
         setErrors(newErrors);
@@ -134,7 +136,7 @@ export default function EditVehicle() {
                 // ignores "undefined" fields on an update() and leaves the old value
                 // untouched, so omitting it when the user clears it would mean the
                 // old description could never be deleted.
-                visualDescription: form.visualDescription.trim(),
+                visualDescription: form.visualDescription.normalize('NFC').trim(),
             };
             await updateVehicle(id, payload);
             // AC-08: success message + return to list with updated data.

@@ -7,7 +7,7 @@ import Register from '../src/pages/Register';
 import Profile from '../src/pages/Profile';
 import ResetPassword from '../src/pages/ResetPassword';
 import { AuthProvider } from '../src/context/AuthContext';
-import { lengthLikeBackend, PASSWORD_MESSAGE } from '../src/utils/validators';
+import { PASSWORD_MESSAGE } from '../src/utils/validators';
 import { createVehicle, getVehicle, updateVehicle } from '../src/services/vehicleService';
 import { resetPassword } from '../src/services/authService';
 import { getProfile, changePassword } from '../src/services/userService';
@@ -25,14 +25,19 @@ jest.mock('../src/services/userService', () => ({
     changePassword: jest.fn(),
 }));
 
-// #388: maxLength counts UTF-16 units, so an emoji (two units) or a letter with
-// a variation selector used two and the browser cut the text before the limit
-// of the backend, which counts like lengthLikeBackend. userEvent.paste respects
-// maxLength like the browser, so these tests fail if a field cuts the text.
+// #388: maxLength counts UTF-16 units, so an emoji (two units) or an accent
+// written apart used two and the browser cut the text before the limit.
+// userEvent.paste respects maxLength like the browser, so these tests fail if a
+// field cuts the text. The description goes to a VARCHAR(255) and MySQL counts
+// code points, so it is counted after NFC; the password is counted like isLength.
 const CAR = '\u{1F697}'; // 🚗, two UTF-16 units
-const HEART = '❤️'; // ❤️, a letter and its variation selector
-const DESCRIPTION_255 = `${CAR.repeat(100)}${HEART.repeat(5)}${'a'.repeat(150)}`;
+const ACCENT = 'a\u0301'; // á written apart, one letter after NFC
+const HEART = '❤️'; // ❤️, a letter and its variation selector (two code points)
+const DESCRIPTION_255 = `${CAR.repeat(100)}${ACCENT.repeat(5)}${'a'.repeat(150)}`;
+const SENT_255 = DESCRIPTION_255.normalize('NFC');
 const DESCRIPTION_256 = `${DESCRIPTION_255}b`;
+// isLength counts 255, but MySQL counts 260 and answers "Data too long"
+const HEARTS_260 = `${'a'.repeat(250)}${HEART.repeat(5)}`;
 const PASSWORD_20 = `Aa1*${'\u{1F600}'.repeat(16)}`; // 😀
 const PASSWORD_21 = `Aa1*${'b'.repeat(17)}`;
 const LENGTH_MESSAGE = 'Usa máximo 255 caracteres.';
@@ -50,14 +55,15 @@ beforeEach(() => {
     localStorage.clear();
 });
 
-describe('The texts of the tests are counted like the backend (#388)', () => {
+describe('The texts of the tests are counted like MySQL and the backend (#388)', () => {
     test.each([
         ['the description of 255', DESCRIPTION_255, 255, 360],
         ['the description of 256', DESCRIPTION_256, 256, 361],
+        ['the description with hearts', HEARTS_260, 260, 260],
         ['the password of 20', PASSWORD_20, 20, 36],
-    ])('%s has that many letters and more UTF-16 units', (_name, text, letters, units) => {
+    ])('%s has that many code points after NFC and its UTF-16 units', (_name, text, letters, units) => {
         // Assert
-        expect(lengthLikeBackend(text)).toBe(letters);
+        expect([...text.normalize('NFC')]).toHaveLength(letters);
         expect(text).toHaveLength(units);
     });
 });
@@ -90,7 +96,7 @@ describe('Register a vehicle: the visual description (#388)', () => {
 
         // Assert: after saving, the form goes away
         expect(kept).toBe(DESCRIPTION_255);
-        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ visualDescription: DESCRIPTION_255 }));
+        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ visualDescription: SENT_255 }));
     });
 
     test('256 letters show the message under the field, take the focus and send nothing', async () => {
@@ -123,7 +129,21 @@ describe('Register a vehicle: the visual description (#388)', () => {
 
         // Assert
         expect(field('visualDescription-error')).toBeNull();
-        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ visualDescription: DESCRIPTION_255 }));
+        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ visualDescription: SENT_255 }));
+    });
+
+    test('250 letters and five hearts show the message, because MySQL counts 260', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        renderForm();
+
+        // Act
+        await paste(user, 'visualDescription', HEARTS_260);
+        await submit(user);
+
+        // Assert
+        expect(field('visualDescription-error')).toHaveTextContent(LENGTH_MESSAGE);
+        expect(createVehicle).not.toHaveBeenCalled();
     });
 });
 
@@ -156,7 +176,7 @@ describe('Edit a vehicle: the visual description (#388)', () => {
 
         // Assert: after saving, the form goes away
         expect(kept).toBe(DESCRIPTION_255);
-        expect(updateVehicle).toHaveBeenCalledWith('veh-1', expect.objectContaining({ visualDescription: DESCRIPTION_255 }));
+        expect(updateVehicle).toHaveBeenCalledWith('veh-1', expect.objectContaining({ visualDescription: SENT_255 }));
     });
 
     test('256 letters show the message under the field, take the focus and send nothing', async () => {
@@ -172,7 +192,37 @@ describe('Edit a vehicle: the visual description (#388)', () => {
         expect(field('visualDescription')).toHaveValue(DESCRIPTION_256);
         expect(field('visualDescription-error')).toHaveTextContent(LENGTH_MESSAGE);
         expect(field('visualDescription')).toHaveAttribute('aria-invalid', 'true');
+        expect(field('visualDescription')).toHaveAttribute('aria-describedby', 'visualDescription-error');
         expect(field('visualDescription')).toHaveFocus();
+        expect(updateVehicle).not.toHaveBeenCalled();
+    });
+
+    test('the spaces at the ends do not count, like in the backend', async () => {
+        // Arrange
+        updateVehicle.mockResolvedValue({ data: { vehicle: VEHICLE } });
+        const user = userEvent.setup();
+        await openEdit();
+
+        // Act
+        await paste(user, 'visualDescription', `  ${DESCRIPTION_255} `);
+        await save(user);
+
+        // Assert
+        expect(field('visualDescription-error')).toBeNull();
+        expect(updateVehicle).toHaveBeenCalledWith('veh-1', expect.objectContaining({ visualDescription: SENT_255 }));
+    });
+
+    test('250 letters and five hearts show the message, because MySQL counts 260', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        await openEdit();
+
+        // Act
+        await paste(user, 'visualDescription', HEARTS_260);
+        await save(user);
+
+        // Assert
+        expect(field('visualDescription-error')).toHaveTextContent(LENGTH_MESSAGE);
         expect(updateVehicle).not.toHaveBeenCalled();
     });
 });
