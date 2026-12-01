@@ -97,8 +97,34 @@ const errorMessages = {
     TOO_MANY_REQUESTS: 'Hiciste demasiados intentos. Espera unos minutos e intenta de nuevo',
     ROUTE_NOT_FOUND: 'No encontramos lo que buscas',
     INTERNAL_ERROR: 'Ocurrió un error inesperado. Intenta de nuevo',
+    // #385: not sent by the backend. See translateError.
+    NO_RESPONSE: 'El servidor no respondió. Intenta de nuevo en unos segundos',
 };
 
 export function translateError(code) {
+    // Every answer of the API has a code, so an error without one never came
+    // from it: no connection, the 60-second timeout of api.js, or an error
+    // page of the hosting while the API is down or waking up.
+    if (!code) return errorMessages.NO_RESPONSE;
     return errorMessages[code] || errorMessages.INTERNAL_ERROR;
+}
+
+// #385: true when a failed request got no answer from the API (see
+// translateError), for example a 503 page of the hosting while it wakes up
+export function isNoResponse(error) {
+    return !error?.response?.data?.code;
+}
+
+// #385: what a screen keeps when it could not load its data: 'noResponse'
+// when the API did not answer, so the screen can say so, or else true
+export function loadFailure(error) {
+    return isNoResponse(error) ? 'noResponse' : true;
+}
+
+// #385: the text of a screen that could not load its data. `what` says what
+// failed. The message of NO_RESPONSE follows it when the API did not answer,
+// and `retry` (if any) for any other error.
+export function loadErrorText(what, failure, retry = 'Intenta de nuevo.') {
+    const next = failure === 'noResponse' ? `${errorMessages.NO_RESPONSE}.` : retry;
+    return next ? `${what} ${next}` : what;
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { resendVerification } from '../services/authService';
-import { translateError } from '../utils/errorMessages';
+import { isNoResponse, translateError } from '../utils/errorMessages';
 
 const SENT_MESSAGE = 'Si la cuenta aún no está confirmada, te enviamos un nuevo enlace. Revisa tu correo.';
 
@@ -21,9 +21,10 @@ export default function ResendEmailButton({ email }) {
             await resendVerification({ email });
             setSent(true);
         } catch (err) {
-            if (!err.response) {
-                // The request never reached the server (no connection)
-                setError(translateError('INTERNAL_ERROR'));
+            if (isNoResponse(err)) {
+                // The request never reached the API (no connection, the timeout
+                // or a page of the hosting, #385)
+                setError(translateError('NO_RESPONSE'));
             } else if (err.response.data?.code === 'TOO_MANY_REQUESTS') {
                 setError(translateError('TOO_MANY_REQUESTS'));
             } else {

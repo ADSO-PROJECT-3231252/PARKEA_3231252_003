@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { getUsers, getUserLogs, changeUserRole, changeUserStatus } from '../services/adminService';
-import { translateError } from '../utils/errorMessages';
+import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import { getInitials, formatDate, formatTime } from '../utils/format';
 import { PAGE_SIZE_OPTIONS, ROLE_LABELS, describeLog, getPageWindow } from '../utils/adminUsersHelpers';
 import MetricCard from '../components/MetricCard';
@@ -200,9 +200,9 @@ export default function AdminUsers() {
                 setError(false);
                 setLoading(false);
             })
-            .catch(() => {
+            .catch((err) => {
                 if (!active) return;
-                setError(true);
+                setError(loadFailure(err));
                 setLoading(false);
             });
         return () => {
@@ -219,9 +219,9 @@ export default function AdminUsers() {
                 setLogsError(false);
                 setLogsLoading(false);
             })
-            .catch(() => {
+            .catch((err) => {
                 if (!active) return;
-                setLogsError(true);
+                setLogsError(loadFailure(err));
                 setLogsLoading(false);
             });
         return () => {
@@ -533,7 +533,7 @@ export default function AdminUsers() {
                     <div role="alert" className="flex flex-col items-start gap-3 p-6">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            No pudimos cargar los usuarios. Intenta de nuevo.
+                            {loadErrorText('No pudimos cargar los usuarios.', error)}
                         </p>
                         <button
                             type="button"
@@ -767,7 +767,7 @@ export default function AdminUsers() {
                         <div role="alert" className="flex flex-col items-start gap-3">
                             <p className="flex items-center gap-2 text-body text-danger">
                                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                No pudimos cargar el historial de cambios.
+                                {loadErrorText('No pudimos cargar el historial de cambios.', logsError, null)}
                             </p>
                             <button
                                 type="button"

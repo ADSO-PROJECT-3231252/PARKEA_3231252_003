@@ -216,6 +216,25 @@ describe('The link of the banner to my reservations (HU-27 AC-11, #299)', () => 
         expect(link).toHaveAttribute('href', '/reservations');
     });
 
+    // #385: no answer of the API (here the 60-second timeout) is not an
+    // unexpected error
+    test('no answer of the API says the server did not answer, without the link', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        createReservation.mockRejectedValue({ message: 'timeout of 60000ms exceeded', code: 'ECONNABORTED' });
+        await renderScreen(zoneWith([], true));
+
+        // Act
+        typeEntry('10:00');
+        typeExit('12:00');
+        await user.click(screen.getByRole('button', { name: 'Reservar cupo' }));
+
+        // Assert
+        expect(await screen.findByText('El servidor no respondió. Intenta de nuevo en unos segundos')).toBeInTheDocument();
+        expect(screen.queryByText(/Ocurrió un error inesperado/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Ver mis reservas' })).not.toBeInTheDocument();
+    });
+
     test('another error shows its message without the link', async () => {
         // Act
         await reserveAndGet('NO_SPOTS_AVAILABLE');

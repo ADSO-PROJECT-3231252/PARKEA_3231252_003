@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { X, Save, Power, PowerOff, AlertCircle, RefreshCw, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { getZone, getAllZones, updateZone, toggleZone } from '../services/zoneService';
-import { translateError } from '../utils/errorMessages';
+import { isNoResponse, loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import { formatCurrency } from '../utils/format';
 import { getZoneToggleDialog, getZoneToggleSuccess, getTypesOffDialog } from '../utils/zones';
 import { VEHICLE_TYPES, vehicleTypePlural } from '../utils/vehicleTypes';
@@ -46,14 +46,15 @@ export default function EditZone() {
     const [adminTypes, setAdminTypes] = useState(null);
     const [activeReservations, setActiveReservations] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [fetchError, setFetchError] = useState(null); // null | 'not_found' | 'generic'
+    const [fetchError, setFetchError] = useState(null); // null | 'not_found' | 'noResponse' | 'generic'
 
     const fetchZone = useCallback(() => {
         Promise.allSettled([getZone(id), getAllZones()])
             .then(([one, all]) => {
                 if (one.status === 'rejected') {
                     const code = one.reason.response?.data?.code;
-                    setFetchError(code === 'ZONE_NOT_FOUND' ? 'not_found' : 'generic');
+                    if (code === 'ZONE_NOT_FOUND') setFetchError('not_found');
+                    else setFetchError(isNoResponse(one.reason) ? 'noResponse' : 'generic');
                     return;
                 }
                 setZone(one.value.data.zone);
@@ -97,10 +98,10 @@ export default function EditZone() {
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {fetchError === 'not_found'
                             ? 'No encontramos esta zona. Puede que el enlace esté incompleto.'
-                            : 'No pudimos cargar los datos de la zona. Intenta de nuevo.'}
+                            : loadErrorText('No pudimos cargar los datos de la zona.', fetchError)}
                     </p>
                     <div className="flex flex-wrap gap-3">
-                        {fetchError === 'generic' && (
+                        {fetchError !== 'not_found' && (
                             <button
                                 type="button"
                                 onClick={handleRetry}
@@ -174,19 +175,23 @@ function EditZoneForm({ initialZone, adminTypes, activeReservations }) {
             // The reservations of now: some may have come while the form was
             // open. Without the count, the question says they stay valid.
             let openReservations = null;
+            let countFailure = null;
             try {
                 const { data } = await getAllZones();
                 const current = data.zones.find((z) => z.id === zone.id);
                 if (current) openReservations = countsOf(current.vehicleTypes, 'openReservations');
-            } catch {
-                // The question without the count
+            } catch (err) {
+                // The question without the count, and #385: it says why
+                countFailure = loadFailure(err);
             }
-            setTypesDialog(
-                getTypesOffDialog(
-                    zone.name,
-                    turnedOff.map((type) => ({ type, openReservations: openReservations ? (openReservations[type] ?? 0) : null })),
-                ),
+            const dialog = getTypesOffDialog(
+                zone.name,
+                turnedOff.map((type) => ({ type, openReservations: openReservations ? (openReservations[type] ?? 0) : null })),
             );
+            if (countFailure) {
+                dialog.message += ` ${loadErrorText('No pudimos consultar el número de reservas.', countFailure, null)}`;
+            }
+            setTypesDialog(dialog);
             return;
         }
         save();

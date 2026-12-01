@@ -17,6 +17,7 @@ import { PAYMENT_STATUS_LABELS } from '../utils/paymentStatus';
 import { ZONE_AXIS_WIDTH, ZONE_TOOLTIP_STYLE, zoneChartHeight, zoneTooltipPosition } from '../utils/zoneChart';
 import MetricCard from '../components/MetricCard';
 import ZoneAxisTick from '../components/ZoneAxisTick';
+import { loadErrorText, loadFailure } from '../utils/errorMessages';
 import {
     BarChart,
     Bar,
@@ -117,10 +118,10 @@ function SectionLoading() {
     );
 }
 
-function SectionError({ onRetry }) {
+function SectionError({ failure, onRetry }) {
     return (
         <div role="alert" className="flex flex-col items-center gap-2 py-8 text-center">
-            <p className="text-body text-danger">No pudimos cargar esta información.</p>
+            <p className="text-body text-danger">{loadErrorText('No pudimos cargar esta información.', failure, null)}</p>
             <button
                 type="button"
                 onClick={onRetry}
@@ -174,35 +175,35 @@ export default function AdminPanel() {
     const loadMetrics = useCallback(() => {
         getDashboardMetrics(range)
             .then((res) => { setMetrics(res.data.metrics); setMetricsError(false); })
-            .catch(() => setMetricsError(true))
+            .catch((err) => setMetricsError(loadFailure(err)))
             .finally(() => setMetricsLoading(false));
     }, [range]);
 
     const loadReservationsByZone = useCallback(() => {
         getReservationsByZone(range)
             .then((res) => { setReservationsByZone(res.data.reservationsByZone); setReservationsByZoneError(false); })
-            .catch(() => setReservationsByZoneError(true))
+            .catch((err) => setReservationsByZoneError(loadFailure(err)))
             .finally(() => setReservationsByZoneLoading(false));
     }, [range]);
 
     const loadPaymentsStatus = useCallback(() => {
         getPaymentsStatus(range)
             .then((res) => { setPaymentsStatus(res.data.paymentStatus); setPaymentsStatusError(false); })
-            .catch(() => setPaymentsStatusError(true))
+            .catch((err) => setPaymentsStatusError(loadFailure(err)))
             .finally(() => setPaymentsStatusLoading(false));
     }, [range]);
 
     const loadOccupancy = useCallback(() => {
         getZoneOccupancy()
             .then((res) => { setOccupancy(res.data.occupancy); setOccupancyError(false); })
-            .catch(() => setOccupancyError(true))
+            .catch((err) => setOccupancyError(loadFailure(err)))
             .finally(() => setOccupancyLoading(false));
     }, []);
 
     const loadRecentPayments = useCallback(() => {
         getRecentPayments()
             .then((res) => { setRecentPayments(res.data.recentPayments); setRecentPaymentsError(false); })
-            .catch(() => setRecentPaymentsError(true))
+            .catch((err) => setRecentPaymentsError(loadFailure(err)))
             .finally(() => setRecentPaymentsLoading(false));
     }, []);
 
@@ -336,7 +337,7 @@ export default function AdminPanel() {
             </div>
 
             {metricsError ? (
-                <SectionError onRetry={handleRetryMetrics} />
+                <SectionError failure={metricsError} onRetry={handleRetryMetrics} />
             ) : metricsLoading ? (
                 <SectionLoading />
             ) : (
@@ -374,7 +375,7 @@ export default function AdminPanel() {
                         Reservas por zona
                     </h2>
                     {reservationsByZoneError ? (
-                        <SectionError onRetry={handleRetryReservationsByZone} />
+                        <SectionError failure={reservationsByZoneError} onRetry={handleRetryReservationsByZone} />
                     ) : reservationsByZoneLoading ? (
                         <SectionLoading />
                     ) : reservationsByZone.every((zone) => zone.reservationCount === 0) ? (
@@ -441,7 +442,7 @@ export default function AdminPanel() {
                         Estado de pagos
                     </h2>
                     {paymentsStatusError ? (
-                        <SectionError onRetry={handleRetryPaymentsStatus} />
+                        <SectionError failure={paymentsStatusError} onRetry={handleRetryPaymentsStatus} />
                     ) : paymentsStatusLoading ? (
                         <SectionLoading />
                     ) : Object.values(paymentsStatus).every((count) => count === 0) ? (
@@ -482,7 +483,7 @@ export default function AdminPanel() {
                         Ocupación por zona
                     </h2>
                     {occupancyError ? (
-                        <SectionError onRetry={handleRetryOccupancy} />
+                        <SectionError failure={occupancyError} onRetry={handleRetryOccupancy} />
                     ) : occupancyLoading ? (
                         <SectionLoading />
                     ) : occupancy.length === 0 ? (
@@ -532,7 +533,7 @@ export default function AdminPanel() {
                         Pagos recientes
                     </h2>
                     {recentPaymentsError ? (
-                        <SectionError onRetry={handleRetryRecentPayments} />
+                        <SectionError failure={recentPaymentsError} onRetry={handleRetryRecentPayments} />
                     ) : recentPaymentsLoading ? (
                         <SectionLoading />
                     ) : recentPayments.length === 0 ? (

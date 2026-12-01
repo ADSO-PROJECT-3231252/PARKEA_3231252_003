@@ -25,6 +25,7 @@ import { canFinishStay, isRunningStay, pendingBalanceOf, stayEndSoFar } from '..
 import { paymentLabelOf } from '../utils/paymentStatus';
 import { MAX_TIMER_MS, canExtendStay } from '../utils/extendStay';
 import { spotLabel } from '../utils/vehicleTypes';
+import { loadErrorText, loadFailure } from '../utils/errorMessages';
 // AC-10: paginated when there are more than 10 reservations. Filtering,
 // pagination and ordering by start date, most recent first (AC-04), are all
 // done by the backend: GET /reservations?status=&page=&limit=
@@ -381,9 +382,9 @@ export default function Reservations() {
                 setPagination({ total: data.pagination?.total ?? data.reservations.length, totalPages });
                 setLoading(false);
             })
-            .catch(() => {
+            .catch((err) => {
                 if (!active) return;
-                setError(true);
+                setError(loadFailure(err));
                 setLoading(false);
             });
         return () => {
@@ -577,7 +578,7 @@ border-danger-soft bg-danger-soft p-5"
                     >
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            No pudimos cargar tu historial de reservas. Intenta de nuevo.
+                            {loadErrorText('No pudimos cargar tu historial de reservas.', error)}
                         </p>
                         <button
                             type="button"

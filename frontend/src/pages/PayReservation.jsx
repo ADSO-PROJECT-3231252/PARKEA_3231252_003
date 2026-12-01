@@ -17,7 +17,7 @@ import {
 import { extendStay, getReservation } from '../services/reservationService';
 import { payBalance, payReservation } from '../services/paymentService';
 import { formatCountdown, formatCurrency, formatDate, formatDuration, formatTime } from '../utils/format';
-import { translateError } from '../utils/errorMessages';
+import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import { RESERVATION_STATUS } from '../utils/reservationStatus';
 import { hoursLabel, pendingBalanceOf } from '../utils/openStay';
 import { EXTEND_FINAL_CODES, extendErrorMessage, extensionCharge, extensionProblem, spotFreeUntil, untilText } from '../utils/extendStay';
@@ -263,7 +263,7 @@ export default function PayReservation() {
                 if (err.response?.data?.code === 'RESERVATION_NOT_FOUND') {
                     setNotFound(true);
                 } else {
-                    setLoadError(true);
+                    setLoadError(loadFailure(err));
                 }
             })
             .finally(() => setLoading(false));
@@ -370,7 +370,7 @@ export default function PayReservation() {
                 <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                     <p className="flex items-center gap-2 text-body text-danger">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        No pudimos cargar esta reserva.
+                        {loadErrorText('No pudimos cargar esta reserva.', loadError, null)}
                     </p>
                     <button
                         type="button"

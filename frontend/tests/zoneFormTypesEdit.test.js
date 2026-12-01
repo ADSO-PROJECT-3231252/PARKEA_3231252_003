@@ -151,6 +151,39 @@ describe('"Editar zona" with its vehicle types (HU-31 AC-04, AC-05)', () => {
         await user.click(checkbox('Moto'));
         await user.click(save('Guardar cambios'));
 
+        // Assert: #385, the count could not be read because the API did not answer
+        expect(await screen.findByRole('alertdialog')).toHaveAccessibleDescription(
+            'La zona Centro no aceptará reservas nuevas de motos. Si tiene reservas pendientes o activas de ese tipo, seguirán válidas hasta que terminen. ' +
+            'Sus cupos y su tarifa se conservan si lo vuelves a marcar. ' +
+            'No pudimos consultar el número de reservas. El servidor no respondió. Intenta de nuevo en unos segundos.',
+        );
+    });
+
+    test('#385: when the API answers an error, the question says the count could not be read, without the cause', async () => {
+        // Arrange
+        const user = await renderEdit();
+        getAllZones.mockRejectedValue({ response: { status: 500, data: { code: 'INTERNAL_ERROR' } } });
+
+        // Act
+        await user.click(checkbox('Moto'));
+        await user.click(save('Guardar cambios'));
+
+        // Assert
+        expect(await screen.findByRole('alertdialog')).toHaveAccessibleDescription(
+            'La zona Centro no aceptará reservas nuevas de motos. Si tiene reservas pendientes o activas de ese tipo, seguirán válidas hasta que terminen. ' +
+            'Sus cupos y su tarifa se conservan si lo vuelves a marcar. No pudimos consultar el número de reservas.',
+        );
+    });
+
+    test('#385: when the list answers without this zone, the question has no error', async () => {
+        // Arrange
+        const user = await renderEdit();
+        getAllZones.mockResolvedValue({ data: { zones: [] } });
+
+        // Act
+        await user.click(checkbox('Moto'));
+        await user.click(save('Guardar cambios'));
+
         // Assert
         expect(await screen.findByRole('alertdialog')).toHaveAccessibleDescription(
             'La zona Centro no aceptará reservas nuevas de motos. Si tiene reservas pendientes o activas de ese tipo, seguirán válidas hasta que terminen. ' +
@@ -217,4 +250,3 @@ describe('"Editar zona" with its vehicle types (HU-31 AC-04, AC-05)', () => {
         expect(checkbox('Moto')).toHaveAttribute('aria-disabled', 'true');
     });
 });
-
