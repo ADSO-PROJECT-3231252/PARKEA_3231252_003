@@ -181,6 +181,95 @@ describe('Register a vehicle: brand, model and color (#234)', () => {
     });
 });
 
+// #427: the old motorcycle plates have no final letter, and the plate is
+// cleaned as it is typed (spaces, hyphens, periods, small letters)
+describe('Register a vehicle: the plate (#427)', () => {
+    function renderForm() {
+        render(<MemoryRouter initialEntries={['/vehicles/new']}>
+            <Routes>
+                <Route path="/vehicles/new" element={<RegisterVehicle />} />
+                <Route path="/vehicles" element={<p>Mis vehículos</p>} />
+            </Routes>
+        </MemoryRouter>);
+    }
+
+    // Answers the plate the field showed before it was sent
+    async function submitWith(vehicleType, typedPlate) {
+        const user = userEvent.setup();
+        renderForm();
+        fireEvent.change(field('vehicleType'), { target: { value: vehicleType } });
+        await user.type(field('plate'), typedPlate);
+        for (const [id, value] of Object.entries({ brand: 'Yamaha', model: 'DT 125', color: 'Azul' })) fill(id, value);
+        const shown = field('plate').value;
+        await user.click(screen.getByRole('button', { name: 'Registrar vehículo' }));
+        return shown;
+    }
+
+    beforeEach(() => {
+        createVehicle.mockReset().mockResolvedValue({ data: {} });
+    });
+
+    test.each([
+        ['nrj 95', 'NRJ95'],
+        ['NRJ-95', 'NRJ95'],
+        ['nrj.95', 'NRJ95'],
+        ['ght 42d', 'GHT42D'],
+    ])('a motorcycle typed as "%s" shows and sends %s', async (typed, clean) => {
+        // Act
+        const shown = await submitWith('motorcycle', typed);
+
+        // Assert
+        expect(shown).toBe(clean);
+        expect(createVehicle).toHaveBeenCalledTimes(1);
+        expect(createVehicle.mock.calls[0][0]).toMatchObject({ plate: clean, vehicleType: 'motorcycle' });
+        expect(await screen.findByText('Mis vehículos')).toBeInTheDocument();
+    });
+
+    test.each([
+        ['car', 'NRJ95'],
+        ['truck', 'NRJ95'],
+    ])('a %s with an old motorcycle plate is marked on the plate and nothing is sent', async (vehicleType, typed) => {
+        // Act
+        await submitWith(vehicleType, typed);
+
+        // Assert
+        expect(errorOf('plate')).toHaveTextContent('El formato de la placa no corresponde al tipo de vehículo seleccionado');
+        expect(field('plate')).toHaveAttribute('aria-invalid', 'true');
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('the example and the text under the plate say both motorcycle formats', () => {
+        // Arrange
+        renderForm();
+
+        // Act
+        fireEvent.change(field('vehicleType'), { target: { value: 'motorcycle' } });
+
+        // Assert
+        expect(field('plate')).toHaveAttribute('placeholder', 'Ejemplo: GHT42D o GHT42');
+        expect(screen.getByText('Tres letras, dos números y una letra. Las placas antiguas no tienen la letra final.')).toBeInTheDocument();
+    });
+
+    test.each(['car', 'truck'])('the text under the plate of a %s says its format', (vehicleType) => {
+        // Arrange
+        renderForm();
+
+        // Act
+        fireEvent.change(field('vehicleType'), { target: { value: vehicleType } });
+
+        // Assert
+        expect(screen.getByText('Tres letras y tres números.')).toBeInTheDocument();
+    });
+
+    test('before a type is chosen, the text under the plate asks for it as it is on the vehicle', () => {
+        // Act
+        renderForm();
+
+        // Assert
+        expect(screen.getByText('Escríbela como aparece en tu vehículo.')).toBeInTheDocument();
+    });
+});
+
 describe('Edit a vehicle: brand, model and color (#234)', () => {
     const VEHICLE = { id: 'veh-1', plate: 'ABC123', vehicleType: 'car', brand: 'Mazda', model: '3', color: 'Rojo', visualDescription: '' };
 
