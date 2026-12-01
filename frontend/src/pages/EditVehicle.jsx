@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Car, IdCard, Tag, Layers, Palette, Eye, ChevronDown, AlertCircle, RefreshCw } from 'lucide-react';
-import { isNotEmpty, isValidPlate, REQUIRED_MESSAGE } from '../utils/validators';
+import { isNotEmpty, isValidPlate, lengthLikeBackend, REQUIRED_MESSAGE } from '../utils/validators';
 import { getVehicle, updateVehicle } from '../services/vehicleService';
 import { isNoResponse, loadErrorText, translateError } from '../utils/errorMessages';
 import { MAX_LENGTH } from '../utils/vehicleFieldLimits';
@@ -105,6 +105,12 @@ export default function EditVehicle() {
                 // Normalizing can make a text longer: "ﬃ" is written as "ffi"
                 newErrors[field] = `Usa máximo ${MAX_LENGTH[field]} caracteres.`;
             }
+        }
+        // #388: the textarea has no maxLength (it counts UTF-16 units and cut
+        // emojis and accents written apart), so the 255 of the backend are
+        // checked here, counted like it and without the spaces at the ends
+        if (lengthLikeBackend(form.visualDescription.trim()) > MAX_LENGTH.visualDescription) {
+            newErrors.visualDescription = `Usa máximo ${MAX_LENGTH.visualDescription} caracteres.`;
         }
         setErrors(newErrors);
         return newErrors;
@@ -355,18 +361,24 @@ focus:ring-2 focus:ring-parkea-600 ${errors.model ? 'border-danger' : 'border-ne
                             id="visualDescription"
                             name="visualDescription"
                             rows={3}
-                            maxLength={MAX_LENGTH.visualDescription}
                             value={form.visualDescription}
                             onChange={handleChange}
                             placeholder={
                                 'Ejemplo: Rayón en la puerta delantera derecha, ' +
                                 'calcomanía en el vidrio trasero.'
                             }
+                            aria-invalid={Boolean(errors.visualDescription)}
+                            aria-describedby={errors.visualDescription ? 'visualDescription-error' : undefined}
                             className={`mt-1 w-full resize-none rounded-md border
-border-neutral-200 px-3 py-2.5 text-body text-neutral-900
+px-3 py-2.5 text-body text-neutral-900
 placeholder:text-neutral-500 focus:outline-none focus:ring-2
-focus:ring-parkea-600`}
+focus:ring-parkea-600 ${errors.visualDescription ? 'border-danger' : 'border-neutral-200'}`}
                         />
+                        {errors.visualDescription && (
+                            <p id="visualDescription-error" role="alert" className="mt-1 text-caption text-danger">
+                                {errors.visualDescription}
+                            </p>
+                        )}
                         <p className="mt-1 text-caption text-neutral-600">
                             Información adicional para identificar tu vehículo fácilmente.
                         </p>
