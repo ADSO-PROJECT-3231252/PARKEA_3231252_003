@@ -12,7 +12,7 @@ import {
     Info,
 } from 'lucide-react';
 import { getVehicles, setDefaultVehicle, deleteVehicle } from '../services/vehicleService';
-import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
+import { loadErrorText, loadFailure, MAX_ACTIVE_VEHICLES, translateError } from '../utils/errorMessages';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { vehicleTypeLabel } from '../utils/vehicleTypes';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
@@ -278,6 +278,16 @@ export default function VehicleList() {
             .finally(() => setDeleting(false));
     };
 
+    // #389: with the most vehicles allowed, the button stays (so its place and
+    // the focus do not change) but says why it does not open the form, before
+    // the person fills it in and only learns it from the 409. It uses
+    // aria-disabled and a guard, not disabled, so it can still get the focus.
+    const atVehicleLimit = !loading && !error && vehicles.length >= MAX_ACTIVE_VEHICLES;
+    const handleAdd = () => {
+        if (atVehicleLimit) return;
+        navigate('/vehicles/new');
+    };
+
     const totalPages = Math.max(1, Math.ceil(vehicles.length / PAGE_SIZE));
     const currentPage = Math.min(page, totalPages);
     const paginatedVehicles = vehicles.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -295,14 +305,24 @@ export default function VehicleList() {
                     </p>
                 </div>
 
-                <button
-                    type="button"
-                    onClick={() => navigate('/vehicles/new')}
-                    className="flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700"
-                >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    Agregar vehículo
-                </button>
+                <div className="flex flex-col items-start gap-2 sm:items-end">
+                    <button
+                        type="button"
+                        onClick={handleAdd}
+                        aria-disabled={atVehicleLimit || undefined}
+                        aria-describedby={atVehicleLimit ? 'vehicle-limit-notice' : undefined}
+                        className="flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                    >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        Agregar vehículo
+                    </button>
+                    {atVehicleLimit && (
+                        <p id="vehicle-limit-notice" className="flex max-w-xs items-start gap-1.5 text-caption text-neutral-600 sm:text-right">
+                            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            Tienes el máximo de {MAX_ACTIVE_VEHICLES} vehículos. Elimina uno para registrar otro.
+                        </p>
+                    )}
+                </div>
             </div>
 
             {flash && (
