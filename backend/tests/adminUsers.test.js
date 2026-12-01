@@ -528,6 +528,7 @@ describe('Searching the admin user list (#304)', () => {
         }));
     });
 });
+
 describe('Email verification in the admin user list (#379)', () => {
     test('returns false for an unverified account and true for a verified account', async () => {
         // Arrange
