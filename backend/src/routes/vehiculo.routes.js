@@ -4,6 +4,7 @@ const { verificarToken, verificarRol } = require('../middlewares/auth.middleware
 const vehiculoController = require('../controllers/vehiculo.controller');
 const { isTextOrMissing } = require('../utils/validation');
 const { normalizeVehicleText, isValidVehicleText } = require('../utils/vehicleRules');
+const { normalizePlate } = require('../utils/plateRules');
 
 // #316: vehicles belong to user accounts; an administrator gets 403 FORBIDDEN_ROLE
 const soloUsuarios = [verificarToken, verificarRol('user')];
@@ -48,6 +49,9 @@ router.post(
     [
         body('plate')
             .custom(isTextOrMissing).withMessage('Plate must be text').bail()
+            // #427: "ght 42d" or "GHT-42D" is GHT42D, so the format check, the
+            // duplicate check and the saved value all use the same plate
+            .customSanitizer(normalizePlate)
             .notEmpty().withMessage('Plate is required'),
         ...validarCamposVehiculo,
     ],
