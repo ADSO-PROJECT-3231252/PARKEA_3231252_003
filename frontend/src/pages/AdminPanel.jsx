@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Car, DollarSign, MapPin, RefreshCw, Users } from 'lucide-react';
 import {
@@ -28,6 +28,9 @@ import {
     Tooltip,
     ResponsiveContainer,
 } from 'recharts';
+
+// AC-15: the panel asks again every 5 seconds while it stays open
+const REFRESH_MS = 5000;
 
 const RANGE_OPTIONS = [
     { value: 'today', label: 'Hoy' },
@@ -169,6 +172,30 @@ export default function AdminPanel() {
 
     const [alerts, setAlerts] = useState([]);
 
+    // #377: the number of the last request of each section, and how many
+    // requests have not answered yet. Refs, because they change on every
+    // request and nothing on the screen shows them.
+    const lastRequest = useRef({});
+    const pendingRequests = useRef(0);
+
+    // #377: settles `section` with the answer of `request` only while it is
+    // the last request of that section. The answer of a range that is no
+    // longer selected, or an older one that arrives after a newer one, is
+    // dropped, so it never replaces the numbers of the range on the screen.
+    const ask = useCallback((section, request, { onData, onError, onDone = () => {} }) => {
+        const id = (lastRequest.current[section] ?? 0) + 1;
+        lastRequest.current[section] = id;
+        const isLatest = () => lastRequest.current[section] === id;
+        pendingRequests.current += 1;
+        request
+            .then((res) => { if (isLatest()) onData(res); })
+            .catch((err) => { if (isLatest()) onError(err); })
+            .finally(() => {
+                pendingRequests.current -= 1;
+                if (isLatest()) onDone();
+            });
+    }, []);
+
     // AC-03: the range selector must refresh every metric/chart tied to a
     // period. Occupancy, recent payments and alerts are real-time/point-in-time
     // views (see AC-07/08/09), so they're loaded once and don't depend on range.
@@ -177,49 +204,55 @@ export default function AdminPanel() {
     // "Reintentar" buttons reset that section's state themselves before
     // calling the loader again — same split used in Zones.jsx.
     const loadMetrics = useCallback(() => {
-        getDashboardMetrics(range)
-            .then((res) => { setMetrics(res.data.metrics); setMetricsError(false); })
-            .catch((err) => setMetricsError(loadFailure(err)))
-            .finally(() => setMetricsLoading(false));
-    }, [range]);
+        ask('metrics', getDashboardMetrics(range), {
+            onData: (res) => { setMetrics(res.data.metrics); setMetricsError(false); },
+            onError: (err) => setMetricsError(loadFailure(err)),
+            onDone: () => setMetricsLoading(false),
+        });
+    }, [range, ask]);
 
     const loadReservationsByZone = useCallback(() => {
-        getReservationsByZone(range)
-            .then((res) => { setReservationsByZone(res.data.reservationsByZone); setReservationsByZoneError(false); })
-            .catch((err) => setReservationsByZoneError(loadFailure(err)))
-            .finally(() => setReservationsByZoneLoading(false));
-    }, [range]);
+        ask('reservationsByZone', getReservationsByZone(range), {
+            onData: (res) => { setReservationsByZone(res.data.reservationsByZone); setReservationsByZoneError(false); },
+            onError: (err) => setReservationsByZoneError(loadFailure(err)),
+            onDone: () => setReservationsByZoneLoading(false),
+        });
+    }, [range, ask]);
 
     const loadPaymentsStatus = useCallback(() => {
-        getPaymentsStatus(range)
-            .then((res) => { setPaymentsStatus(res.data.paymentStatus); setPaymentsStatusError(false); })
-            .catch((err) => setPaymentsStatusError(loadFailure(err)))
-            .finally(() => setPaymentsStatusLoading(false));
-    }, [range]);
+        ask('paymentsStatus', getPaymentsStatus(range), {
+            onData: (res) => { setPaymentsStatus(res.data.paymentStatus); setPaymentsStatusError(false); },
+            onError: (err) => setPaymentsStatusError(loadFailure(err)),
+            onDone: () => setPaymentsStatusLoading(false),
+        });
+    }, [range, ask]);
 
     const loadOccupancy = useCallback(() => {
-        getZoneOccupancy()
-            .then((res) => { setOccupancy(res.data.occupancy); setOccupancyError(false); })
-            .catch((err) => setOccupancyError(loadFailure(err)))
-            .finally(() => setOccupancyLoading(false));
-    }, []);
+        ask('occupancy', getZoneOccupancy(), {
+            onData: (res) => { setOccupancy(res.data.occupancy); setOccupancyError(false); },
+            onError: (err) => setOccupancyError(loadFailure(err)),
+            onDone: () => setOccupancyLoading(false),
+        });
+    }, [ask]);
 
     const loadRecentPayments = useCallback(() => {
-        getRecentPayments()
-            .then((res) => { setRecentPayments(res.data.recentPayments); setRecentPaymentsError(false); })
-            .catch((err) => setRecentPaymentsError(loadFailure(err)))
-            .finally(() => setRecentPaymentsLoading(false));
-    }, []);
+        ask('recentPayments', getRecentPayments(), {
+            onData: (res) => { setRecentPayments(res.data.recentPayments); setRecentPaymentsError(false); },
+            onError: (err) => setRecentPaymentsError(loadFailure(err)),
+            onDone: () => setRecentPaymentsLoading(false),
+        });
+    }, [ask]);
 
     // AC-09: alerts are best-effort context, not a section on its own — a
     // failure here shouldn't block the rest of the dashboard or show an error.
     // Only the full-zone alerts are shown: the panel only knows how to write
     // that sentence, with the zone name the backend sends (#313).
     const loadAlerts = useCallback(() => {
-        getDashboardAlerts()
-            .then((res) => setAlerts(res.data.alerts.filter((alert) => alert.type === 'zone_full')))
-            .catch(() => setAlerts([]));
-    }, []);
+        ask('alerts', getDashboardAlerts(), {
+            onData: (res) => setAlerts(res.data.alerts.filter((alert) => alert.type === 'zone_full')),
+            onError: () => setAlerts([]),
+        });
+    }, [ask]);
 
     useEffect(() => {
         loadMetrics();
@@ -232,20 +265,34 @@ export default function AdminPanel() {
         loadRecentPayments();
         loadAlerts();
     }, [loadOccupancy, loadRecentPayments, loadAlerts]);
+
     // Auto-refresh every 5s while the panel stays open, so new reservations,
     // payments and alerts show up without the admin having to do anything.
     // The loaders never flip loading back to true on their own (see above),
     // so this swaps in fresh data quietly, with no flicker or loading reset.
+    // #377: a round is skipped while the tab is hidden (nobody sees it, and
+    // each round costs the API 6 requests) and while a request of before has
+    // not answered (a slow API would get more and more of them). When the tab
+    // is shown again, the panel asks at once instead of waiting 5 seconds.
     useEffect(() => {
-        const interval = setInterval(() => {
+        const refresh = () => {
+            if (document.visibilityState === 'hidden' || pendingRequests.current > 0) return;
             loadMetrics();
             loadReservationsByZone();
             loadPaymentsStatus();
             loadOccupancy();
             loadRecentPayments();
             loadAlerts();
-        }, 5000);
-        return () => clearInterval(interval);
+        };
+        const refreshWhenShown = () => {
+            if (document.visibilityState === 'visible') refresh();
+        };
+        const interval = setInterval(refresh, REFRESH_MS);
+        document.addEventListener('visibilitychange', refreshWhenShown);
+        return () => {
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', refreshWhenShown);
+        };
     }, [
         loadMetrics,
         loadReservationsByZone,
