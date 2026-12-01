@@ -45,7 +45,11 @@
   "jest": {
     "testEnvironment": "jsdom",
     "roots": [
-      "<rootDir>/tests"
+      "<rootDir>/tests",
+      "<rootDir>/src"
+    ],
+    "collectCoverageFrom": [
+      "src/**/*.{js,jsx}"
     ],
     "setupFilesAfterEnv": [
       "<rootDir>/tests/setup.js"

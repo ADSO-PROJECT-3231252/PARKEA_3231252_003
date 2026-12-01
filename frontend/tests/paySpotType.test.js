@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import PayReservation from '../src/pages/PayReservation';
 import { getReservation } from '../src/services/reservationService';
+import { payReservation } from '../src/services/paymentService';
 
 // The screen does not call the real API
 jest.mock('../src/services/reservationService', () => ({ getReservation: jest.fn(), extendStay: jest.fn() }));
@@ -60,5 +61,75 @@ describe('The spot on the payment screen (HU-31 AC-03)', () => {
 
         // Assert
         expect(await valueOf('Cupo asignado')).toHaveTextContent(/^3$/);
+    });
+});
+describe('Paying a pending reservation (#382)', () => {
+    beforeEach(() => {
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date('2026-11-20T15:00:00Z'));
+        payReservation.mockReset();
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    test('four digits alone are insufficient to submit a card payment', async () => {
+        // Arrange
+        renderPayment({});
+        const number = await screen.findByLabelText(/Número de tarjeta/i);
+        const button = screen.getByRole('button', { name: /Confirmar pago/i });
+
+        // Act
+        fireEvent.change(number, { target: { value: '4242' } });
+        fireEvent.click(button);
+
+        // Assert
+        expect(screen.getByText('Ingresa un número de tarjeta de 13 a 19 dígitos.')).toBeInTheDocument();
+        expect(number).toHaveFocus();
+        expect(payReservation).not.toHaveBeenCalled();
+    });
+
+    test('the declined test card sends only its last four digits and shows the rejection', async () => {
+        // Arrange
+        payReservation.mockRejectedValueOnce({
+            response: { status: 402, data: { code: 'PAYMENT_DECLINED' } },
+        });
+        renderPayment({});
+        const number = await screen.findByLabelText(/Número de tarjeta/i);
+        const button = screen.getByRole('button', { name: /Confirmar pago/i });
+
+        // Act
+        fireEvent.change(number, { target: { value: '4000 0000 0000 0002' } });
+        fireEvent.click(button);
+        await act(async () => {
+            await jest.advanceTimersByTimeAsync(3000);
+        });
+
+        // Assert
+        expect(payReservation).toHaveBeenCalledWith(ID, {
+            paymentMethod: 'card',
+            cardLastFour: '0002',
+        });
+        expect(screen.getByText('Pago rechazado. Intenta con otro método de pago')).toBeInTheDocument();
+        expect(button).toBeEnabled();
+    });
+
+    test('the payment button becomes disabled when the hold ends', async () => {
+        // Arrange
+        renderPayment({ holdExpiresAt: at(10_000) });
+        const button = await screen.findByRole('button', { name: /Confirmar pago/i });
+        expect(button).toBeEnabled();
+
+        // Act
+        await act(async () => {
+            await jest.advanceTimersByTimeAsync(10_000);
+        });
+
+        // Assert
+        expect(button).toBeDisabled();
+        expect(screen.getByText('Esta reserva expiró porque no se pagó a tiempo. Realiza una nueva reserva')).toBeInTheDocument();
+        fireEvent.submit(button.closest('form'));
+        expect(payReservation).not.toHaveBeenCalled();
     });
 });
