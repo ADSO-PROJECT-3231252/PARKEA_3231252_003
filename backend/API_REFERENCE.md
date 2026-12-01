@@ -336,10 +336,10 @@ reservation. It needs no session.
 
 | Method | Route | Access | Description |
 |---|---|---|---|
-| GET | `/admin/dashboard?range=today\|week\|month` | Admin | Summary metrics: active reservations, revenue, active zones and registered users, which is the total number of accounts and not the new ones (HU-22). Ranges, see below |
+| GET | `/admin/dashboard?range=today\|week\|month` | Admin | Summary metrics: active reservations, revenue, active zones and registered users, which is the total number of accounts and not the new ones (HU-22). The active reservations are the `Active` and `Finished` ones whose time crosses the range, so a stay used 3 days ago counts in `week` and `month` like its payment does in the revenue; `Pending`, `Cancelled` and `Expired` never count (#377). Ranges, see below |
 | GET | `/admin/dashboard/reservations-by-zone?range=today\|week\|month` | Admin | Reservation count per active zone (HU-22) |
 | GET | `/admin/dashboard/occupancy` | Admin | Occupied vs. total slots per active zone, now (HU-22): the occupied ones are the ones not free for the next 30 minutes, that is, `totalSlots` minus `availableSlots` (#373). HU-31: of the types the zone accepts, and each type in `vehicleTypes`, as `{ vehicleType, totalSlots, occupiedSlots }` |
-| GET | `/admin/dashboard/payments-status?range=today\|week\|month` | Admin | Payment count by status (HU-22) |
+| GET | `/admin/dashboard/payments-status?range=today\|week\|month` | Admin | Payment count by status (HU-22), as `{ Pending, Paid, Cancelled, Refunded }`. No payment is ever saved as `Cancelled`, so it is always 0 and the admin panel shows only the other three (#377) |
 | GET | `/admin/dashboard/recent-payments` | Admin | Last 5 payments (HU-22) |
 | GET | `/admin/dashboard/alerts` | Admin | Operational alerts, e.g. zones at full capacity: a type that an active zone accepts with no spot free now, one alert for each type (HU-22, #373, HU-31). Each alert brings `type` (`zone_full`), `severity`, `zoneId`, `zoneName` and `vehicleType`, and no text: the frontend writes the sentence (#313) |
 | GET | `/admin/users?search=&role=&status=&page=&limit=` | Admin | List users with filters, pagination (at most 100 per page), and reservation count per user (HU-23). `search` looks for `%`, `_` and `\` as written (#304). Each user includes `emailVerified`, which is `true` once the email has been verified and `false` otherwise (#379) |
