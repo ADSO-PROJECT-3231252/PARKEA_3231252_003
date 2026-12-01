@@ -152,7 +152,6 @@ p-8 text-center"
                                 type={showPassword ? 'text' : 'password'}
                                 autoComplete="new-password"
                                 aria-required="true"
-                                maxLength={20}
                                 placeholder="Ingresa tu nueva contraseña"
                                 value={form.newPassword}
                                 onChange={handleChange}
@@ -202,7 +201,6 @@ hover:text-neutral-700"
                                 type={showConfirm ? 'text' : 'password'}
                                 autoComplete="new-password"
                                 aria-required="true"
-                                maxLength={20}
                                 placeholder="Confirma tu nueva contraseña"
                                 value={form.confirmNewPassword}
                                 onChange={handleChange}
