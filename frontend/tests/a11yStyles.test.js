@@ -1,0 +1,117 @@
+/**
+ * @jest-environment node
+ */
+import fs from 'fs';
+import path from 'path';
+import postcss from 'postcss';
+
+// #431: jsdom does not apply the CSS, so this reads src/index.css and checks
+// every rule of the accessibility panel: the text sizes of the theme, and the
+// classes the panel puts on <html>, outside every cascade layer so they win
+// over the utilities of Tailwind.
+
+let css;
+beforeAll(() => {
+    const file = path.join(path.dirname(expect.getState().testPath), '..', 'src', 'index.css');
+    css = postcss.parse(fs.readFileSync(file, 'utf8'));
+});
+
+// The declarations of a rule outside every layer, by its exact selector
+function rule(selector) {
+    const found = css.nodes.filter((node) => node.type === 'rule' && node.selector.replace(/\s+/g, ' ') === selector);
+    expect(found).toHaveLength(1);
+    return Object.fromEntries(found[0].nodes.map((decl) => [decl.prop, `${decl.value}${decl.important ? ' !important' : ''}`]));
+}
+
+test('the nine text sizes of the theme are multiplied by the size of the panel', () => {
+    // Arrange
+    const theme = css.nodes.find((node) => node.type === 'atrule' && node.name === 'theme');
+    const sizes = Object.fromEntries(
+        theme.nodes.filter((decl) => decl.type === 'decl' && /^--text-[a-z]+(?:-sm)?$/.test(decl.prop)).map((decl) => [decl.prop, decl.value]),
+    );
+
+    // Assert
+    expect(sizes).toEqual({
+        '--text-hero': 'calc(4rem * var(--a11y-text-scale, 1))',
+        '--text-hero-sm': 'calc(3.25rem * var(--a11y-text-scale, 1))',
+        '--text-display': 'calc(2.125rem * var(--a11y-text-scale, 1))',
+        '--text-title': 'calc(1.5rem * var(--a11y-text-scale, 1))',
+        '--text-subtitle': 'calc(1.125rem * var(--a11y-text-scale, 1))',
+        '--text-subtitle-sm': 'calc(1rem * var(--a11y-text-scale, 1))',
+        '--text-body': 'calc(0.9375rem * var(--a11y-text-scale, 1))',
+        '--text-label': 'calc(0.84375rem * var(--a11y-text-scale, 1))',
+        '--text-caption': 'calc(0.78125rem * var(--a11y-text-scale, 1))',
+    });
+});
+
+test.each([
+    ['html.a11y-text-115', '1.15'],
+    ['html.a11y-text-130', '1.3'],
+    ['html.a11y-text-150', '1.5'],
+])('%s multiplies the text by %s', (selector, scale) => {
+    expect(rule(selector)).toEqual({ '--a11y-text-scale': scale });
+});
+
+const BIGGER = 'html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing)';
+
+test('with a bigger text or more spacing, the text wraps and the words break with a hyphen', () => {
+    expect(rule(`${BIGGER} body *`)).toEqual({ 'overflow-wrap': 'anywhere', hyphens: 'auto' });
+    expect(rule(`${BIGGER} .whitespace-nowrap`)).toEqual({ 'white-space': 'normal' });
+    expect(rule(BIGGER)).toEqual({ 'scroll-padding-top': '10rem' });
+});
+
+test('the high contrast darkens the secondary text, the borders and the dividers', () => {
+    expect(rule('html.a11y-contrast')).toEqual({
+        '--color-neutral-400': '#545B58',
+        '--color-neutral-500': '#3D4441',
+        '--color-neutral-600': '#272C2A',
+        '--color-neutral-700': '#272C2A',
+    });
+    expect(
+        rule(
+            'html.a11y-contrast :is(.border-neutral-100, .border-neutral-200, .border-neutral-300), html.a11y-contrast :is(.divide-neutral-100, .divide-neutral-200) > *',
+        ),
+    ).toEqual({ 'border-color': 'var(--color-neutral-500)' });
+    expect(rule('html.a11y-contrast :is(.h-px, .w-px).bg-neutral-200')).toEqual({ 'background-color': 'var(--color-neutral-500)' });
+});
+
+test('the links are underlined with the option and with the high contrast', () => {
+    expect(rule('html:is(.a11y-underline, .a11y-contrast) a')).toEqual({
+        'text-decoration-line': 'underline',
+        'text-underline-offset': '0.15em',
+    });
+});
+
+test('the spacing is the one of WCAG 1.4.12, and not inside the map', () => {
+    expect(rule('html.a11y-spacing body *:not(.leaflet-container *)')).toEqual({
+        'line-height': '1.5',
+        'letter-spacing': '0.12em',
+        'word-spacing': '0.16em',
+    });
+});
+
+test('the animations stop as with the reduce motion of the system, and the cards of Reveal show at once', () => {
+    expect(rule('html.a11y-no-motion *, html.a11y-no-motion *::before, html.a11y-no-motion *::after')).toEqual({
+        'animation-duration': '0.01ms !important',
+        'animation-iteration-count': '1 !important',
+        'transition-duration': '0.01ms !important',
+        'scroll-behavior': 'auto !important',
+    });
+    expect(rule('html.a11y-no-motion .motion-safe\\:opacity-0')).toEqual({ opacity: '1' });
+});
+
+test('the stronger focus is a thick dark outline with a white edge', () => {
+    expect(rule('html.a11y-focus :focus-visible')).toEqual({
+        outline: '3px solid var(--color-neutral-900)',
+        'outline-offset': '2px',
+        'box-shadow': '0 0 0 5px #ffffff',
+    });
+});
+
+test('no rule of the panel is inside a cascade layer', () => {
+    const layered = [];
+    css.walkRules((node) => {
+        if (/a11y-/.test(node.selector) && node.parent.type !== 'root') layered.push(node.selector);
+    });
+    expect(layered).toEqual([]);
+});
