@@ -15,8 +15,10 @@ export default function Footer() {
     const isAdmin = user?.role === 'admin';
     const year = new Date().getFullYear();
 
+    // #431: the bottom padding leaves room for the button of the
+    // accessibility panel, so it never covers the end of the footer
     return (
-        <div className="border-t border-neutral-200 bg-white">
+        <div className="border-t border-neutral-200 bg-white pb-16">
             <div className="mx-auto flex w-[92%] max-w-[1800px] flex-col items-center gap-3 px-4 py-4 text-center text-caption text-neutral-600 sm:px-6 lg:flex-row lg:justify-between lg:text-left">
                 {/* On phones the items stack centered and the separators are hidden. */}
                 <p className="flex flex-col items-center gap-1 md:flex-row md:flex-wrap md:justify-center md:gap-x-2">
