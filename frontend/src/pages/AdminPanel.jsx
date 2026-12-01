@@ -14,6 +14,7 @@ import { getZoneAvailability } from '../utils/zones';
 import { VEHICLE_TYPES, vehicleTypeLabel, vehicleTypePlural } from '../utils/vehicleTypes';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
 import { PAYMENT_STATUS_LABELS } from '../utils/paymentStatus';
+import { wholePercentages } from '../utils/percentages';
 import { ZONE_AXIS_WIDTH, ZONE_TOOLTIP_STYLE, zoneChartHeight, zoneTooltipPosition } from '../utils/zoneChart';
 import MetricCard from '../components/MetricCard';
 import ZoneAxisTick from '../components/ZoneAxisTick';
@@ -41,12 +42,15 @@ const rangeLabel = (range) => RANGE_OPTIONS.find((opt) => opt.value === range).l
 // AC-06: semantic colours + a text label on every segment, never colour alone.
 // The labels count payments, so they are plural; each row of "Pagos recientes"
 // is one payment and says it in singular (PAYMENT_STATUS_LABELS, #309).
+// #377: no payment is ever saved as Cancelled (a cancelled reservation marks
+// what was paid as Refunded), so its bar was always 0 and is not shown. The
+// API still sends it, because the database keeps the value of the SRS.
 const PAYMENT_STATUS_META = {
     Paid: { label: 'Pagados', color: 'var(--color-parkea-600)' },
     Pending: { label: 'Pendientes', color: 'var(--color-warning)' },
-    Cancelled: { label: 'Cancelados', color: 'var(--color-danger)' },
     Refunded: { label: 'Reembolsados', color: 'var(--color-info)' },
 };
+const PAYMENT_STATUS_BARS = Object.keys(PAYMENT_STATUS_META);
 
 const PAYMENT_METHOD_LABEL = {
     card: 'Tarjeta',
@@ -251,6 +255,11 @@ export default function AdminPanel() {
         loadAlerts,
     ]);
 
+    // #377: the bars count only the three statuses they show, and their
+    // percentages always add up to 100
+    const paymentCounts = PAYMENT_STATUS_BARS.map((key) => paymentsStatus?.[key] || 0);
+    const paymentPercentages = wholePercentages(paymentCounts);
+
     const handleRetryMetrics = () => {
         setMetricsLoading(true);
         setMetricsError(false);
@@ -346,7 +355,9 @@ export default function AdminPanel() {
                         icon={Car}
                         label="Reservas activas"
                         value={metrics.activeReservations}
-                        sublabel="En este momento"
+                        // #377: the reservations used in the range, not only the
+                        // ones running now (HU-22 AC-03 and AC-04)
+                        sublabel={rangeLabel(range)}
                     />
                     <MetricCard
                         icon={DollarSign}
@@ -445,24 +456,27 @@ export default function AdminPanel() {
                         <SectionError failure={paymentsStatusError} onRetry={handleRetryPaymentsStatus} />
                     ) : paymentsStatusLoading ? (
                         <SectionLoading />
-                    ) : Object.values(paymentsStatus).every((count) => count === 0) ? (
+                    ) : paymentCounts.every((count) => count === 0) ? (
                         <SectionEmpty message="No hay pagos en este rango." />
                     ) : (
                         <ul className="space-y-3">
-                            {Object.entries(PAYMENT_STATUS_META).map(([key, meta]) => {
-                                const count = paymentsStatus[key] || 0;
-                                const total = Object.values(paymentsStatus).reduce((sum, c) => sum + c, 0);
-                                const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+                            {PAYMENT_STATUS_BARS.map((key, index) => {
+                                const meta = PAYMENT_STATUS_META[key];
+                                const count = paymentCounts[index];
+                                const pct = paymentPercentages[index];
+                                // #377: at 320 px the name, the count and the percentage
+                                // left no room for the bar, so on a phone the bar goes
+                                // under them, as wide as the box
                                 return (
-                                    <li key={key} className="flex items-center gap-3">
+                                    <li key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                                         <span
                                             className="h-2.5 w-2.5 shrink-0 rounded-full"
                                             style={{ backgroundColor: meta.color }}
                                             aria-hidden="true"
                                         />
-                                        <span className="w-24 shrink-0 text-label text-neutral-900">{meta.label}</span>
+                                        <span className="min-w-0 flex-1 text-label text-neutral-900 sm:w-24 sm:flex-none">{meta.label}</span>
                                         <span className="w-8 shrink-0 text-label text-neutral-600">{count}</span>
-                                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-neutral-100">
+                                        <div className="order-last h-2 w-full overflow-hidden rounded-full bg-neutral-100 sm:order-none sm:w-auto sm:flex-1">
                                             <div
                                                 className="h-full rounded-full"
                                                 style={{ width: `${pct}%`, backgroundColor: meta.color }}
