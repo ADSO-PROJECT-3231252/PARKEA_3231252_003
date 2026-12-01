@@ -91,13 +91,14 @@ const metricValue = (label) => screen.getByText(label).nextElementSibling.textCo
 const paidCount = () => screen.getByText('Pagados').nextElementSibling.textContent;
 
 async function renderPanel() {
-    render(
+    const view = render(
         <MemoryRouter>
             <AdminPanel />
         </MemoryRouter>,
     );
     await screen.findByText('Reservas activas');
     await settle();
+    return view;
 }
 
 beforeEach(() => {
@@ -223,5 +224,102 @@ describe('The refresh of the admin panel (#377)', () => {
         // Assert
         expect(metricValue('Reservas activas')).toBe('3');
         expect(screen.queryByText('Reintentar')).not.toBeInTheDocument();
+    });
+
+    test('while the numbers of a new range are on their way, the ones of the range before are not shown', async () => {
+        // Arrange: the answers of the last 7 days take long
+        await renderPanel();
+        expect(metricValue('Reservas activas')).toBe('1');
+        const weekMetrics = later();
+        const weekZones = later();
+        const weekPayments = later();
+        getDashboardMetrics.mockReturnValueOnce(weekMetrics.promise);
+        getReservationsByZone.mockReturnValueOnce(weekZones.promise);
+        getPaymentsStatus.mockReturnValueOnce(weekPayments.promise);
+
+        // Act
+        fireEvent.click(screen.getByRole('button', { name: 'Últimos 7 días' }));
+
+        // Assert: the three sections of the range load, without the numbers of today
+        expect(screen.getAllByText('Cargando…')).toHaveLength(3);
+        expect(screen.queryByText('Reservas activas')).not.toBeInTheDocument();
+        expect(screen.queryByText('Pagados')).not.toBeInTheDocument();
+
+        // Act: they arrive
+        await act(async () => {
+            weekMetrics.resolve(metricsOf(3));
+            weekZones.resolve({ data: { reservationsByZone: [] } });
+            weekPayments.resolve(paymentsOf(3));
+        });
+
+        // Assert
+        expect(screen.queryByText('Cargando…')).not.toBeInTheDocument();
+        expect(metricValue('Reservas activas')).toBe('3');
+        expect(screen.getByText('Reservas activas').parentElement).toHaveTextContent('Últimos 7 días');
+        expect(paidCount()).toBe('3');
+    });
+
+    test('the errors of the range before are not shown while a new range loads', async () => {
+        // Arrange: the three sections of today fail
+        for (const service of [getDashboardMetrics, getReservationsByZone, getPaymentsStatus]) {
+            service.mockRejectedValueOnce(new Error('Network Error'));
+        }
+        render(
+            <MemoryRouter>
+                <AdminPanel />
+            </MemoryRouter>,
+        );
+        expect(await screen.findAllByText('Reintentar')).toHaveLength(3);
+        const weekMetrics = later();
+        const weekZones = later();
+        const weekPayments = later();
+        getDashboardMetrics.mockReturnValueOnce(weekMetrics.promise);
+        getReservationsByZone.mockReturnValueOnce(weekZones.promise);
+        getPaymentsStatus.mockReturnValueOnce(weekPayments.promise);
+
+        // Act
+        fireEvent.click(screen.getByRole('button', { name: 'Últimos 7 días' }));
+
+        // Assert
+        expect(screen.queryByText('Reintentar')).not.toBeInTheDocument();
+        expect(screen.getAllByText('Cargando…')).toHaveLength(3);
+
+        // Act
+        await act(async () => {
+            weekMetrics.resolve(metricsOf(4));
+            weekZones.resolve({ data: { reservationsByZone: [] } });
+            weekPayments.resolve(paymentsOf(4));
+        });
+
+        // Assert
+        expect(metricValue('Reservas activas')).toBe('4');
+        expect(paidCount()).toBe('4');
+    });
+
+    test('the range that is already selected does not load again', async () => {
+        // Arrange
+        await renderPanel();
+
+        // Act
+        fireEvent.click(screen.getByRole('button', { name: 'Hoy' }));
+
+        // Assert
+        expect(screen.queryByText('Cargando…')).not.toBeInTheDocument();
+        expect(calls()).toEqual(rounds(1));
+    });
+
+    test('after leaving the panel it asks nothing more', async () => {
+        // Arrange
+        const view = await renderPanel();
+
+        // Act: the admin goes to another screen, time passes and the tab is shown again
+        view.unmount();
+        await wait(10_000);
+        showTab('hidden');
+        showTab('visible');
+        await settle();
+
+        // Assert
+        expect(calls()).toEqual(rounds(1));
     });
 });

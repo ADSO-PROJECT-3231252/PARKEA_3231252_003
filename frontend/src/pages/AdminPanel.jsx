@@ -302,6 +302,22 @@ export default function AdminPanel() {
         loadAlerts,
     ]);
 
+    // #377: while the numbers of a new range are on their way, the sections
+    // of the range show that they are loading, so the numbers (or the error)
+    // of the range before are never shown under the name of the new one. The
+    // loaders of the new range settle them; an answer of the range before is
+    // dropped (ask).
+    const changeRange = (value) => {
+        if (value === range) return;
+        setMetricsLoading(true);
+        setMetricsError(false);
+        setReservationsByZoneLoading(true);
+        setReservationsByZoneError(false);
+        setPaymentsStatusLoading(true);
+        setPaymentsStatusError(false);
+        setRange(value);
+    };
+
     // #377: the bars count only the three statuses they show, and their
     // percentages always add up to 100
     const paymentCounts = PAYMENT_STATUS_BARS.map((key) => paymentsStatus?.[key] || 0);
@@ -380,7 +396,7 @@ export default function AdminPanel() {
                             key={opt.value}
                             type="button"
                             aria-pressed={range === opt.value}
-                            onClick={() => setRange(opt.value)}
+                            onClick={() => changeRange(opt.value)}
                             className={`rounded px-2 py-1.5 text-label transition-colors sm:px-3 ${range === opt.value
                                 ? 'bg-parkea-600 text-white'
                                 : 'text-neutral-600 hover:text-parkea-600'
