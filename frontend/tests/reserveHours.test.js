@@ -2,16 +2,20 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import ReserveSpot from '../src/pages/ReserveSpot';
-import { getZone } from '../src/services/zoneService';
+import { getZone, getAvailabilityForHours } from '../src/services/zoneService';
 import { getVehicles } from '../src/services/vehicleService';
-import { createReservation } from '../src/services/reservationService';
+import { createReservation, hasPendingBalance } from '../src/services/reservationService';
+import { SPOTS_WAIT_MS } from '../src/hooks/useSpotsForHours';
 import { dayName } from '../src/utils/zoneHours';
 
 // The screen does not call the real API
 // #375: the free spots for the chosen hours never answer here
 jest.mock('../src/services/zoneService', () => ({ getZone: jest.fn(), getAvailabilityForHours: jest.fn(() => new Promise(() => {})) }));
 jest.mock('../src/services/vehicleService', () => ({ getVehicles: jest.fn() }));
-jest.mock('../src/services/reservationService', () => ({ createReservation: jest.fn() }));
+jest.mock('../src/services/reservationService', () => ({
+    createReservation: jest.fn(),
+    hasPendingBalance: jest.fn(),
+}));
 
 // HU-29: the reserve screen checks the hours of the zone before sending.
 // The dates are "tomorrow" in Colombia (UTC-5), so they are always in the
@@ -78,6 +82,7 @@ function typeExit(time) {
 
 beforeEach(() => {
     createReservation.mockReset();
+    hasPendingBalance.mockReset().mockResolvedValue(false);
 });
 
 describe('The reserve screen and the hours of the zone (HU-29)', () => {
@@ -241,6 +246,164 @@ describe('The link of the banner to my reservations (HU-27 AC-11, #299)', () => 
 
         // Assert
         expect(await screen.findByText('Este cupo ya no está disponible. Elige otra zona u horario')).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Ver mis reservas' })).not.toBeInTheDocument();
+    });
+});
+
+// #305: an inactive zone and a balance to pay are told before the person
+// fills the form, not only after the server rejects the reservation
+describe('Reservation notices before submitting (#305)', () => {
+    test('an inactive zone with free spots shows a warning and disables booking', async () => {
+        // Arrange and Act
+        await renderScreen({ ...zoneWith([], true), isActive: false });
+
+        // Assert: the notice, the badge and the button
+        const notice = screen.getByText('Esta zona ya no acepta reservas');
+        expect(notice).toHaveAttribute('role', 'alert');
+        expect(screen.getByText('No disponible')).toBeInTheDocument();
+        const button = screen.getByRole('button', { name: 'Reservar cupo' });
+        expect(button).toBeEnabled();
+        expect(button).toHaveAttribute('aria-disabled', 'true');
+        expect(button).toHaveAccessibleDescription(notice.textContent);
+        // The count of free spots is not shown in a zone that does not take reservations
+        expect(screen.queryByText(/libres ahora/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/No hay cupos/i)).not.toBeInTheDocument();
+
+        // Act: hours are chosen and the form is sent
+        getAvailabilityForHours.mockClear();
+        typeEntry('10:00');
+        typeExit('12:00');
+        await new Promise((resolve) => setTimeout(resolve, SPOTS_WAIT_MS + 50));
+        fireEvent.submit(button.closest('form'));
+
+        // Assert: the spots of those hours are not asked and nothing is sent
+        expect(getAvailabilityForHours).not.toHaveBeenCalled();
+        expect(createReservation).not.toHaveBeenCalled();
+    });
+
+    test('an active zone with no free spots now still allows booking for other hours', async () => {
+        // Arrange and Act
+        const zone = zoneWith([], true);
+        await renderScreen({
+            ...zone,
+            availableSlots: 0,
+            vehicleTypes: [{ ...zone.vehicleTypes[0], availableSlots: 0 }],
+        });
+
+        // Assert
+        expect(screen.getByText(/No hay cupos de carros en este momento/i)).toBeInTheDocument();
+        const button = screen.getByRole('button', { name: 'Reservar cupo' });
+        expect(button).toBeEnabled();
+        expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    });
+
+    test('a pending balance shows the reservations link before the user submits', async () => {
+        // Arrange
+        hasPendingBalance.mockResolvedValue(true);
+
+        // Act
+        await renderScreen(zoneWith([], true));
+
+        // Assert
+        const message = await screen.findByText(
+            'Tienes un saldo pendiente de una estadía anterior. Págalo antes de hacer una nueva reserva',
+        );
+        const link = within(message.closest('[role="alert"]')).getByRole('link', { name: 'Ver mis reservas' });
+        expect(link).toHaveAttribute('href', '/reservations');
+        expect(createReservation).not.toHaveBeenCalled();
+    });
+
+    test('an inactive-zone response reloads the zone and prevents another submission', async () => {
+        // Arrange: the zone is turned off while the screen is open
+        const active = zoneWith([], true);
+        await renderScreen(active);
+        const reads = getZone.mock.calls.length;
+        getZone.mockResolvedValueOnce({ data: { zone: { ...active, isActive: false } } });
+        createReservation.mockRejectedValueOnce({ response: { data: { code: 'ZONE_INACTIVE' } } });
+
+        // Act
+        typeEntry('10:00');
+        typeExit('12:00');
+        const button = screen.getByRole('button', { name: 'Reservar cupo' });
+        fireEvent.submit(button.closest('form'));
+
+        // Assert
+        await screen.findByText('No disponible');
+        expect(getZone).toHaveBeenCalledTimes(reads + 1);
+        expect(button).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.getAllByText('Esta zona ya no acepta reservas')).toHaveLength(1);
+    });
+
+    test('while the zone is read again, the notice already shows and the button stays blocked', async () => {
+        // Arrange: the zone is read again but never answers
+        const active = zoneWith([], true);
+        await renderScreen(active);
+        getZone.mockReturnValueOnce(new Promise(() => {}));
+        createReservation.mockRejectedValueOnce({ response: { data: { code: 'ZONE_INACTIVE' } } });
+
+        // Act
+        typeEntry('10:00');
+        typeExit('12:00');
+        const button = screen.getByRole('button', { name: 'Reservar cupo' });
+        fireEvent.submit(button.closest('form'));
+
+        // Assert
+        expect(await screen.findByText('Esta zona ya no acepta reservas')).toBeInTheDocument();
+        expect(button).toHaveAttribute('aria-disabled', 'true');
+
+        // Act: the form is sent again
+        fireEvent.submit(button.closest('form'));
+
+        // Assert: nothing else is sent
+        expect(createReservation).toHaveBeenCalledTimes(1);
+    });
+
+    test('a balance reported again on submit shows a single message and link', async () => {
+        // Arrange
+        hasPendingBalance.mockResolvedValue(true);
+        createReservation.mockRejectedValueOnce({ response: { data: { code: 'PENDING_BALANCE' } } });
+        await renderScreen(zoneWith([], true));
+        const initialLink = await screen.findByRole('link', { name: 'Ver mis reservas' });
+
+        // Act
+        typeEntry('10:00');
+        typeExit('12:00');
+        await userEvent.setup().click(screen.getByRole('button', { name: 'Reservar cupo' }));
+
+        // Assert
+        expect(createReservation).toHaveBeenCalledTimes(1);
+        expect(initialLink).not.toBeInTheDocument();
+        expect(screen.getAllByText(/Tienes un saldo pendiente de una estadía anterior/)).toHaveLength(1);
+        expect(screen.getAllByRole('link', { name: 'Ver mis reservas' })).toHaveLength(1);
+    });
+
+    test('a failed balance check leaves the form usable', async () => {
+        // Arrange
+        hasPendingBalance.mockRejectedValueOnce(new Error('Network Error'));
+        createReservation.mockResolvedValueOnce({ data: { reservation: { id: 'r1' } } });
+        await renderScreen(zoneWith([], true));
+
+        // Assert: no notice
+        expect(hasPendingBalance).toHaveBeenCalled();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Ver mis reservas' })).not.toBeInTheDocument();
+
+        // Act
+        typeEntry('10:00');
+        typeExit('12:00');
+        await userEvent.setup().click(screen.getByRole('button', { name: 'Reservar cupo' }));
+
+        // Assert: the reservation is made
+        expect(await screen.findByText('Confirmación')).toBeInTheDocument();
+    });
+
+    test('an active zone without debt keeps its available badge and booking button', async () => {
+        // Arrange and Act
+        await renderScreen(zoneWith([], true));
+
+        // Assert
+        expect(screen.getByText('Disponible')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Reservar cupo' })).toBeEnabled();
         expect(screen.queryByRole('link', { name: 'Ver mis reservas' })).not.toBeInTheDocument();
     });
 });

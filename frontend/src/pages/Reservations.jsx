@@ -60,9 +60,9 @@ function VehicleInfo({ vehicle }) {
     return (
         <div className="flex items-start gap-2">
             <Car className="mt-0.5 h-4 w-4 shrink-0 text-parkea-600" aria-hidden="true" />
-            <div>
+            <div className="min-w-0">
                 <p className="font-mono text-label font-medium text-neutral-900">{vehicle?.plate ?? '—'}</p>
-                {details && <p className="text-caption text-neutral-600">{details}</p>}
+                {details && <p className="text-caption text-neutral-600 wrap-anywhere">{details}</p>}
             </div>
         </div>
     );
