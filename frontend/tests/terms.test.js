@@ -250,6 +250,8 @@ describe('The page /terminos', () => {
         expect(screen.getByText(/Responder las preguntas sobre los datos de un menor es voluntario/)).toHaveTextContent(
             'Sin ellos no se puede crear la cuenta',
         );
+        // At 18 the person updates the document and accepts the terms as an adult
+        expect(screen.getByText(/Cuando cumplas 18 años/)).toHaveTextContent('aceptarás estos términos tú mismo');
         // The data is stored and processed outside Colombia (Azure in Chile, Resend in the United States)
         expect(screen.getByText(/se guardan y se procesan fuera de Colombia, en Chile y en Estados Unidos/)).toBeInTheDocument();
     });

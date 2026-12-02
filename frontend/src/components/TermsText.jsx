@@ -127,6 +127,12 @@ export default function TermsText({ headingLevel = 2 }) {
                     a darlos. Sin ellos no se puede crear la cuenta, porque PARKEA los necesita para identificar a quien reserva y para
                     escribirle. PARKEA no pide datos sensibles, como los de salud, origen o creencias.
                 </p>
+                <p className={p}>
+                    Cuando cumplas 18 años, escríbenos a {contact} desde el correo de tu cuenta, con tu cédula, para actualizar tu
+                    documento. Desde ese momento la autorización de tu representante ya no es la tuya: la próxima vez que inicies
+                    sesión aceptarás estos términos tú mismo. Guardamos la fecha de la declaración de tu representante como prueba
+                    de la autorización que se dio mientras eras menor.
+                </p>
             </Section>
 
             <Section title="Cuánto tiempo guardamos tus datos" level={level}>
