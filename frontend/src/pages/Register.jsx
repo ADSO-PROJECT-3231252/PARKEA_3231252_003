@@ -64,6 +64,13 @@ export default function Register() {
 
     const handleChange = (e) => {
         const { name, value } = e.target;
+        // #376: between TI and another document the checkboxes declare
+        // something else (being of age, or the authorization of the legal
+        // representative), so they are unchecked again: a box is never left
+        // checked with a text the person did not read
+        if (name === 'documentType' && (value === 'TI') !== (form.documentType === 'TI')) {
+            setConsent({ acceptTerms: false, guardianConsent: false });
+        }
         setForm((prev) => ({ ...prev, [name]: value }));
         // The field's error goes away as soon as the user starts correcting it.
         // Everything is validated again on submit.

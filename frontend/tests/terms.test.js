@@ -114,21 +114,57 @@ describe('The sign-up asks for the terms', () => {
         expect(register.mock.calls[0][0]).toMatchObject({ documentType: 'TI', acceptTerms: true, termsVersion: TERMS_VERSION, guardianConsent: true });
     });
 
-    test('changing TI for CC removes the second checkbox and does not send it', async () => {
+    test('changing TI for CC unchecks the boxes, as the first one now declares being of age', async () => {
         // Arrange
         const user = userEvent.setup({ delay: null });
         await fillForm(user, 'TI');
+        await user.click(checkbox(MINOR_TEXT));
         await user.click(checkbox(GUARDIAN_TEXT));
 
         // Act
         await user.selectOptions(field('documentType'), 'CC');
-        await user.click(checkbox(ADULT_TEXT));
-        await send(user);
 
         // Assert
         expect(screen.queryByRole('checkbox', { name: GUARDIAN_TEXT })).toBeNull();
+        expect(checkbox(ADULT_TEXT)).not.toBeChecked();
+        await send(user);
+        expect(register).not.toHaveBeenCalled();
+        await user.click(checkbox(ADULT_TEXT));
+        await send(user);
         expect(register.mock.calls[0][0]).not.toHaveProperty('guardianConsent');
     });
+
+    test('changing CC for TI and back unchecks them again', async () => {
+        // Arrange
+        const user = userEvent.setup({ delay: null });
+        await fillForm(user, 'CC');
+        await user.click(checkbox(ADULT_TEXT));
+
+        // Act
+        await user.selectOptions(field('documentType'), 'TI');
+
+        // Assert
+        expect(checkbox(MINOR_TEXT)).not.toBeChecked();
+        expect(checkbox(GUARDIAN_TEXT)).not.toBeChecked();
+        await user.click(checkbox(MINOR_TEXT));
+        await user.click(checkbox(GUARDIAN_TEXT));
+        await user.selectOptions(field('documentType'), 'CE');
+        expect(checkbox(ADULT_TEXT)).not.toBeChecked();
+    });
+
+    test('changing between two documents of adults keeps the box', async () => {
+        // Arrange
+        const user = userEvent.setup({ delay: null });
+        await fillForm(user, 'CC');
+        await user.click(checkbox(ADULT_TEXT));
+
+        // Act
+        await user.selectOptions(field('documentType'), 'PASSPORT');
+
+        // Assert
+        expect(checkbox(ADULT_TEXT)).toBeChecked();
+    });
+
 
     test.each([
         ['acceptTerms', ADULT_TEXT, 'CC'],
