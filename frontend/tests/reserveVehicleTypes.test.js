@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import ReserveSpot from '../src/pages/ReserveSpot';
 import RegisterVehicle from '../src/pages/RegisterVehicle';
+import { SPOTS_WAIT_MS } from '../src/hooks/useSpotsForHours';
 import { getAvailabilityForHours, getZone } from '../src/services/zoneService';
 import { createVehicle, getVehicles } from '../src/services/vehicleService';
 import { createReservation } from '../src/services/reservationService';
@@ -61,10 +62,9 @@ function Where() {
     return <output data-testid="where">{location.pathname + location.search}</output>;
 }
 
-async function renderScreen({ zone = ZONE, vehicles = [MOTO, KIA, NHR], state } = {}) {
+async function renderScreen({ zone = ZONE, vehicles = [MOTO, KIA, NHR], state, user = userEvent.setup() } = {}) {
     getZone.mockResolvedValue({ data: { zone } });
     getVehicles.mockResolvedValue({ data: { vehicles } });
-    const user = userEvent.setup();
     render(
         <MemoryRouter initialEntries={[{ pathname: `/reserve/${ZONE_ID}`, state }]}>
             <Routes>
@@ -181,23 +181,39 @@ describe('The vehicles the zone accepts (AC-10)', () => {
     });
 
     test('the free spots for the hours are of the type of the vehicle, and are asked again for another type', async () => {
-        // Arrange
-        getAvailabilityForHours.mockImplementation((id, { vehicleType }) => Promise.resolve({ data: { availableSlots: vehicleType === 'car' ? 7 : 1 } }));
-        const user = await renderScreen();
-        typeHours(tomorrowAt(10), tomorrowAt(12));
-        expect(await screen.findByText('Hay 7 cupos de carros para ese horario.')).toBeInTheDocument();
+        jest.useFakeTimers();
+        try {
+            // Arrange
+            const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+            getAvailabilityForHours.mockImplementation((id, { vehicleType }) =>
+                Promise.resolve({ data: { availableSlots: vehicleType === 'car' ? 7 : 1 } }),
+            );
+            await renderScreen({ user });
+            const entry = tomorrowAt(10);
+            const exit = tomorrowAt(12);
+            typeHours(entry, exit);
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(SPOTS_WAIT_MS);
+            });
+            expect(screen.getByText('Hay 7 cupos de carros para ese horario.')).toBeInTheDocument();
 
-        // Act
-        await user.selectOptions(select(), 'v-truck');
+            // Act
+            await user.selectOptions(select(), 'v-truck');
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(SPOTS_WAIT_MS);
+            });
 
-        // Assert
-        expect(await screen.findByText('Hay 1 cupo de camiones para ese horario.')).toBeInTheDocument();
-        expect(getAvailabilityForHours).toHaveBeenCalledTimes(2);
-        expect(getAvailabilityForHours).toHaveBeenLastCalledWith(
-            ZONE_ID,
-            { vehicleType: 'truck', startTime: tomorrowAt(10).toISOString(), endTime: tomorrowAt(12).toISOString() },
-            { signal: expect.any(AbortSignal) },
-        );
+            // Assert
+            expect(screen.getByText('Hay 1 cupo de camiones para ese horario.')).toBeInTheDocument();
+            expect(getAvailabilityForHours).toHaveBeenCalledTimes(2);
+            expect(getAvailabilityForHours).toHaveBeenLastCalledWith(
+                ZONE_ID,
+                { vehicleType: 'truck', startTime: entry.toISOString(), endTime: exit.toISOString() },
+                { signal: expect.any(AbortSignal) },
+            );
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     test('the reservation is sent with the chosen vehicle', async () => {
@@ -323,10 +339,14 @@ describe('The register screen gives back the new vehicle (AC-11)', () => {
             </MemoryRouter>,
         );
         await user.selectOptions(screen.getByLabelText(/Tipo de vehículo/), 'car');
-        await user.type(screen.getByLabelText(/Placa/), 'JKL345');
-        await user.type(screen.getByLabelText(/Marca/), 'Mazda');
-        await user.type(screen.getByLabelText(/Modelo/), 'Dos');
-        await user.type(screen.getByLabelText(/Color/), 'Gris');
+        await user.click(screen.getByLabelText(/Placa/));
+        await user.paste('JKL345');
+        await user.click(screen.getByLabelText(/Marca/));
+        await user.paste('Mazda');
+        await user.click(screen.getByLabelText(/Modelo/));
+        await user.paste('Dos');
+        await user.click(screen.getByLabelText(/Color/));
+        await user.paste('Gris');
         await user.click(screen.getByRole('button', { name: 'Registrar vehículo' }));
         return JSON.parse((await screen.findByTestId('state')).textContent);
     }
@@ -397,10 +417,14 @@ describe('None of the vehicles fits (AC-11)', () => {
         // Act: register a car
         await user.click(screen.getByRole('link', { name: 'Registrar un vehículo' }));
         await user.selectOptions(await screen.findByLabelText(/Tipo de vehículo/), 'car');
-        await user.type(screen.getByLabelText(/Placa/), 'JKL345');
-        await user.type(screen.getByLabelText(/Marca/), 'Mazda');
-        await user.type(screen.getByLabelText(/Modelo/), 'Dos');
-        await user.type(screen.getByLabelText(/Color/), 'Gris');
+        await user.click(screen.getByLabelText(/Placa/));
+        await user.paste('JKL345');
+        await user.click(screen.getByLabelText(/Marca/));
+        await user.paste('Mazda');
+        await user.click(screen.getByLabelText(/Modelo/));
+        await user.paste('Dos');
+        await user.click(screen.getByLabelText(/Color/));
+        await user.paste('Gris');
         getVehicles.mockResolvedValue({ data: { vehicles: [MOTO, { id: 'v-new', plate: 'JKL345', vehicleType: 'car', brand: 'Mazda', model: 'Dos', color: 'Gris', isDefault: false }] } });
         await user.click(screen.getByRole('button', { name: 'Registrar vehículo' }));
 

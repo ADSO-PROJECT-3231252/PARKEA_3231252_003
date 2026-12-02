@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import CreateZone from '../src/pages/CreateZone';
@@ -24,7 +24,7 @@ const save = (name) => screen.getByRole('button', { name });
 
 // "Crear zona" with its name, address, location and hours already filled in
 async function renderCreate() {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     render(
         <MemoryRouter initialEntries={['/admin/zones/new']}>
             <Routes>
@@ -33,10 +33,12 @@ async function renderCreate() {
             </Routes>
         </MemoryRouter>,
     );
-    await user.type(screen.getByLabelText(/Nombre de la zona/), 'Centro');
-    await user.type(screen.getByLabelText(/Dirección/), 'Calle 1 # 2-3');
-    await user.type(screen.getByLabelText(/^Latitud/), '4.81');
-    await user.type(screen.getByLabelText(/^Longitud/), '-75.69');
+    await user.click(screen.getByLabelText(/Nombre de la zona/));
+    await user.paste('Centro');
+    await user.click(screen.getByLabelText(/Dirección/));
+    await user.paste('Calle 1 # 2-3');
+    fireEvent.change(screen.getByLabelText(/^Latitud/), { target: { value: '4.81' } });
+    fireEvent.change(screen.getByLabelText(/^Longitud/), { target: { value: '-75.69' } });
     await user.click(screen.getByRole('radio', { name: /Abierta 24 horas/ }));
     return user;
 }

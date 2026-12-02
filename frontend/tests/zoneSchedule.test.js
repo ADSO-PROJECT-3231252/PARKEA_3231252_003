@@ -35,7 +35,7 @@ describe('Choosing the hours of a zone (HU-29, AC-01)', () => {
     test('neither option is chosen by default, and the zone cannot be saved until one is', async () => {
         // Arrange
         const onSave = jest.fn();
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(<ScheduleForm onSave={onSave} />);
         expect(screen.getByRole('radio', { name: /Abierta 24 horas/ })).not.toBeChecked();
         expect(screen.getByRole('radio', { name: /Horario personalizado/ })).not.toBeChecked();
@@ -52,7 +52,7 @@ describe('Choosing the hours of a zone (HU-29, AC-01)', () => {
     test('"Abierta 24 horas" saves without days', async () => {
         // Arrange
         const onSave = jest.fn();
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(<ScheduleForm onSave={onSave} />);
 
         // Act
@@ -79,7 +79,7 @@ describe('Choosing the hours of a zone (HU-29, AC-01)', () => {
 describe('The custom schedule (HU-29, AC-02)', () => {
     async function chooseCustom() {
         const onSave = jest.fn();
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(<ScheduleForm onSave={onSave} />);
         await user.click(screen.getByRole('radio', { name: /Horario personalizado/ }));
         return { onSave, user };

@@ -58,13 +58,14 @@ beforeEach(() => {
 describe('"Editar zona" counts the spots in use of each type, not the reservations (#375, HU-31)', () => {
     test('a zone of 2 spots with 4 reservations on 1 of them can be saved', async () => {
         // Arrange
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         const name = await renderForm({ spotsInUse: 1, activeReservations: 4, vehicleTypes: [carType({ spotsInUse: 1, openReservations: 4 })] });
         expect(capacity()).toHaveAccessibleDescription('Mínimo 1: hay 1 cupo con reservas pendientes o activas.');
 
         // Act: only the name changes
         await user.clear(name);
-        await user.type(name, 'Centro Norte');
+        await user.click(name);
+        await user.paste('Centro Norte');
         await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
         // Assert: the zone is saved, and the form goes back to the list
@@ -75,7 +76,7 @@ describe('"Editar zona" counts the spots in use of each type, not the reservatio
 
     test('the spots of a type can go down to its spots in use, not below', async () => {
         // Arrange: 3 car spots in use, by 6 reservations
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         await renderForm({ totalSlots: 5, spotsInUse: 3, activeReservations: 6, vehicleTypes: [carType({ totalSlots: 5, spotsInUse: 3, openReservations: 6 })] });
 
         // Act
@@ -115,7 +116,7 @@ describe('"Editar zona" counts the spots in use of each type, not the reservatio
 
     test('lowering the spots says how many stay free', async () => {
         // Arrange
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         await renderForm({ totalSlots: 5, vehicleTypes: [carType({ totalSlots: 5, spotsInUse: 3, openReservations: 6 })] });
 
         // Act
@@ -128,7 +129,7 @@ describe('"Editar zona" counts the spots in use of each type, not the reservatio
 
     test('when someone reserves meanwhile, the answer of the API moves the minimum of that type', async () => {
         // Arrange: the form knows 1 spot in use, the API finds 2
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         await renderForm({ vehicleTypes: [carType({ spotsInUse: 1, openReservations: 1 })] });
         updateZone.mockRejectedValue({ response: { status: 400, data: { code: 'CAPACITY_BELOW_IN_USE', vehicleType: 'car', spotsInUse: 2 } } });
         await user.clear(capacity());
@@ -146,7 +147,7 @@ describe('"Editar zona" counts the spots in use of each type, not the reservatio
 
     test('the warning before deactivating it still counts the reservations', async () => {
         // Arrange
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         await renderForm({ spotsInUse: 1, activeReservations: 4, vehicleTypes: [carType({ spotsInUse: 1, openReservations: 4 })] });
 
         // Act
