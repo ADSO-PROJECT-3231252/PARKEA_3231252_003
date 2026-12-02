@@ -3,6 +3,11 @@
 // (which can change wording without notice). See backend's
 // src/constants/errorCodes.js for the source of truth.
 
+// #299: the most active vehicles a user can have (MAX_ACTIVE_VEHICLES in the
+// backend's vehiculo.controller.js). #389: written only here, so the message of
+// the 409 and the notice of "Mis vehículos" say the same number.
+export const MAX_ACTIVE_VEHICLES = 5;
+
 const errorMessages = {
     // Auth
     EMAIL_ALREADY_REGISTERED: 'Este correo ya está registrado',
@@ -35,7 +40,7 @@ const errorMessages = {
     PLATE_ALREADY_REGISTERED: 'Esta placa ya está registrada',
     VEHICLE_HAS_ACTIVE_RESERVATION: 'Este vehículo tiene una reserva activa. Cancélala antes de eliminarlo',
     INVALID_PLATE_FORMAT: 'El formato de la placa no corresponde al tipo de vehículo seleccionado',
-    VEHICLE_LIMIT_REACHED: 'Alcanzaste el máximo de 5 vehículos activos. Elimina uno antes de registrar otro',
+    VEHICLE_LIMIT_REACHED: `Alcanzaste el máximo de ${MAX_ACTIVE_VEHICLES} vehículos activos. Elimina uno antes de registrar otro`,
 
     // Zones
     ZONE_NOT_FOUND: 'Zona no encontrada',
