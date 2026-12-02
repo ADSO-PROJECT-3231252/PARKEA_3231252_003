@@ -144,9 +144,9 @@ describe('The finish job (#381)', () => {
     });
 
     test('an open stay that reached the closing time of its zone becomes Finished with its balance', async () => {
-        // Arrange: in a zone that is not open 24 hours, the exit of an open
-        // stay is the closing time (HU-29 AC-04). Here it closed a minute ago,
-        // 2 hours and 30 minutes after the entry.
+        // Arrange: the exit of an open stay can be the closing time of its zone
+        // (HU-29 AC-04). The job only reads the exit, so here it is moved to a
+        // minute ago, 2 hours and 30 minutes after the entry.
         const { reserva } = await paidReservation({ openEnded: true });
         const closing = wholeSecondsFromNow(-MINUTE_MS);
         await moveTo(reserva, new Date(closing.getTime() - 2.5 * HOUR_MS), closing);

@@ -55,7 +55,7 @@ describe('Reserve, pay and cancel (#381)', () => {
     });
 });
 
-describe('Two first payments of one reservation at the same time (#381)', () => {
+describe('Five first payments of one reservation at the same time (#381)', () => {
     test('one is approved, the others are refused, and the reservation has one payment', async () => {
         // Arrange
         const zona = await createZone(1);
@@ -79,7 +79,7 @@ describe('Two first payments of one reservation at the same time (#381)', () => 
     });
 });
 
-describe('The balance of an open stay paid twice at the same time (#381)', () => {
+describe('The balance of an open stay paid five times at the same time (#381)', () => {
     test('it is charged once', async () => {
         // Arrange: an open stay booked and paid through the API, whose entry
         // is moved 2 hours and 30 minutes back, and finished by its user:
