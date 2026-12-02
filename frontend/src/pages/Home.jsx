@@ -346,8 +346,9 @@ function AuthenticatedHome({ user }) {
                                         ? formatStayHours(currentReservation.startTime, currentReservation.endTime)
                                         : `${keepTogether(formatTime(currentReservation.startTime, COLOMBIA_TIME_ZONE))} · Sin hora de salida`}
                                 </p>
-                                {/* HU-31 AC-03 */}
-                                <p className="shrink-0 font-mono text-label text-neutral-600">
+                                {/* HU-31 AC-03. #431: not shrink-0, so with a bigger text it
+                                    can use two lines instead of spilling out of the card */}
+                                <p className="font-mono text-label text-neutral-600">
                                     {spotLabel(currentReservation.spotNumber, currentReservation.spotVehicleType)}
                                 </p>
                             </div>

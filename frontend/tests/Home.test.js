@@ -466,7 +466,9 @@ describe('The spot on the reservation card of the home (HU-31 AC-03)', () => {
         const card = await reservationsCard();
 
         // Assert
-        expect(await within(card).findByText('Cupo 4 · Moto')).toBeInTheDocument();
+        const spot = await within(card).findByText('Cupo 4 · Moto');
+        // #431: it may use two lines with a bigger text instead of spilling out
+        expect(spot).not.toHaveClass('shrink-0');
     });
 
     test('without its type, only its number', async () => {
