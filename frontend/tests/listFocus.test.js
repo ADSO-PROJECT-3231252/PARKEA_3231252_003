@@ -24,9 +24,9 @@ jest.mock('../src/services/adminService', () => ({
 jest.mock('../src/services/reservationService', () => ({ getReservations: jest.fn(), cancelReservation: jest.fn() }));
 
 class FakeResizeObserver {
-    observe() { }
-    unobserve() { }
-    disconnect() { }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
 }
 
 const HOUR = 60 * 60 * 1000;
