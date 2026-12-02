@@ -215,6 +215,23 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) .whitespa
     }
 }
 
+/* Between 768 and 1023 px a bigger text or more spacing no longer fits in the
+   menu of the header, and its words would break letter by letter: the header
+   uses the menu of a phone there (the attributes data-header-* of Header) */
+@media (48rem <= width < 64rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-header-nav] {
+        display: none;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-header-menu-button] {
+        display: flex;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-header-mobile-nav] {
+        display: block;
+    }
+}
+
 /* The header grows with the text, so the space it leaves above an element
    that gets the focus grows too (#390) */
 html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) {

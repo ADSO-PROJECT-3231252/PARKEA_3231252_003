@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import L from 'leaflet';
 import { useMap } from 'react-leaflet';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -73,6 +73,18 @@ describe('the header', () => {
             expect(link).toHaveClass('self-stretch', 'border-b-2');
             expect(link).not.toHaveClass('h-full');
         });
+    });
+
+    test('marks its menus, so index.css can show the menu of a phone up to 1023 px', () => {
+        // Act
+        renderHeader({ id: 1, fullName: 'Laura Gómez', role: 'user' });
+        const button = screen.getByRole('button', { name: 'Abrir menú' });
+        fireEvent.click(button);
+
+        // Assert
+        expect(screen.getByRole('navigation', { name: 'Navegación principal' })).toHaveAttribute('data-header-nav');
+        expect(button).toHaveAttribute('data-header-menu-button');
+        expect(screen.getByRole('navigation', { name: 'Navegación principal (móvil)' })).toHaveAttribute('data-header-mobile-nav');
     });
 });
 

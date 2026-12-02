@@ -71,6 +71,16 @@ test('from 1024 px the words break only when they do not fit on a line, and the 
     expect(rule(`${BIGGER} :is(h1, h2)`, wide)).toEqual({ 'overflow-wrap': 'anywhere', hyphens: 'auto' });
 });
 
+test('between 768 and 1023 px a bigger text or more spacing shows the menu of a phone in the header', () => {
+    // Arrange
+    const tablet = '(48rem <= width < 64rem)';
+
+    // Assert
+    expect(rule(`${BIGGER} [data-header-nav]`, tablet)).toEqual({ display: 'none' });
+    expect(rule(`${BIGGER} [data-header-menu-button]`, tablet)).toEqual({ display: 'flex' });
+    expect(rule(`${BIGGER} [data-header-mobile-nav]`, tablet)).toEqual({ display: 'block' });
+});
+
 test('the high contrast darkens the secondary text, the borders and the dividers', () => {
     expect(rule('html.a11y-contrast')).toEqual({
         '--color-neutral-400': '#545B58',
