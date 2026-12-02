@@ -50,7 +50,7 @@ jest.mock('recharts', () => {
 
 // The map is not drawn: MapContainer hands a fake map to ZoneMap, to see how
 // it is asked to move
-const mockMap = { fitBounds: jest.fn(), setView: jest.fn(), closePopup: jest.fn() };
+const mockMap = { options: { inertia: true }, fitBounds: jest.fn(), setView: jest.fn(), closePopup: jest.fn() };
 jest.mock('react-leaflet', () => {
     const { useEffect } = jest.requireActual('react');
     return {
@@ -144,11 +144,14 @@ describe('the map of the zones, "Ver todas las zonas"', () => {
 
     test('moves the map with an animation by default', async () => {
         expect((await showAll()).animate).toBe(true);
+        expect(mockMap.options.inertia).toBe(true);
     });
 
     test('jumps without the animation with "Detener las animaciones"', async () => {
         setA11yPrefs({ ...DEFAULT_A11Y_PREFS, noMotion: true });
         expect((await showAll()).animate).toBe(false);
+        // useStillMap also stops the glide of this map
+        expect(mockMap.options.inertia).toBe(false);
     });
 
     test('jumps without the animation when the system asks to reduce motion', async () => {
