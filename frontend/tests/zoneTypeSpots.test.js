@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import ZoneTypeSpots from '../src/components/ZoneTypeSpots';
+import { formatCurrency } from '../src/utils/format';
 
 // HU-31 AC-08: the types of a zone, each one with its free spots now and its
 // rate. The API sends only the types that take reservations, here in another
@@ -68,5 +69,16 @@ describe('The types of a zone with their free spots and rates (AC-08)', () => {
         const list = screen.getByRole('list', { name: 'Tipos de vehículo' });
         expect(list).toHaveClass('text-caption');
         expect(list.parentElement).toHaveClass('@container', 'mt-1.5');
+    });
+
+    test('marks the list and each rate, so index.css can put the rate under the name with a bigger text (#431)', () => {
+        // Act
+        render(<ZoneTypeSpots zone={ZONE} />);
+
+        // Assert
+        const list = screen.getByRole('list', { name: 'Tipos de vehículo' });
+        expect(list).toHaveAttribute('data-type-spots');
+        const rates = list.querySelectorAll('[data-type-rate]');
+        expect([...rates].map((rate) => rate.textContent)).toEqual([3000.5, 1500, 6000].map((rate) => `${formatCurrency(rate)}/h por hora`));
     });
 });

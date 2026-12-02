@@ -9,6 +9,8 @@ import { todayHoursLabel } from '../utils/zoneHours';
 import { buildPinHtml } from '../utils/zonePin';
 import { vehicleTypePlural } from '../utils/vehicleTypes';
 import ZoneTypeSpots from './ZoneTypeSpots';
+import { motionStopped } from '../utils/a11yPrefs';
+import { useStillMap } from '../hooks/useStillMap';
 
 // HU-25: map view of the active zones. Base map: OpenStreetMap standard
 // tiles (free, no API key, attribution required).
@@ -204,6 +206,8 @@ function useTileFailure(onLoadError) {
 
 export default function ZoneMap({ zones, type = null, onReserve, onLoadError, onShowList }) {
     const [map, setMap] = useState(null);
+    // #431: no glide after a drag and no animated arrow keys when the animations must stop
+    useStillMap(map);
 
     const placed = useMemo(
         () => zones.map((zone) => ({ zone, position: getPosition(zone) })).filter((z) => z.position),
@@ -216,7 +220,8 @@ export default function ZoneMap({ zones, type = null, onReserve, onLoadError, on
     const positions = useMemo(() => JSON.parse(positionsKey), [positionsKey]);
 
     // AC-07: open on a view that includes every zone.
-    const fitAll = useCallback((animate = true) => {
+    // #431: without the animation when they must stop
+    const fitAll = useCallback((animate = !motionStopped()) => {
         if (!map || positions.length === 0) return;
         if (positions.length === 1) {
             map.setView(positions[0], SINGLE_ZONE_ZOOM, { animate });

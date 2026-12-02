@@ -27,9 +27,11 @@ export default function NotFound() {
     const { user } = useAuth();
     const homeLink = user?.role === 'admin' ? '/admin/dashboard' : '/';
 
+    // #431: pb-20 leaves room at the end of the page for the button of the
+    // accessibility panel, which has no footer to sit over here
     return (
         <main
-            className="relative flex min-h-screen flex-col items-center bg-illustration px-4 pt-[58vw] text-center landscape:min-h-[calc(var(--text-top)+11rem)] landscape:pt-0"
+            className="relative flex min-h-screen flex-col items-center bg-illustration px-4 pt-[58vw] pb-20 text-center landscape:min-h-[calc(var(--text-top)+11rem)] landscape:pt-0"
             style={{ '--text-top': TEXT_TOP }}
         >
             <title>Página no encontrada | PARKEA</title>
