@@ -481,3 +481,135 @@ describe('The spot on the reservation card of the home (HU-31 AC-03)', () => {
         expect(await within(card).findByText('Cupo 4')).toBeInTheDocument();
     });
 });
+
+describe('Retrying a single home card (#432)', () => {
+    beforeEach(() => {
+        localStorage.setItem('token', 'test-token');
+        localStorage.setItem('user', JSON.stringify({ id: 'user-1', fullName: 'Laura Gómez', role: 'user' }));
+    });
+
+    function failAllCards() {
+        const summary = jest.fn();
+        const zones = jest.fn();
+        const history = jest.fn();
+        for (const request of [summary, zones, history]) request.mockRejectedValue(new Error('Offline'));
+        getZones.mockImplementation(zones);
+        getReservations.mockImplementation(({ status }) => status ? history() : summary());
+        return { Reservas: summary, Zonas: zones, Historial: history };
+    }
+
+    test('initial errors leave focus on the page', async () => {
+        // Arrange
+        failAllCards();
+        // Act
+        renderHome();
+        // Assert
+        expect(await screen.findAllByRole('button', { name: 'Reintentar' })).toHaveLength(3);
+        expect(document.body).toHaveFocus();
+    });
+
+    test('waits for history before showing the reservations error and retry', async () => {
+        // Arrange
+        const requests = failAllCards();
+        let finish;
+        requests.Historial.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+        renderHome();
+        const controls = within(screen.getByRole('group', { name: 'Reservas' }));
+        await within(screen.getByRole('group', { name: 'Zonas' })).findByRole('alert');
+        expect(controls.getByRole('status')).toHaveTextContent('Cargando');
+        expect(controls.queryByRole('alert')).not.toBeInTheDocument();
+        expect(controls.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+
+        // Act
+        await act(async () => { finish({ data: { reservations: [] } }); });
+
+        // Assert
+        expect(controls.queryByRole('status')).not.toBeInTheDocument();
+        expect(controls.getByRole('alert')).toBeInTheDocument();
+        expect(controls.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    });
+
+    test('reloads all three cards when another tab switches accounts', async () => {
+        // Arrange
+        const requests = failAllCards();
+        for (const account of ['Laura', 'Juan']) {
+            requests.Reservas.mockResolvedValueOnce({ data: {
+                reservations: [reservation('r', 'Reserva ' + account, 'Active', -1, 1)],
+            } });
+            requests.Historial.mockResolvedValueOnce({ data: {
+                reservations: [reservation('h', 'Historial ' + account, 'Finished', -3, -1)],
+            } });
+            requests.Zonas.mockResolvedValueOnce({ data: {
+                zones: [{ id: 'z', name: 'Zona ' + account, totalSlots: 10, availableSlots: 5 }],
+            } });
+        }
+        renderHome();
+        for (const label of ['Reserva', 'Zona', 'Historial']) {
+            expect(await screen.findByText(label + ' Laura')).toBeInTheDocument();
+        }
+
+        // Act
+        localStorage.setItem('user', JSON.stringify({ id: 'user-2', fullName: 'Juan', role: 'user' }));
+        await act(async () => {
+            window.dispatchEvent(new StorageEvent('storage', { key: 'user', storageArea: localStorage }));
+        });
+
+        // Assert
+        for (const label of ['Reserva', 'Zona', 'Historial']) {
+            expect(screen.getByText(label + ' Juan')).toBeInTheDocument();
+            expect(screen.queryByText(label + ' Laura')).not.toBeInTheDocument();
+        }
+        for (const request of Object.values(requests)) expect(request).toHaveBeenCalledTimes(2);
+    });
+
+    test.each(['Reservas', 'Zonas', 'Historial'])('%s focuses the error after a failed retry', async (title) => {
+        // Arrange
+        failAllCards();
+        renderHome();
+        const controls = within(screen.getByRole('group', { name: title }));
+        const retry = await controls.findByRole('button', { name: 'Reintentar' });
+        retry.focus();
+
+        // Act
+        await act(async () => { retry.click(); });
+
+        // Assert
+        expect(controls.getByRole('alert')).toHaveFocus();
+        expect(controls.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    });
+
+    test.each(['Reservas', 'Zonas', 'Historial'])('%s retries independently and focuses its content', async (title) => {
+        // Arrange
+        const requests = failAllCards();
+        const request = requests[title];
+        renderHome();
+        const card = screen.getByRole('group', { name: title });
+        const controls = within(card);
+        const retry = await controls.findByRole('button', { name: 'Reintentar' });
+        let finish;
+        request.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+        const name = 'Zona recuperada';
+        const data = title === 'Zonas'
+            ? { zones: [{ id: 'z1', name, totalSlots: 10, availableSlots: 5 }] }
+            : { reservations: [reservation('r1', name, title === 'Historial' ? 'Finished' : 'Active', -1, 1)] };
+        retry.focus();
+
+        // Act
+        await act(async () => { retry.click(); });
+        const loadingText = controls.getByRole('status').textContent;
+        const focusWhileLoading = document.activeElement;
+        const remainingErrors = screen.getAllByRole('alert').length;
+        await act(async () => { finish({ data }); });
+
+        // Assert: only this card retried, and its content now has keyboard focus.
+        expect(loadingText).toContain('Cargando');
+        expect(focusWhileLoading).toBe(card);
+        expect(remainingErrors).toBe(2);
+        expect(controls.getByText(name)).toBeInTheDocument();
+        expect(controls.queryByRole('alert')).not.toBeInTheDocument();
+        expect(card).toHaveFocus();
+        for (const other of Object.values(requests)) {
+            expect(other).toHaveBeenCalledTimes(other === request ? 2 : 1);
+        }
+    });
+});
