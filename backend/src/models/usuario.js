@@ -81,6 +81,25 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: true,
       field: 'email_verified_at',
     },
+    // #376: the version of the terms the account accepted (constants/terms.js)
+    // and when. NULL until it accepts; an old version means it must accept again
+    termsVersion: {
+      type: DataTypes.STRING(20),
+      allowNull: true,
+      field: 'terms_version',
+    },
+    termsAcceptedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: 'terms_accepted_at',
+    },
+    // #376: when a person with TI declared that the legal representative
+    // authorized the processing of the data; NULL for every other account
+    guardianConsentAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: 'guardian_consent_at',
+    },
   }, {
     sequelize,
     modelName: 'Usuario',
