@@ -16,9 +16,11 @@ beforeAll(() => {
     css = postcss.parse(fs.readFileSync(file, 'utf8'));
 });
 
-// The declarations of a rule outside every layer, by its exact selector
-function rule(selector) {
-    const found = css.nodes.filter((node) => node.type === 'rule' && node.selector.replace(/\s+/g, ' ') === selector);
+// The declarations of a rule outside every layer, by its exact selector; with
+// a media query, the rule inside that @media outside every layer
+function rule(selector, media) {
+    const parent = media === undefined ? css : css.nodes.find((node) => node.type === 'atrule' && node.name === 'media' && node.params === media);
+    const found = parent.nodes.filter((node) => node.type === 'rule' && node.selector.replace(/\s+/g, ' ') === selector);
     expect(found).toHaveLength(1);
     return Object.fromEntries(found[0].nodes.map((decl) => [decl.prop, `${decl.value}${decl.important ? ' !important' : ''}`]));
 }
@@ -58,6 +60,15 @@ test('with a bigger text or more spacing, the text wraps and the words break wit
     expect(rule(`${BIGGER} body *`)).toEqual({ 'overflow-wrap': 'anywhere', hyphens: 'auto' });
     expect(rule(`${BIGGER} .whitespace-nowrap`)).toEqual({ 'white-space': 'normal' });
     expect(rule(BIGGER)).toEqual({ 'scroll-padding-top': '10rem' });
+});
+
+test('from 1024 px the words break only when they do not fit on a line, and the titles keep the hyphen', () => {
+    // Arrange
+    const wide = '(width >= 64rem)';
+
+    // Assert
+    expect(rule(`${BIGGER} body *`, wide)).toEqual({ 'overflow-wrap': 'break-word', hyphens: 'manual' });
+    expect(rule(`${BIGGER} :is(h1, h2)`, wide)).toEqual({ 'overflow-wrap': 'anywhere', hyphens: 'auto' });
 });
 
 test('the high contrast darkens the secondary text, the borders and the dividers', () => {
@@ -111,7 +122,10 @@ test('the stronger focus is a thick dark outline with a white edge', () => {
 test('no rule of the panel is inside a cascade layer', () => {
     const layered = [];
     css.walkRules((node) => {
-        if (/a11y-/.test(node.selector) && node.parent.type !== 'root') layered.push(node.selector);
+        // A rule may sit inside a @media, but never inside a @layer
+        let parent = node.parent;
+        while (parent.type === 'atrule' && parent.name === 'media') parent = parent.parent;
+        if (/a11y-/.test(node.selector) && parent.type !== 'root') layered.push(node.selector);
     });
     expect(layered).toEqual([]);
 });

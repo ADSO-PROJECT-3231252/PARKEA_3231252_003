@@ -199,6 +199,22 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) .whitespa
     white-space: normal;
 }
 
+/* From 1024 px there is room: a word breaks only when it does not fit on a
+   line of its own, and without a hyphen, so the tables keep whole words. The
+   titles (h1, h2) keep breaking anywhere with a hyphen. Below 1024 px the rule
+   above stays, because there a whole word would push the tables sideways */
+@media (width >= 64rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) body * {
+        overflow-wrap: break-word;
+        hyphens: manual;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) :is(h1, h2) {
+        overflow-wrap: anywhere;
+        hyphens: auto;
+    }
+}
+
 /* The header grows with the text, so the space it leaves above an element
    that gets the focus grows too (#390) */
 html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) {
