@@ -158,8 +158,10 @@ export default function Register() {
         }
     };
 
+    // #431: pb-20 leaves room at the end of the page for the button of the
+    // accessibility panel, which has no footer to sit over here
     return (
-        <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 py-3">
+        <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 pt-3 pb-20">
             <title>Crear cuenta | PARKEA</title>
             <div className="w-full max-w-5xl bg-white rounded-lg shadow-sm border border-neutral-200 flex flex-col md:flex-row overflow-hidden">
                 {/* Form column */}

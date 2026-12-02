@@ -3,6 +3,13 @@ import L from 'leaflet';
 import { useMap } from 'react-leaflet';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Header from '../src/components/Header';
+import Login from '../src/pages/Login';
+import Register from '../src/pages/Register';
+import AdminLogin from '../src/pages/AdminLogin';
+import ForgotPassword from '../src/pages/ForgotPassword';
+import ResetPassword from '../src/pages/ResetPassword';
+import CheckEmail from '../src/pages/CheckEmail';
+import NotFound from '../src/pages/NotFound';
 import LocationPicker from '../src/components/LocationPicker';
 import ReservationConfirmation from '../src/pages/ReservationConfirmation';
 import { AuthProvider } from '../src/context/AuthContext';
@@ -86,6 +93,33 @@ describe('the header', () => {
         expect(button).toHaveAttribute('data-header-menu-button');
         expect(screen.getByRole('navigation', { name: 'Navegación principal (móvil)' })).toHaveAttribute('data-header-mobile-nav');
     });
+});
+
+// The pages without a footer leave room at the end for the button of the
+// panel themselves: the footer leaves 64 px, the button is 64 px from the bottom
+test.each([
+    ['/login', Login],
+    ['/register', Register],
+    ['/admin/login', AdminLogin],
+    ['/forgot-password', ForgotPassword],
+    ['/reset-password', ResetPassword],
+    ['/reset-password?token=abc', ResetPassword],
+    ['/check-email', CheckEmail],
+    ['/no-existe', NotFound],
+])('%s leaves 80 px free at the end for the button of the panel', (url, Page) => {
+    // Act
+    const { container } = render(
+        <MemoryRouter initialEntries={[url]}>
+            <AuthProvider>
+                <Page />
+            </AuthProvider>
+        </MemoryRouter>,
+    );
+
+    // Assert
+    const main = container.querySelector('main');
+    expect(main).toHaveClass('pb-20');
+    expect(main.className).not.toMatch(/\b(?:py|pb)-(?!20\b)/);
 });
 
 describe('the exit of a reservation', () => {
