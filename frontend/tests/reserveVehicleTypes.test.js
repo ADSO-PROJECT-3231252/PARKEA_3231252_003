@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { SPOTS_WAIT_MS } from '../src/hooks/useSpotsForHours';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import ReserveSpot from '../src/pages/ReserveSpot';
 import RegisterVehicle from '../src/pages/RegisterVehicle';
+import { SPOTS_WAIT_MS } from '../src/hooks/useSpotsForHours';
 import { getAvailabilityForHours, getZone } from '../src/services/zoneService';
 import { createVehicle, getVehicles } from '../src/services/vehicleService';
 import { createReservation } from '../src/services/reservationService';
@@ -186,7 +186,7 @@ describe('The vehicles the zone accepts (AC-10)', () => {
             // Arrange
             const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
             getAvailabilityForHours.mockImplementation((id, { vehicleType }) =>
-                Promise.resolve({ data: { availableSlots: vehicleType === 'car' ? 7 : 1 } })
+                Promise.resolve({ data: { availableSlots: vehicleType === 'car' ? 7 : 1 } }),
             );
             await renderScreen({ user });
             const entry = tomorrowAt(10);
