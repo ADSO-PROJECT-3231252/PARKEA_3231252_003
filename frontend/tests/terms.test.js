@@ -18,7 +18,7 @@ jest.mock('../src/services/userService', () => ({ acceptTerms: jest.fn(), getPro
 
 const ADULT_TEXT = 'Leí y acepto los términos y la política de tratamiento de datos, y declaro que soy mayor de edad';
 const MINOR_TEXT = 'Leí y acepto los términos y la política de tratamiento de datos';
-const GUARDIAN_TEXT = 'Tengo 16 años o más y mi madre, padre o representante legal autorizó el tratamiento de mis datos';
+const GUARDIAN_TEXT = 'Tengo 16 años o más, y mi madre, padre o representante legal escuchó mi opinión y autorizó el tratamiento de mis datos';
 const USER = { id: 'user-1', fullName: 'Laura Gómez', email: 'laura@correo.test', role: 'user' };
 
 const field = (id) => document.getElementById(id);

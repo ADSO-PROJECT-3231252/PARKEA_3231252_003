@@ -43,7 +43,7 @@ export default function TermsConsent({ minor, values, onChange, errors = {}, sho
             </Checkbox>
             {minor && (
                 <Checkbox name="guardianConsent" checked={values.guardianConsent} onChange={onChange} error={errors.guardianConsent}>
-                    Tengo 16 años o más y mi madre, padre o representante legal autorizó el tratamiento de mis datos
+                    Tengo 16 años o más, y mi madre, padre o representante legal escuchó mi opinión y autorizó el tratamiento de mis datos
                 </Checkbox>
             )}
             {/* Outside the labels, so opening it never checks a box. In another

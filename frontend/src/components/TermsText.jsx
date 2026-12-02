@@ -39,7 +39,7 @@ export default function TermsText({ headingLevel = 2 }) {
                 </p>
                 <p className={p}>
                     Por ser un proyecto académico no tiene dirección ni teléfono propios: el único canal de atención es el correo{' '}
-                    {contact}.
+                    {contact}, donde las solicitudes las atiende el equipo de desarrollo del proyecto.
                 </p>
             </Section>
 
@@ -47,7 +47,8 @@ export default function TermsText({ headingLevel = 2 }) {
                 <ul className={list}>
                     <li>
                         <strong className="font-medium text-neutral-900">Tu cuenta:</strong> nombre completo, correo, teléfono, tipo
-                        y número de documento y la contraseña, que se guarda cifrada. Sirven para crear tu cuenta, iniciar sesión e
+                        y número de documento y la contraseña, que se guarda transformada de una forma que no se puede revertir, así
+                        que nadie puede leerla, ni siquiera los administradores. Sirven para crear tu cuenta, iniciar sesión e
                         identificarte en tus reservas.
                     </li>
                     <li>
@@ -65,8 +66,10 @@ export default function TermsText({ headingLevel = 2 }) {
                     </li>
                 </ul>
                 <p className={p}>
-                    No vendemos ni compartimos tus datos con terceros, y no los usamos para publicidad. Los administradores de PARKEA
-                    pueden verlos para atender las zonas, las reservas y las cuentas.
+                    No vendemos tus datos ni los usamos para publicidad. Para funcionar, PARKEA usa dos proveedores que los procesan
+                    solo para prestar el servicio: Microsoft Azure, donde están la aplicación y la base de datos, y Resend, que envía
+                    los correos de tu cuenta. Los administradores de PARKEA pueden verlos para atender las zonas, las reservas y las
+                    cuentas.
                 </p>
             </Section>
 
@@ -87,7 +90,10 @@ export default function TermsText({ headingLevel = 2 }) {
 
             <Section title="Cómo hacer una consulta o un reclamo" level={level}>
                 <p className={p}>
-                    Escribe a {contact} desde el correo de tu cuenta, con tu nombre, tu número de documento y lo que necesitas.
+                    Escribe a {contact} desde el correo de tu cuenta, con tu nombre, tu número de documento y lo que necesitas. Si ya
+                    no tienes acceso a ese correo, o si eres la madre, el padre o el representante legal de un menor, escribe desde
+                    otro correo y adjunta una copia de tu documento (y, si eres su representante, de un documento que lo muestre, como
+                    su registro civil), para comprobar quién eres antes de responder.
                 </p>
                 <ul className={list}>
                     <li>
@@ -106,8 +112,9 @@ export default function TermsText({ headingLevel = 2 }) {
             <Section title="Menores de edad" level={level}>
                 <p className={p}>
                     Desde los 16 años se puede tener licencia de conducción, así que una persona con tarjeta de identidad puede usar
-                    PARKEA. Para crear su cuenta debe declarar que su madre, padre o representante legal autorizó el tratamiento de
-                    sus datos, como piden el artículo 7 de la Ley 1581 y el artículo 12 del Decreto 1377 de 2013. Guardamos la fecha
+                    PARKEA. Para crear su cuenta debe declarar que su madre, padre o representante legal escuchó su opinión y
+                    autorizó el tratamiento de sus datos, como piden el artículo 7 de la Ley 1581 y el artículo 12 del Decreto 1377 de
+                    2013, que también exigen tratarlos respetando su interés superior y sus derechos fundamentales. Guardamos la fecha
                     de esa declaración, y su representante puede ejercer los mismos derechos escribiendo a {contact}.
                 </p>
             </Section>
