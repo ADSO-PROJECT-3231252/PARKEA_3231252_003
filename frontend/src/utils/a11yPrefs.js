@@ -74,12 +74,24 @@ export function getA11yPrefs() {
     return current;
 }
 
-export function setA11yPrefs(prefs) {
-    current = clean(prefs);
-    saveA11yPrefs(current);
+function show(prefs) {
+    current = prefs;
     applyA11yPrefs(current);
     listeners.forEach((listener) => listener());
 }
+
+export function setA11yPrefs(prefs) {
+    const cleaned = clean(prefs);
+    saveA11yPrefs(cleaned);
+    show(cleaned);
+}
+
+// Another tab of PARKEA changed the options (or cleared the storage, key
+// null): this tab follows them, so every open tab shows the same. The browser
+// sends this event only to the other tabs, never to the one that saved.
+window.addEventListener('storage', (event) => {
+    if (event.key === A11Y_STORAGE_KEY || event.key === null) show(readA11yPrefs());
+});
 
 export function subscribeToA11yPrefs(listener) {
     listeners.add(listener);
