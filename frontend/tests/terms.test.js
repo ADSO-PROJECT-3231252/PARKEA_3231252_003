@@ -1,20 +1,25 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from '../src/context/AuthContext';
 import Layout from '../src/components/Layout';
 import Register from '../src/pages/Register';
 import Terms from '../src/pages/Terms';
 import AppRoutes from '../src/routes/AppRoutes';
+import api from '../src/services/api';
 import { register } from '../src/services/authService';
+import { acceptTerms, getProfile } from '../src/services/userService';
 import { CONTACT_EMAIL, TERMS_CONSENT_MESSAGES, TERMS_EFFECTIVE_DATE, TERMS_VERSION } from '../src/constants/terms';
+import { TERMS_REQUIRED_EVENT } from '../src/utils/termsEvent';
 
 // #376: the terms and the personal data policy (Ley 1581 de 2012)
 jest.mock('../src/services/authService', () => ({ register: jest.fn() }));
+jest.mock('../src/services/userService', () => ({ acceptTerms: jest.fn(), getProfile: jest.fn() }));
 
 const ADULT_TEXT = 'Leí y acepto los términos y la política de tratamiento de datos, y declaro que soy mayor de edad';
 const MINOR_TEXT = 'Leí y acepto los términos y la política de tratamiento de datos';
 const GUARDIAN_TEXT = 'Tengo 16 años o más y mi madre, padre o representante legal autorizó el tratamiento de mis datos';
+const USER = { id: 'user-1', fullName: 'Laura Gómez', email: 'laura@correo.test', role: 'user' };
 
 const field = (id) => document.getElementById(id);
 const checkbox = (name) => screen.getByRole('checkbox', { name });
@@ -22,6 +27,8 @@ const checkbox = (name) => screen.getByRole('checkbox', { name });
 beforeEach(() => {
     localStorage.clear();
     register.mockReset().mockResolvedValue({ data: {} });
+    acceptTerms.mockReset();
+    getProfile.mockReset();
 });
 
 describe('The sign-up asks for the terms', () => {
@@ -204,6 +211,252 @@ describe('The page /terminos', () => {
         expect(screen.getByText(/en máximo 10 días hábiles/)).toHaveTextContent('máximo 5 días hábiles más');
         expect(screen.getByText(/en máximo 15 días hábiles/)).toHaveTextContent('máximo 8 días hábiles más');
         expect(screen.getByText(/Superintendencia de Industria y Comercio/)).toBeInTheDocument();
+    });
+});
+
+describe('An account without the current terms sees them before anything else', () => {
+    function CurrentPath() {
+        const { pathname } = useLocation();
+        return <output aria-label="Ruta actual">{pathname}</output>;
+    }
+
+    function renderAt(path, saved) {
+        if (saved) {
+            localStorage.setItem('token', 'token-1');
+            localStorage.setItem('user', JSON.stringify(saved));
+        }
+        render(
+            <MemoryRouter initialEntries={[path]}>
+                <AuthProvider>
+                    <Routes>
+                        <Route element={<Layout />}>
+                            <Route path="/" element={<h1>Inicio</h1>} />
+                            <Route path="/vehicles" element={<h1>Mis vehículos</h1>} />
+                        </Route>
+                    </Routes>
+                    <CurrentPath />
+                </AuthProvider>
+            </MemoryRouter>,
+        );
+    }
+
+    test.each([
+        ['accepted', true],
+        ['saved before the terms existed', undefined],
+    ])('an account that %s sees the page', async (name, termsAccepted) => {
+        // Act
+        renderAt('/vehicles', { ...USER, termsAccepted });
+
+        // Assert
+        expect(await screen.findByRole('heading', { name: 'Mis vehículos' })).toBeInTheDocument();
+        expect(getProfile).not.toHaveBeenCalled();
+    });
+
+    test('an account that did not accept sees the terms in place of the page, with the focus on their heading', async () => {
+        // Arrange
+        getProfile.mockResolvedValue({ data: { user: { documentType: 'CC' } } });
+
+        // Act
+        renderAt('/vehicles', { ...USER, termsAccepted: false });
+
+        // Assert
+        const heading = await screen.findByRole('heading', { level: 1, name: 'Antes de seguir' });
+        expect(heading).toHaveFocus();
+        expect(screen.queryByRole('heading', { name: 'Mis vehículos' })).toBeNull();
+        expect(screen.getByRole('heading', { level: 2, name: 'Tus derechos' })).toBeInTheDocument();
+        expect(await screen.findByRole('checkbox', { name: ADULT_TEXT })).not.toBeChecked();
+        expect(screen.queryByRole('link', { name: /Leer los términos/ })).toBeNull();
+    });
+
+    test('accepting sends the version and opens the page that was asked for', async () => {
+        // Arrange
+        const user = userEvent.setup({ delay: null });
+        getProfile.mockResolvedValue({ data: { user: { documentType: 'CC' } } });
+        acceptTerms.mockResolvedValue({ data: { termsAccepted: true } });
+        renderAt('/vehicles', { ...USER, termsAccepted: false });
+
+        // Act
+        await user.click(await screen.findByRole('checkbox', { name: ADULT_TEXT }));
+        await user.click(screen.getByRole('button', { name: 'Aceptar' }));
+
+        // Assert
+        expect(await screen.findByRole('heading', { name: 'Mis vehículos' })).toBeInTheDocument();
+        expect(acceptTerms).toHaveBeenCalledWith({ termsVersion: TERMS_VERSION });
+        expect(JSON.parse(localStorage.getItem('user')).termsAccepted).toBe(true);
+    });
+
+    test('without the checkbox nothing is sent', async () => {
+        // Arrange
+        const user = userEvent.setup({ delay: null });
+        getProfile.mockResolvedValue({ data: { user: { documentType: 'CC' } } });
+        renderAt('/vehicles', { ...USER, termsAccepted: false });
+        await screen.findByRole('checkbox', { name: ADULT_TEXT });
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'Aceptar' }));
+
+        // Assert
+        expect(acceptTerms).not.toHaveBeenCalled();
+        expect(screen.getByText(TERMS_CONSENT_MESSAGES.acceptTerms)).toBeInTheDocument();
+    });
+
+    test('an account with TI also declares the authorization of the legal representative', async () => {
+        // Arrange
+        const user = userEvent.setup({ delay: null });
+        getProfile.mockResolvedValue({ data: { user: { documentType: 'TI' } } });
+        acceptTerms.mockResolvedValue({ data: { termsAccepted: true } });
+        renderAt('/vehicles', { ...USER, termsAccepted: false });
+
+        // Act
+        await user.click(await screen.findByRole('checkbox', { name: MINOR_TEXT }));
+        await user.click(screen.getByRole('button', { name: 'Aceptar' }));
+        expect(acceptTerms).not.toHaveBeenCalled();
+        expect(screen.getByText(TERMS_CONSENT_MESSAGES.guardianConsent)).toBeInTheDocument();
+        await user.click(checkbox(GUARDIAN_TEXT));
+        await user.click(screen.getByRole('button', { name: 'Aceptar' }));
+
+        // Assert
+        expect(acceptTerms).toHaveBeenCalledWith({ termsVersion: TERMS_VERSION, guardianConsent: true });
+        expect(await screen.findByRole('heading', { name: 'Mis vehículos' })).toBeInTheDocument();
+    });
+
+    test('nothing is sent until the account is loaded', async () => {
+        // Arrange
+        const user = userEvent.setup({ delay: null });
+        getProfile.mockReturnValue(new Promise(() => {}));
+        renderAt('/vehicles', { ...USER, termsAccepted: false });
+
+        // Act
+        const accept = await screen.findByRole('button', { name: 'Aceptar' });
+        await user.click(accept);
+
+        // Assert
+        expect(screen.getByText('Cargando…')).toHaveAttribute('role', 'status');
+        expect(accept).toHaveAttribute('aria-disabled', 'true');
+        expect(acceptTerms).not.toHaveBeenCalled();
+    });
+
+    test('if the account cannot be loaded, it says so and can try again', async () => {
+        // Arrange
+        const user = userEvent.setup({ delay: null });
+        getProfile.mockRejectedValueOnce({ response: { data: { code: 'INTERNAL_ERROR' } } });
+        getProfile.mockResolvedValueOnce({ data: { user: { documentType: 'CC' } } });
+        renderAt('/vehicles', { ...USER, termsAccepted: false });
+
+        // Act
+        expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar tu cuenta. Intenta de nuevo.');
+        await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+        // Assert
+        expect(await screen.findByRole('checkbox', { name: ADULT_TEXT })).toBeInTheDocument();
+        expect(getProfile).toHaveBeenCalledTimes(2);
+    });
+
+    test('an error of the API keeps the terms, with the message', async () => {
+        // Arrange
+        const user = userEvent.setup({ delay: null });
+        getProfile.mockResolvedValue({ data: { user: { documentType: 'CC' } } });
+        acceptTerms.mockRejectedValue({ response: { status: 409, data: { code: 'TERMS_VERSION_OUTDATED' } } });
+        renderAt('/vehicles', { ...USER, termsAccepted: false });
+
+        // Act
+        await user.click(await screen.findByRole('checkbox', { name: ADULT_TEXT }));
+        await user.click(screen.getByRole('button', { name: 'Aceptar' }));
+
+        // Assert
+        expect(await screen.findByText('Los términos cambiaron. Recarga la página para leer la versión nueva y aceptarla')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Antes de seguir' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Aceptar' })).not.toHaveAttribute('aria-disabled');
+    });
+
+    test('"Cerrar sesión" signs out and goes to the home', async () => {
+        // Arrange
+        const user = userEvent.setup({ delay: null });
+        getProfile.mockResolvedValue({ data: { user: { documentType: 'CC' } } });
+        renderAt('/vehicles', { ...USER, termsAccepted: false });
+        const gate = (await screen.findByRole('heading', { name: 'Antes de seguir' })).parentElement;
+
+        // Act
+        await user.click(within(gate).getByRole('button', { name: 'Cerrar sesión' }));
+
+        // Assert
+        expect(await screen.findByRole('heading', { name: 'Inicio' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Ruta actual' })).toHaveTextContent('/');
+        expect(localStorage.getItem('token')).toBeNull();
+        expect(acceptTerms).not.toHaveBeenCalled();
+    });
+
+    test('when the API says the terms are missing, the page gives way to them and the session stays', async () => {
+        // Arrange
+        getProfile.mockResolvedValue({ data: { user: { documentType: 'CC' } } });
+        renderAt('/vehicles', { ...USER });
+        await screen.findByRole('heading', { name: 'Mis vehículos' });
+
+        // Act
+        act(() => {
+            window.dispatchEvent(new Event(TERMS_REQUIRED_EVENT));
+        });
+
+        // Assert
+        expect(await screen.findByRole('heading', { name: 'Antes de seguir' })).toBeInTheDocument();
+        expect(JSON.parse(localStorage.getItem('user')).termsAccepted).toBe(false);
+        expect(localStorage.getItem('token')).toBe('token-1');
+    });
+
+    test('a visitor is never shown the terms by that event', async () => {
+        // Arrange
+        renderAt('/');
+        await screen.findByRole('heading', { name: 'Inicio' });
+
+        // Act
+        act(() => {
+            window.dispatchEvent(new Event(TERMS_REQUIRED_EVENT));
+        });
+
+        // Assert
+        expect(screen.queryByRole('heading', { name: 'Antes de seguir' })).toBeNull();
+        expect(localStorage.getItem('user')).toBeNull();
+    });
+});
+
+describe('api.js and TERMS_NOT_ACCEPTED', () => {
+    const realAdapter = api.defaults.adapter;
+    let heard;
+    const listen = () => {
+        heard += 1;
+    };
+
+    beforeEach(() => {
+        heard = 0;
+        window.addEventListener(TERMS_REQUIRED_EVENT, listen);
+        api.defaults.adapter = (config) =>
+            Promise.reject(Object.assign(new Error('403'), { config, response: { status: 403, data: { code: 'TERMS_NOT_ACCEPTED' } } }));
+    });
+
+    afterEach(() => {
+        window.removeEventListener(TERMS_REQUIRED_EVENT, listen);
+        api.defaults.adapter = realAdapter;
+    });
+
+    test('with a session it asks for the terms and keeps the session', async () => {
+        // Arrange
+        localStorage.setItem('token', 'token-1');
+        localStorage.setItem('user', JSON.stringify(USER));
+
+        // Act
+        await expect(api.get('/vehicles')).rejects.toBeDefined();
+
+        // Assert
+        expect(heard).toBe(1);
+        expect(localStorage.getItem('token')).toBe('token-1');
+    });
+
+    test('without a session it does nothing', async () => {
+        // Act
+        await expect(api.get('/vehicles')).rejects.toBeDefined();
+
+        // Assert
+        expect(heard).toBe(0);
     });
 });
 

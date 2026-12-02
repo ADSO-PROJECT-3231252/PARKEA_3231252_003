@@ -1,8 +1,11 @@
 import { Outlet } from 'react-router-dom';
 import Header from './Header';
 import Footer from './Footer';
+import TermsGate from './TermsGate';
+import { useAuth } from '../hooks/useAuth';
 
 export default function Layout() {
+    const { user } = useAuth();
     return (
         <div className="flex min-h-screen flex-col">
             {/* #311 (WCAG 2.4.1): the first thing the Tab key reaches. It is only
@@ -16,7 +19,10 @@ export default function Layout() {
             <Header />
             {/* tabIndex -1: the link above can put the focus here */}
             <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-                <Outlet />
+                {/* #376: an account without the current terms sees them in place
+                    of the page. termsAccepted undefined (a session saved before
+                    the terms) waits for the API to say it (TERMS_REQUIRED_EVENT) */}
+                {user?.termsAccepted === false ? <TermsGate /> : <Outlet />}
             </main>
             <footer>
                 <Footer />

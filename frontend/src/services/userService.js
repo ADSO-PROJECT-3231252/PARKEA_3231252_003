@@ -11,3 +11,9 @@ export const updateProfile = (data) => {
 export const changePassword = (data) => {
     return api.put('/users/me/password', data);
 };
+
+// #376: accept the current version of the terms. An account with TI also
+// declares the authorization of the legal representative.
+export const acceptTerms = (data) => {
+    return api.post('/users/me/terms', data);
+};

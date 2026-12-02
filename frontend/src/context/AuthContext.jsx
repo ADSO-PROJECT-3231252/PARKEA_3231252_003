@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { AuthContext } from './authContextValue';
 import { readSavedSession } from '../utils/session';
+import { TERMS_REQUIRED_EVENT } from '../utils/termsEvent';
 
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
@@ -26,8 +27,23 @@ export function AuthProvider({ children }) {
             setUser(readSavedSession({ clearBroken: false }));
         }
 
+        // #376: the API says the account has not accepted the current terms
+        // (a session saved before them, or a new version): the app shows them
+        function handleTermsRequired() {
+            setUser((prev) => {
+                if (!prev || prev.termsAccepted === false) return prev;
+                const next = { ...prev, termsAccepted: false };
+                localStorage.setItem('user', JSON.stringify({ ...next, token: undefined }));
+                return next;
+            });
+        }
+
         window.addEventListener('storage', handleStorage);
-        return () => window.removeEventListener('storage', handleStorage);
+        window.addEventListener(TERMS_REQUIRED_EVENT, handleTermsRequired);
+        return () => {
+            window.removeEventListener('storage', handleStorage);
+            window.removeEventListener(TERMS_REQUIRED_EVENT, handleTermsRequired);
+        };
     }, []);
 
     const loginUser = (token, userData) => {
