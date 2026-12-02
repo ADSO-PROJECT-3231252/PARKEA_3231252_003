@@ -16,6 +16,14 @@ the account again after locking it (#348): if an administrator deactivated it
 or made it administrator while the request waited, it answers 403
 `ACCOUNT_DEACTIVATED` or `FORBIDDEN_ROLE` and saves nothing.
 
+An account that has not accepted the current version of the terms and the
+personal data policy (#376, Ley 1581 de 2012) answers 403
+`TERMS_NOT_ACCEPTED` on every protected endpoint, user or administrator,
+except `GET /users/me` and `POST /users/me/terms`. An account that is
+deactivated, or a token from before a password change, gets its own answer
+first. The current version is `TERMS_VERSION` in
+`src/constants/terms.js`; the web app shows the same one on `/terminos`.
+
 Every error response includes a short `code` field (see
 `src/constants/errorCodes.js`) in addition to the `message`, so the
 frontend can translate messages without comparing English text.
@@ -33,9 +41,9 @@ A route that does not exist answers 404 `ROUTE_NOT_FOUND`.
 
 | Method | Route | Access | Description |
 |---|---|---|---|
-| POST | `/auth/register` | Public | Register a new user (HU-01). The account is created as not verified and gets a verification email (HU-30). The email and the document of an account that is not verified stay taken while one of its links is valid; after that, a new sign-up takes the place of that account. Two sign-ups with the same data at the same moment answer 201 and 409. Attempt limit, see below |
-| POST | `/auth/login` | Public | Log in and receive a JWT (HU-05). An account that is not verified answers `403 EMAIL_NOT_VERIFIED`, only after the right password (HU-30). Attempt limit, see below |
-| POST | `/auth/login-admin` | Public | Log in as administrator; rejects non-admin accounts (HU-06) and accounts that are not verified (HU-30). Shares the attempt limit of `/auth/login` |
+| POST | `/auth/register` | Public | Register a new user (HU-01). It needs `acceptTerms: true` (only the value `true`; the checkbox also declares that the person is of age) and `termsVersion`, the version of the terms the web app showed: without them it answers 400 `VALIDATION_ERROR`, and with a version that is not the current one 409 `TERMS_VERSION_OUTDATED` (#376). The account saves the version and the date. With `documentType` `TI` (a minor, from 16 years old, the age of a driving licence) it also needs `guardianConsent: true`, the declaration that the legal representative authorized the processing of the data (Ley 1581, article 7; Decreto 1377 de 2013, article 12); without it 400 `VALIDATION_ERROR`, and its date is saved too. The account is created as not verified and gets a verification email (HU-30). The email and the document of an account that is not verified stay taken while one of its links is valid; after that, a new sign-up takes the place of that account. Two sign-ups with the same data at the same moment answer 201 and 409. Attempt limit, see below |
+| POST | `/auth/login` | Public | Log in and receive a JWT (HU-05). An account that is not verified answers `403 EMAIL_NOT_VERIFIED`, only after the right password (HU-30). `user.termsAccepted` says whether the account accepted the current version of the terms; if it is `false`, the web app shows them before anything else (#376). Attempt limit, see below |
+| POST | `/auth/login-admin` | Public | Log in as administrator; rejects non-admin accounts (HU-06) and accounts that are not verified (HU-30). Answers `user.termsAccepted` like `/auth/login` (#376). Shares the attempt limit of `/auth/login` |
 | POST | `/auth/forgot-password` | Public | Request a password recovery email (HU-07, phase 1). Always responds the same way, and just as fast, whether the email exists or not. A new link makes the previous ones stop working. Attempt limit, see below |
 | POST | `/auth/reset-password` | Public | Set a new password using the emailed token (HU-07, phase 2). Token is single-use, expires in 1 hour. It also verifies an account that was not verified yet, because the link proves the email is the user's (HU-30). The sessions of the account and its other recovery links stop working. The same password as the current one answers `400 PASSWORD_UNCHANGED`, and the link still works after that answer. Attempt limit, see below |
 | POST | `/auth/verify-email` | Public | Verify the email with the token of the link `{ token }` (HU-30). Single-use, expires in 24 hours; a used, expired or unknown token answers `400 VERIFICATION_TOKEN_INVALID` |
@@ -328,7 +336,8 @@ reservation. It needs no session.
 
 | Method | Route | Access | Description |
 |---|---|---|---|
-| GET | `/users/me` | Authenticated | Load my profile (HU-08) |
+| GET | `/users/me` | Authenticated | Load my profile (HU-08), with `termsAccepted`, `termsVersion`, `termsAcceptedAt` and `guardianConsentAt` (#376). Also before accepting the terms |
+| POST | `/users/me/terms` | Authenticated | Accept the current version of the terms `{ termsVersion }` (#376), also before accepting them; an account with `TI` also sends `guardianConsent: true` (400 `VALIDATION_ERROR` without it). Answers `{ termsAccepted, termsVersion, termsAcceptedAt, guardianConsentAt }`. A version that is not the current one answers 409 `TERMS_VERSION_OUTDATED` and saves nothing. Accepting again, or twice at the same moment, keeps the date of the first time |
 | PUT | `/users/me` | Authenticated | Edit full name and phone (HU-08). Email and document are never editable. At least one of the two must come: without both it answers 400 `MISSING_REQUIRED_FIELDS` (#300) |
 | PUT | `/users/me/password` | Authenticated | Change password (HU-08). The other sessions of the account and its recovery links stop working; the answer brings a new `token` so this session goes on. Attempt limit, see [Attempt limits](#attempt-limits) |
 
