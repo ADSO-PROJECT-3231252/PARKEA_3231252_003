@@ -69,7 +69,7 @@ describe('The limit of 5 vehicles in "Mis vehículos" (#389)', () => {
         expect(screen.queryByText('Formulario de registro')).not.toBeInTheDocument();
     });
 
-    test('with 6 vehicles (an account from before #299 or the seeders) the notice is shown and the button does not open the form', async () => {
+    test('with 6 vehicles (an account from before #299) the notice is shown and the button does not open the form', async () => {
         // Arrange
         getVehicles.mockResolvedValue({ data: { vehicles: vehiclesOf(6) } });
         const user = userEvent.setup();
