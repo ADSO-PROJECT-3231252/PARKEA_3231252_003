@@ -1,0 +1,12 @@
+// #376: the version of the terms and the personal data policy shown on
+// /terminos. The API keeps the same one (backend/src/constants/terms.js) and
+// only accepts this version: a page opened before a new version answers 409
+// TERMS_VERSION_OUTDATED. Changing the text of the policy means a new version
+// here and in the backend, and every account accepts it again.
+export const TERMS_VERSION = '1.0';
+
+// The day this version takes effect, as the page shows it
+export const TERMS_EFFECTIVE_DATE = '6 de diciembre de 2026';
+
+// Where the requests about the personal data are answered
+export const CONTACT_EMAIL = 'contacto@parkeaweb.me';
