@@ -79,6 +79,9 @@ async function register(req, res) {
         }
 
         const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+        // #376: one moment for the terms and the declaration of the legal
+        // representative, so both dates are the same even across a second
+        const acceptedAt = new Date();
         const datos = {
             fullName,
             email,
@@ -90,8 +93,8 @@ async function register(req, res) {
             // #376: validateRegister only lets in the current version, accepted,
             // and with TI also the declaration of the legal representative
             termsVersion: TERMS_VERSION,
-            termsAcceptedAt: new Date(),
-            guardianConsentAt: documentType === 'TI' ? new Date() : null,
+            termsAcceptedAt: acceptedAt,
+            guardianConsentAt: documentType === 'TI' ? acceptedAt : null,
         };
 
         const result = await sequelize.transaction(async (transaction) => {

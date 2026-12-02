@@ -150,7 +150,8 @@ describe('Signing up asks for the terms (#376)', () => {
         const saved = createUser.mock.calls[0][0];
         expect(saved.documentType).toBe('TI');
         expect(saved.guardianConsentAt).toBeInstanceOf(Date);
-        expect(Math.abs(saved.guardianConsentAt - saved.termsAcceptedAt)).toBeLessThan(1000);
+        // The same moment, so MySQL keeps the same second for both
+        expect(saved.guardianConsentAt).toBe(saved.termsAcceptedAt);
     });
 
     test.each(['CC', 'CE', 'PASSPORT'])('%s does not need the authorization and saves none, even if it comes', async (documentType) => {
