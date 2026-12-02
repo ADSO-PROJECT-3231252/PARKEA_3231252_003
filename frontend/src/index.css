@@ -199,6 +199,22 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) .whitespa
     white-space: normal;
 }
 
+/* The rows of the vehicle types (ZoneTypeSpots) use three columns from 15rem,
+   measured at the normal size. A bigger text or more spacing needs up to 25rem
+   (150 % with more spacing), so below 26rem the rate goes under the name, as on
+   a phone, instead of spilling out of the card or breaking letter by letter */
+@container (width < 26rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-type-spots] {
+        grid-template-columns: auto 1fr;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-type-rate] {
+        grid-column: span 2 / span 2;
+        padding-left: 1.25rem;
+        text-align: left;
+    }
+}
+
 /* From 1024 px there is room: a word breaks only when it does not fit on a
    line of its own, and without a hyphen, so the tables keep whole words. The
    titles (h1, h2) keep breaking anywhere with a hyphen. Below 1024 px the rule

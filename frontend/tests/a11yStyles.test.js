@@ -19,7 +19,7 @@ beforeAll(() => {
 // The declarations of a rule outside every layer, by its exact selector; with
 // a media query, the rule inside that @media outside every layer
 function rule(selector, media) {
-    const parent = media === undefined ? css : css.nodes.find((node) => node.type === 'atrule' && node.name === 'media' && node.params === media);
+    const parent = media === undefined ? css : css.nodes.find((node) => node.type === 'atrule' && ['media', 'container'].includes(node.name) && node.params === media);
     const found = parent.nodes.filter((node) => node.type === 'rule' && node.selector.replace(/\s+/g, ' ') === selector);
     expect(found).toHaveLength(1);
     return Object.fromEntries(found[0].nodes.map((decl) => [decl.prop, `${decl.value}${decl.important ? ' !important' : ''}`]));
@@ -92,6 +92,15 @@ test('between 1024 and 1087 px, 150 % with more spacing still shows the menu of 
     expect(rule(`${both} [data-header-mobile-nav]`, narrowDesktop)).toEqual({ display: 'block' });
 });
 
+test('with a bigger text or more spacing, the rate of a vehicle type goes under its name below 26rem', () => {
+    // Arrange
+    const narrow = '(width < 26rem)';
+
+    // Assert
+    expect(rule(`${BIGGER} [data-type-spots]`, narrow)).toEqual({ 'grid-template-columns': 'auto 1fr' });
+    expect(rule(`${BIGGER} [data-type-rate]`, narrow)).toEqual({ 'grid-column': 'span 2 / span 2', 'padding-left': '1.25rem', 'text-align': 'left' });
+});
+
 test('the high contrast darkens the secondary text, the borders and the dividers', () => {
     expect(rule('html.a11y-contrast')).toEqual({
         '--color-neutral-400': '#545B58',
@@ -143,9 +152,9 @@ test('the stronger focus is a thick dark outline with a white edge', () => {
 test('no rule of the panel is inside a cascade layer', () => {
     const layered = [];
     css.walkRules((node) => {
-        // A rule may sit inside a @media, but never inside a @layer
+        // A rule may sit inside a @media or a @container, but never inside a @layer
         let parent = node.parent;
-        while (parent.type === 'atrule' && parent.name === 'media') parent = parent.parent;
+        while (parent.type === 'atrule' && ['media', 'container'].includes(parent.name)) parent = parent.parent;
         if (/a11y-/.test(node.selector) && parent.type !== 'root') layered.push(node.selector);
     });
     expect(layered).toEqual([]);
