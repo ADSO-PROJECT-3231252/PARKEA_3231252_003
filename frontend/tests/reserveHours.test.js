@@ -6,7 +6,7 @@ import { getZone, getAvailabilityForHours } from '../src/services/zoneService';
 import { getVehicles } from '../src/services/vehicleService';
 import { createReservation, hasPendingBalance } from '../src/services/reservationService';
 import { SPOTS_WAIT_MS } from '../src/hooks/useSpotsForHours';
-import { dayName } from '../src/utils/zoneHours';
+import { capitalized, dayName } from '../src/utils/zoneHours';
 
 // The screen does not call the real API
 // #375: the free spots for the chosen hours never answer here
@@ -34,6 +34,8 @@ function colombiaTomorrow() {
 }
 const TOMORROW = colombiaTomorrow();
 const OTHER_DAY = (TOMORROW.day % 7) + 1;
+const TODAY_DAY = ((TOMORROW.day + 5) % 7) + 1;
+const nameOf = (day) => capitalized(dayName(day));
 const at = (time) => {
     const [h, m] = time.split(':').map(Number);
     return new Date(TOMORROW.midnight + (h * 60 + m) * 60 * 1000);
@@ -86,15 +88,60 @@ beforeEach(() => {
 });
 
 describe('The reserve screen and the hours of the zone (HU-29)', () => {
-    test('AC-06: shows the hours of the week', async () => {
+    test('AC-06: shows the hours of the week as a list, each day with its hours in words', async () => {
         // Act
+        await renderScreen(OPEN_TOMORROW);
+
+        // Assert: tomorrow says its hours, every other day says "Cerrada"
+        const hours = screen.getByRole('region', { name: 'Horario de la zona' });
+        const items = within(hours).getAllByRole('listitem');
+        const tomorrow = items.find((item) => item.textContent.startsWith(`${nameOf(TOMORROW.day)},`));
+        expect(tomorrow).toHaveTextContent(`${nameOf(TOMORROW.day)}, 6:00 a. m. – 8:00 p. m.`);
+        for (const item of items.filter((other) => other !== tomorrow)) {
+            expect(item.textContent).toMatch(/^[A-ZÁÉÍÓÚ][a-záéíóú]+( (y|a) [a-záéíóú]+)?, (Hoy, )?Cerrada$/);
+        }
+    });
+
+    test('#430: consecutive days with the same hours are one item, and today goes on its own with "Hoy"', async () => {
+        // Arrange: open every day with the same hours
+        const everyDay = zoneWith([1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, opensAt: '06:00', closesAt: '20:00' })));
+
+        // Act
+        await renderScreen(everyDay);
+
+        // Assert: "Lunes a ..." before today, today alone, "... a domingo" after it
+        const items = within(screen.getByRole('region', { name: 'Horario de la zona' })).getAllByRole('listitem');
+        expect(items).toHaveLength(TODAY_DAY === 1 || TODAY_DAY === 7 ? 2 : 3);
+        const today = items.find((item) => within(item).queryByText('Hoy'));
+        expect(today).toHaveTextContent(`${nameOf(TODAY_DAY)}, Hoy, 6:00 a. m. – 8:00 p. m.`);
+        for (const item of items) expect(item).toHaveTextContent(/6:00 a\. m\. – 8:00 p\. m\.$/);
+        expect(screen.getByText('Hoy abre de 6:00 a. m. a 8:00 p. m.')).toBeInTheDocument();
+    });
+
+    test('#430: with no date, today is highlighted and the line says when it opens next', async () => {
+        // Act: the zone opens only tomorrow, so today is closed
         await renderScreen(OPEN_TOMORROW);
 
         // Assert
         const hours = screen.getByRole('region', { name: 'Horario de la zona' });
-        const name = dayName(TOMORROW.day);
-        expect(within(hours).getByText(name.charAt(0).toUpperCase() + name.slice(1)).nextSibling).toHaveTextContent('6:00 a. m. – 8:00 p. m.');
-        expect(within(hours).getAllByText('Cerrada')).toHaveLength(6);
+        expect(within(hours).getByText(`Hoy está cerrada · abre el ${dayName(TOMORROW.day)} a las 6:00 a. m.`)).toBeInTheDocument();
+        expect(within(hours).getByText('Hoy').closest('li')).toHaveTextContent(`${nameOf(TODAY_DAY)}, Hoy, Cerrada`);
+    });
+
+    test('#430: the day of the chosen entry is highlighted instead, without "Hoy"', async () => {
+        // Arrange
+        await renderScreen(OPEN_TOMORROW);
+
+        // Act
+        fireEvent.change(document.getElementById('startDate'), { target: { value: localDate(at('10:00')) } });
+
+        // Assert
+        const hours = screen.getByRole('region', { name: 'Horario de la zona' });
+        expect(within(hours).getByText(`El ${dayName(TOMORROW.day)} abre de 6:00 a. m. a 8:00 p. m.`)).toBeInTheDocument();
+        expect(within(hours).queryByText('Hoy')).not.toBeInTheDocument();
+        expect(within(hours).getByText(', día de la entrada').closest('li')).toHaveTextContent(
+            `${nameOf(TOMORROW.day)}, día de la entrada, 6:00 a. m. – 8:00 p. m.`,
+        );
     });
 
     test('AC-06: a zone open 24 hours says so', async () => {

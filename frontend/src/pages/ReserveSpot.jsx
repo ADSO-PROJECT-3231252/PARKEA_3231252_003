@@ -29,14 +29,16 @@ import { loadErrorText, loadFailure, translateError } from '../utils/errorMessag
 import {
     closingOf,
     colombiaTime,
+    dayHoursLine,
     entryProblem,
     exitProblem,
     formatHour,
+    groupedWeekHours,
+    highlightedDay,
     hoursErrorMessage,
     hoursSentence,
     lastEntry,
     openingOfDay,
-    weekHours,
 } from '../utils/zoneHours';
 
 // Same palette used by Zones.jsx's ZoneCard badge, reused here so the
@@ -66,8 +68,12 @@ function hoursOfDate(zone, date) {
     return noon ? openingOfDay(zone, noon).hours : null;
 }
 
-// HU-29 AC-06: the hours of the week of the zone, Monday to Sunday
-function ZoneHours({ zone }) {
+// HU-29 AC-06 / #430: the hours of the week as a short list, each day next to
+// its hours. The day of the entry (or today, with no entry date) goes on its
+// own, highlighted, with its hours in a line under the title. The dot is only
+// decoration: every item says its hours or "Cerrada" in words.
+function ZoneHours({ zone, entry }) {
+    const highlighted = highlightedDay(entry);
     return (
         <section aria-labelledby="zone-hours-title" className="mt-4 rounded-lg border border-neutral-200 bg-white p-5">
             <h2 id="zone-hours-title" className="flex items-center gap-2 text-label font-medium text-neutral-900">
@@ -78,14 +84,40 @@ function ZoneHours({ zone }) {
                 <p className="mt-2 text-body text-neutral-700">Abierta 24 horas, todos los días.</p>
             ) : (
                 <>
-                    <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2 xl:grid-cols-4">
-                        {weekHours(zone).map(({ day, name, text }) => (
-                            <div key={day} className="flex justify-between gap-3 border-b border-neutral-100 pb-1.5 text-body">
-                                <dt className="text-neutral-600">{name}</dt>
-                                <dd className={text === 'Cerrada' ? 'text-neutral-600' : 'text-neutral-900'}>{text}</dd>
-                            </div>
+                    <p className="mt-1 text-body text-neutral-700">{dayHoursLine(zone, highlighted)}</p>
+                    {/* On a phone the hours go under the day; from 640 px the three
+                        columns (dot, days, hours) line up across the items */}
+                    <ul className="mt-3 grid gap-y-1 sm:grid-cols-[auto_auto_minmax(0,1fr)]">
+                        {groupedWeekHours(zone, highlighted.day).map((group) => (
+                            <li
+                                key={group.key}
+                                className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 rounded-md px-2 py-1.5 text-body sm:col-span-3 sm:grid-cols-subgrid ${group.highlighted ? 'bg-parkea-50' : ''}`}
+                            >
+                                {/* The dot stays in the middle of the first line, whatever the text size */}
+                                <span aria-hidden="true" className="flex h-[1lh] items-center">
+                                    <span className={`h-2.5 w-2.5 rounded-full border-2 ${group.open ? 'border-parkea-600 bg-parkea-600' : 'border-neutral-600'}`} />
+                                </span>
+                                <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${group.highlighted ? 'font-medium text-neutral-900' : 'text-neutral-700'}`}>
+                                    {group.days}
+                                    {group.highlighted &&
+                                        (highlighted.today ? (
+                                            <>
+                                                <span className="sr-only">, </span>
+                                                <span className="shrink-0 whitespace-nowrap rounded-full bg-parkea-600 px-2 py-0.5 text-caption font-medium text-white">
+                                                    Hoy
+                                                </span>
+                                            </>
+                                        ) : (
+                                            <span className="sr-only">, día de la entrada</span>
+                                        ))}
+                                </span>
+                                <span className="sr-only">, </span>
+                                <span className={`col-start-2 sm:col-start-auto sm:ml-3 ${group.open ? 'text-neutral-900' : 'text-neutral-600'}`}>
+                                    {group.text}
+                                </span>
+                            </li>
                         ))}
-                    </dl>
+                    </ul>
                     <p className="mt-3 text-caption text-neutral-600">
                         Toda la reserva debe quedar dentro del horario de su día, con la entrada al menos 30 minutos antes del cierre.
                     </p>
@@ -615,7 +647,7 @@ export default function ReserveSpot() {
                 )}
             </div>
 
-            <ZoneHours zone={zone} />
+            <ZoneHours zone={zone} entry={startDateTime ?? combineDateTime(form.startDate, '12:00')} />
 
             {zone.isActive === false && (
                 <p id="zone-inactive-notice" role="alert" className="mt-6 rounded-md bg-danger-soft px-3 py-2 text-body text-danger">
