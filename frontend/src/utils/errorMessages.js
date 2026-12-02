@@ -17,6 +17,8 @@ const errorMessages = {
     ACCOUNT_DEACTIVATED: 'Tu cuenta ha sido desactivada. Contacta al administrador',
     EMAIL_NOT_VERIFIED: 'Confirma tu correo antes de iniciar sesión. Revisa tu bandeja de entrada',
     VERIFICATION_TOKEN_INVALID: 'Este enlace de confirmación ya no es válido. Pide uno nuevo',
+    // #376
+    TERMS_VERSION_OUTDATED: 'Los términos cambiaron. Recarga la página para leer la versión nueva y aceptarla',
 
     // Users / profile
     USER_NOT_FOUND: 'Usuario no encontrado',

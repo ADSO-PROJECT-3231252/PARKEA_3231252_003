@@ -215,6 +215,8 @@ describe('Signing up goes to "Revisa tu correo" (HU-30, AC-01)', () => {
         await user.paste('Clave123*');
         await user.click(document.getElementById('phone'));
         await user.paste('3001234567');
+        // #376: the checkbox of the terms is required
+        await user.click(screen.getByRole('checkbox', { name: /Leí y acepto/ }));
         await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
 
         // Assert
@@ -246,6 +248,8 @@ describe('Signing up goes to "Revisa tu correo" (HU-30, AC-01)', () => {
         await user.paste('Clave123*');
         await user.click(document.getElementById('phone'));
         await user.paste('3001234567');
+        // #376: the checkbox of the terms is required
+        await user.click(screen.getByRole('checkbox', { name: /Leí y acepto/ }));
         await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
 
         // Assert

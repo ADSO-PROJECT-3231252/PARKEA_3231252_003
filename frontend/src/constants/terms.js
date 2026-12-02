@@ -10,3 +10,9 @@ export const TERMS_EFFECTIVE_DATE = '6 de diciembre de 2026';
 
 // Where the requests about the personal data are answered
 export const CONTACT_EMAIL = 'contacto@parkeaweb.me';
+
+// The messages of the checkboxes of the terms (TermsConsent) when they are not checked
+export const TERMS_CONSENT_MESSAGES = {
+    acceptTerms: 'Debes aceptar los términos y la política de tratamiento de datos.',
+    guardianConsent: 'Necesitas la autorización de tu madre, padre o representante legal.',
+};
