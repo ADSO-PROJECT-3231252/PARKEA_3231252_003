@@ -69,7 +69,24 @@ describe('The limit of 5 vehicles in "Mis vehículos" (#389)', () => {
         expect(screen.queryByText('Formulario de registro')).not.toBeInTheDocument();
     });
 
-    test('with 5 vehicles, Enter on the button does not open the form either', async () => {
+    test('with 6 vehicles (an account from before #299 or the seeders) the notice is shown and the button does not open the form', async () => {
+        // Arrange
+        getVehicles.mockResolvedValue({ data: { vehicles: vehiclesOf(6) } });
+        const user = userEvent.setup();
+        renderList();
+        await screen.findByText(NOTICE);
+
+        // Act
+        await user.click(addButton());
+
+        // Assert
+        expect(addButton()).toHaveAttribute('aria-disabled', 'true');
+        expect(addButton()).toHaveAccessibleDescription(NOTICE);
+        expect(addButton()).toHaveFocus();
+        expect(screen.queryByText('Formulario de registro')).not.toBeInTheDocument();
+    });
+
+    test.each([['Enter', '{Enter}'], ['Space', ' ']])('with 5 vehicles, %s on the button does not open the form either', async (_name, key) => {
         // Arrange
         getVehicles.mockResolvedValue({ data: { vehicles: vehiclesOf(5) } });
         const user = userEvent.setup();
@@ -78,7 +95,7 @@ describe('The limit of 5 vehicles in "Mis vehículos" (#389)', () => {
         addButton().focus();
 
         // Act
-        await user.keyboard('{Enter}');
+        await user.keyboard(key);
 
         // Assert
         expect(addButton()).toHaveFocus();
@@ -92,10 +109,12 @@ describe('The limit of 5 vehicles in "Mis vehículos" (#389)', () => {
         renderList();
         await screen.findByText('ABC104');
 
-        // Act
+        // Assert: before the click
         expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
         expect(addButton()).not.toHaveAttribute('aria-disabled');
         expect(addButton()).not.toHaveAttribute('aria-describedby');
+
+        // Act
         await user.click(addButton());
 
         // Assert
