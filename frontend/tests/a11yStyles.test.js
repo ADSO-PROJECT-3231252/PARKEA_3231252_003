@@ -81,6 +81,17 @@ test('between 768 and 1023 px a bigger text or more spacing shows the menu of a 
     expect(rule(`${BIGGER} [data-header-mobile-nav]`, tablet)).toEqual({ display: 'block' });
 });
 
+test('between 1024 and 1087 px, 150 % with more spacing still shows the menu of a phone', () => {
+    // Arrange
+    const narrowDesktop = '(64rem <= width < 68rem)';
+    const both = 'html.a11y-text-150.a11y-spacing';
+
+    // Assert
+    expect(rule(`${both} [data-header-nav]`, narrowDesktop)).toEqual({ display: 'none' });
+    expect(rule(`${both} [data-header-menu-button]`, narrowDesktop)).toEqual({ display: 'flex' });
+    expect(rule(`${both} [data-header-mobile-nav]`, narrowDesktop)).toEqual({ display: 'block' });
+});
+
 test('the high contrast darkens the secondary text, the borders and the dividers', () => {
     expect(rule('html.a11y-contrast')).toEqual({
         '--color-neutral-400': '#545B58',

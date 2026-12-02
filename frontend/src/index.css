@@ -232,6 +232,23 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) .whitespa
     }
 }
 
+/* At 150 % with more spacing the header of the administrator still does not
+   fit from 1024 px: the page scrolled sideways up to 1052 px and cut the
+   button of the account in half. The menu of a phone stays up to 1087 px */
+@media (64rem <= width < 68rem) {
+    html.a11y-text-150.a11y-spacing [data-header-nav] {
+        display: none;
+    }
+
+    html.a11y-text-150.a11y-spacing [data-header-menu-button] {
+        display: flex;
+    }
+
+    html.a11y-text-150.a11y-spacing [data-header-mobile-nav] {
+        display: block;
+    }
+}
+
 /* The header grows with the text, so the space it leaves above an element
    that gets the focus grows too (#390) */
 html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) {
