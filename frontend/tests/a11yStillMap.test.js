@@ -56,8 +56,10 @@ test('with the animations stopped: no glide, and the arrows move it without anim
 
     // Act
     renderHook(() => useStillMap(map));
-    map.panBy([80, 0], { duration: 0.25 });
-    map.panTo([4.82, -75.7]);
+    // Even when the caller asks for the animation (the arrow keys do not, but
+    // a later caller could), the hook wins
+    map.panBy([80, 0], { duration: 0.25, animate: true });
+    map.panTo([4.82, -75.7], { animate: true });
 
     // Assert
     expect(map.options.inertia).toBe(false);
