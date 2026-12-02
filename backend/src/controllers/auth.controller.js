@@ -4,6 +4,7 @@ const { Usuario, Rol, EmailVerificationToken, AdminActionLog, sequelize } = requ
 const ErrorCodes = require('../constants/errorCodes');
 const { crearEnlaceVerificacion, enviarEnlaceVerificacion } = require('./emailVerification.controller');
 const { createSessionToken } = require('../utils/sessionToken');
+const { TERMS_VERSION } = require('../constants/terms');
 
 const SALT_ROUNDS = 10;
 
@@ -86,6 +87,11 @@ async function register(req, res) {
             documentType,
             documentNumber,
             roleId: defaultRole.id,
+            // #376: validateRegister only lets in the current version, accepted,
+            // and with TI also the declaration of the legal representative
+            termsVersion: TERMS_VERSION,
+            termsAcceptedAt: new Date(),
+            guardianConsentAt: documentType === 'TI' ? new Date() : null,
         };
 
         const result = await sequelize.transaction(async (transaction) => {
@@ -150,6 +156,19 @@ async function register(req, res) {
     }
 }
 
+// The account that signs in, as the web app keeps it. #376: termsAccepted
+// says whether it accepted the current version of the terms; if not, the web
+// app shows them before anything else (the API refuses the rest meanwhile)
+function sessionUser(usuario) {
+    return {
+        id: usuario.id,
+        fullName: usuario.fullName,
+        email: usuario.email,
+        role: usuario.role.name,
+        termsAccepted: usuario.termsVersion === TERMS_VERSION,
+    };
+}
+
 // HU-05: User Login
 async function login(req, res) {
     try {
@@ -175,7 +194,7 @@ async function login(req, res) {
         return res.status(200).json({
             message: 'Login successful',
             token,
-            user: { id: usuario.id, fullName: usuario.fullName, email: usuario.email, role: usuario.role.name },
+            user: sessionUser(usuario),
         });
     } catch (error) {
         console.error(error);
@@ -214,7 +233,7 @@ async function loginAdmin(req, res) {
         return res.status(200).json({
             message: 'Login successful',
             token,
-            user: { id: usuario.id, fullName: usuario.fullName, email: usuario.email, role: usuario.role.name },
+            user: sessionUser(usuario),
         });
     } catch (error) {
         console.error(error);

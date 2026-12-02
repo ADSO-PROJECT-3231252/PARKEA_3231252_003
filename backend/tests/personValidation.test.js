@@ -2,6 +2,7 @@ const express = require('express');
 const request = require('supertest');
 const { validateRegister } = require('../src/middlewares/auth.validator');
 const { validarEditarPerfil } = require('../src/middlewares/usuario.validator');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // #312: the sign-up and Mi perfil use the rules of utils/personRules.js. Each
 // validator runs alone in a small app that answers with the body it got, so
@@ -21,6 +22,8 @@ const VALID_SIGN_UP = {
     phone: '3001234567',
     documentType: 'CC',
     documentNumber: '1012345678',
+    acceptTerms: true,
+    termsVersion: TERMS_VERSION,
 };
 
 // The fields that failed, as the frontend reads them (errors[].path)
