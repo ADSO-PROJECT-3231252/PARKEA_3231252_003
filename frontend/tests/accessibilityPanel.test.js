@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import AccessibilityPanel from '../src/components/AccessibilityPanel';
@@ -184,6 +184,21 @@ describe('the panel', () => {
         expect(screen.getByRole('radio', { name: '130 %' })).toBeChecked();
         expect(screen.getByRole('checkbox', { name: 'Foco del teclado más visible' })).toBeChecked();
         expect(screen.getByRole('checkbox', { name: 'Alto contraste' })).not.toBeChecked();
+    });
+
+    test('open, it shows at once what another tab changed', async () => {
+        // Arrange
+        await openPanel();
+        localStorage.setItem(A11Y_STORAGE_KEY, JSON.stringify({ ...DEFAULT_A11Y_PREFS, textSize: 115, underline: true }));
+
+        // Act: the browser tells this tab that the other one saved
+        act(() => {
+            window.dispatchEvent(new StorageEvent('storage', { key: A11Y_STORAGE_KEY }));
+        });
+
+        // Assert
+        expect(screen.getByRole('radio', { name: '115 %' })).toBeChecked();
+        expect(screen.getByRole('checkbox', { name: 'Subrayar los enlaces' })).toBeChecked();
     });
 
     test('"Restablecer" goes back to the defaults and keeps the focus in the panel', async () => {

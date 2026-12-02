@@ -187,6 +187,59 @@ describe('setA11yPrefs', () => {
     });
 });
 
+describe('another tab', () => {
+    afterEach(() => setA11yPrefs(DEFAULT_A11Y_PREFS));
+
+    // What the browser sends to this tab when another one changes the storage
+    const otherTabSaved = (key) => window.dispatchEvent(new StorageEvent('storage', { key }));
+
+    test('that saves new options: this tab takes them, applies them and tells who listens', () => {
+        // Arrange
+        const listener = jest.fn();
+        const stop = subscribeToA11yPrefs(listener);
+        localStorage.setItem(A11Y_STORAGE_KEY, JSON.stringify({ ...DEFAULT_A11Y_PREFS, textSize: 130, focus: true }));
+
+        // Act
+        otherTabSaved(A11Y_STORAGE_KEY);
+
+        // Assert
+        expect(getA11yPrefs()).toEqual({ ...DEFAULT_A11Y_PREFS, textSize: 130, focus: true });
+        expect([...root.classList].sort()).toEqual(['a11y-focus', 'a11y-text-130']);
+        expect(listener).toHaveBeenCalledTimes(1);
+        stop();
+    });
+
+    test('that clears the storage: this tab goes back to the defaults', () => {
+        // Arrange
+        setA11yPrefs(ALL_ON);
+        localStorage.clear();
+
+        // Act
+        otherTabSaved(null);
+
+        // Assert
+        expect(getA11yPrefs()).toEqual(DEFAULT_A11Y_PREFS);
+        expect([...root.classList]).toEqual([]);
+    });
+
+    test('that changes something else (the session) changes nothing here', () => {
+        // Arrange
+        setA11yPrefs({ ...DEFAULT_A11Y_PREFS, contrast: true });
+        const listener = jest.fn();
+        const stop = subscribeToA11yPrefs(listener);
+        localStorage.setItem(A11Y_STORAGE_KEY, JSON.stringify(ALL_ON));
+
+        // Act
+        otherTabSaved('token');
+
+        // Assert
+        expect(getA11yPrefs()).toEqual({ ...DEFAULT_A11Y_PREFS, contrast: true });
+        expect([...root.classList]).toEqual(['a11y-contrast']);
+        expect(listener).not.toHaveBeenCalled();
+        stop();
+    });
+});
+
 describe('motionStopped', () => {
     const reduce = (matches) => {
         window.matchMedia = mockMatchMedia(matches);
