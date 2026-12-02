@@ -67,6 +67,18 @@ export function AuthProvider({ children }) {
         setUser((prev) => (prev ? { ...prev, token } : prev));
     };
 
+    // #376: whether the account accepted the current terms, only if it is still
+    // the account that asked: another tab may have signed in with another one
+    // while the answer was on its way, and its terms are its own
+    const setTermsAccepted = (accountId, termsAccepted) => {
+        setUser((prev) => {
+            if (!prev || prev.id !== accountId) return prev;
+            const next = { ...prev, termsAccepted };
+            localStorage.setItem('user', JSON.stringify({ ...next, token: undefined }));
+            return next;
+        });
+    };
+
     const logoutUser = () => {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
@@ -74,7 +86,7 @@ export function AuthProvider({ children }) {
     };
 
     return (
-        <AuthContext.Provider value={{ user, loginUser, updateUser, updateToken, logoutUser, loading }}>
+        <AuthContext.Provider value={{ user, loginUser, updateUser, updateToken, setTermsAccepted, logoutUser, loading }}>
             {children}
         </AuthContext.Provider>
     );

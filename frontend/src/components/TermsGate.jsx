@@ -15,7 +15,7 @@ const BUTTON = 'rounded-md px-5 py-2 text-label transition-colors';
 // the page. Until it accepts, the API refuses everything except reading the
 // profile and accepting, so the only other way out is signing out.
 export default function TermsGate() {
-    const { logoutUser, updateUser } = useAuth();
+    const { user, logoutUser, setTermsAccepted } = useAuth();
     const navigate = useNavigate();
     const heading = useRef(null);
     const [minor, setMinor] = useState(null);
@@ -66,10 +66,13 @@ export default function TermsGate() {
         if (Object.keys(newErrors).length > 0) return;
 
         setSaving(true);
+        // The account that accepts: if another tab changes the account while
+        // the answer is on its way, the answer is not for the new one
+        const accountId = user.id;
         try {
             await acceptTerms({ termsVersion: TERMS_VERSION, ...(minor && { guardianConsent: true }) });
             // The page that was asked for opens now, and loads its data again
-            updateUser({ termsAccepted: true });
+            setTermsAccepted(accountId, true);
         } catch (err) {
             setServerError(translateError(err.response?.data?.code));
             setSaving(false);

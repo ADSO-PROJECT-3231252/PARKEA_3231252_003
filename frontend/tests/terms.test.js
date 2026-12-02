@@ -165,7 +165,6 @@ describe('The sign-up asks for the terms', () => {
         expect(checkbox(ADULT_TEXT)).toBeChecked();
     });
 
-
     test.each([
         ['acceptTerms', ADULT_TEXT, 'CC'],
         ['guardianConsent', GUARDIAN_TEXT, 'TI'],
@@ -268,6 +267,8 @@ describe('An account without the current terms sees them before anything else', 
                         <Route element={<Layout />}>
                             <Route path="/" element={<h1>Inicio</h1>} />
                             <Route path="/vehicles" element={<h1>Mis vehículos</h1>} />
+                            {/* Like "Mi perfil": a page that only reads GET /users/me */}
+                            <Route path="/profile-like" element={<h1>Mis vehículos</h1>} />
                         </Route>
                     </Routes>
                     <CurrentPath />
@@ -276,16 +277,54 @@ describe('An account without the current terms sees them before anything else', 
         );
     }
 
-    test.each([
-        ['accepted', true],
-        ['saved before the terms existed', undefined],
-    ])('an account that %s sees the page', async (name, termsAccepted) => {
+    test('an account that accepted sees the page', async () => {
         // Act
-        renderAt('/vehicles', { ...USER, termsAccepted });
+        renderAt('/vehicles', { ...USER, termsAccepted: true });
 
         // Assert
         expect(await screen.findByRole('heading', { name: 'Mis vehículos' })).toBeInTheDocument();
         expect(getProfile).not.toHaveBeenCalled();
+    });
+
+    test('a session saved before the terms asks the API first, and an account that accepted sees the page', async () => {
+        // Arrange
+        let answer;
+        getProfile.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+
+        // Act
+        renderAt('/profile-like', { ...USER });
+
+        // Assert
+        expect(await screen.findByText('Cargando…')).toHaveAttribute('role', 'status');
+        expect(screen.queryByRole('heading', { name: 'Mis vehículos' })).toBeNull();
+        await act(async () => answer({ data: { user: { termsAccepted: true } } }));
+        expect(await screen.findByRole('heading', { name: 'Mis vehículos' })).toBeInTheDocument();
+        expect(JSON.parse(localStorage.getItem('user')).termsAccepted).toBe(true);
+    });
+
+    test('a session saved before the terms whose account did not accept them gets the terms, not the page', async () => {
+        // Arrange
+        getProfile.mockResolvedValue({ data: { user: { documentType: 'CC', termsAccepted: false } } });
+
+        // Act
+        renderAt('/profile-like', { ...USER });
+
+        // Assert
+        expect(await screen.findByRole('heading', { name: 'Antes de seguir' })).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Mis vehículos' })).toBeNull();
+        expect(JSON.parse(localStorage.getItem('user')).termsAccepted).toBe(false);
+    });
+
+    test('if the API does not answer that question, the page opens and the next 403 brings the terms', async () => {
+        // Arrange
+        getProfile.mockRejectedValueOnce(new Error('Network Error'));
+
+        // Act
+        renderAt('/profile-like', { ...USER });
+
+        // Assert
+        expect(await screen.findByRole('heading', { name: 'Mis vehículos' })).toBeInTheDocument();
+        expect(JSON.parse(localStorage.getItem('user'))).not.toHaveProperty('termsAccepted');
     });
 
     test('an account that did not accept sees the terms in place of the page, with the focus on their heading', async () => {
@@ -405,6 +444,31 @@ describe('An account without the current terms sees them before anything else', 
         expect(screen.getByRole('button', { name: 'Aceptar' })).not.toHaveAttribute('aria-disabled');
     });
 
+    test('a late answer of another account never marks this one as accepted', async () => {
+        // Arrange: account A accepts, and its answer is late
+        const user = userEvent.setup({ delay: null });
+        getProfile.mockResolvedValue({ data: { user: { documentType: 'CC' } } });
+        let answer;
+        acceptTerms.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+        renderAt('/vehicles', { ...USER, termsAccepted: false });
+        await user.click(await screen.findByRole('checkbox', { name: ADULT_TEXT }));
+        await user.click(screen.getByRole('button', { name: 'Aceptar' }));
+
+        // Act: another tab signs in with account B, which did not accept either
+        const other = { ...USER, id: 'user-2', fullName: 'Pedro Ruiz', termsAccepted: false };
+        act(() => {
+            localStorage.setItem('token', 'token-2');
+            localStorage.setItem('user', JSON.stringify(other));
+            window.dispatchEvent(new StorageEvent('storage', { key: 'user', storageArea: localStorage }));
+        });
+        await act(async () => answer({ data: { termsAccepted: true } }));
+
+        // Assert: B still has to accept, with its own unchecked box
+        expect(screen.getByRole('heading', { name: 'Antes de seguir' })).toBeInTheDocument();
+        expect(await screen.findByRole('checkbox', { name: ADULT_TEXT })).not.toBeChecked();
+        expect(JSON.parse(localStorage.getItem('user'))).toMatchObject({ id: 'user-2', termsAccepted: false });
+    });
+
     test('"Cerrar sesión" signs out and goes to the home', async () => {
         // Arrange
         const user = userEvent.setup({ delay: null });
@@ -425,7 +489,7 @@ describe('An account without the current terms sees them before anything else', 
     test('when the API says the terms are missing, the page gives way to them and the session stays', async () => {
         // Arrange
         getProfile.mockResolvedValue({ data: { user: { documentType: 'CC' } } });
-        renderAt('/vehicles', { ...USER });
+        renderAt('/vehicles', { ...USER, termsAccepted: true });
         await screen.findByRole('heading', { name: 'Mis vehículos' });
 
         // Act

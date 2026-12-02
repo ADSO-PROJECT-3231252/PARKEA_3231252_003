@@ -2,6 +2,7 @@ import { Outlet } from 'react-router-dom';
 import Header from './Header';
 import Footer from './Footer';
 import TermsGate from './TermsGate';
+import TermsCheck from './TermsCheck';
 import { useAuth } from '../hooks/useAuth';
 
 export default function Layout() {
@@ -20,9 +21,11 @@ export default function Layout() {
             {/* tabIndex -1: the link above can put the focus here */}
             <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
                 {/* #376: an account without the current terms sees them in place
-                    of the page. termsAccepted undefined (a session saved before
-                    the terms) waits for the API to say it (TERMS_REQUIRED_EVENT) */}
-                {user?.termsAccepted === false ? <TermsGate /> : <Outlet />}
+                    of the page; a session saved before the terms asks first
+                    (TermsCheck). The key starts them again for another account. */}
+                {user && user.termsAccepted === false && <TermsGate key={user.id} />}
+                {user && user.termsAccepted === undefined && <TermsCheck key={user.id} />}
+                {(!user || user.termsAccepted === true) && <Outlet />}
             </main>
             <footer>
                 <Footer />
