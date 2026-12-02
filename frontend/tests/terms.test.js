@@ -246,6 +246,12 @@ describe('The page /terminos', () => {
         expect(screen.getByText(/en máximo 10 días hábiles/)).toHaveTextContent('máximo 5 días hábiles más');
         expect(screen.getByText(/en máximo 15 días hábiles/)).toHaveTextContent('máximo 8 días hábiles más');
         expect(screen.getByText(/Superintendencia de Industria y Comercio/)).toBeInTheDocument();
+        // Article 12 of Ley 1581: answering about the data of a minor is optional
+        expect(screen.getByText(/Responder las preguntas sobre los datos de un menor es voluntario/)).toHaveTextContent(
+            'Sin ellos no se puede crear la cuenta',
+        );
+        // The data is stored and processed outside Colombia (Azure in Chile, Resend in the United States)
+        expect(screen.getByText(/se guardan y se procesan fuera de Colombia, en Chile y en Estados Unidos/)).toBeInTheDocument();
     });
 });
 

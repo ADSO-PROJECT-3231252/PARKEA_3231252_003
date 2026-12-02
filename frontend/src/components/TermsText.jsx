@@ -67,9 +67,14 @@ export default function TermsText({ headingLevel = 2 }) {
                 </ul>
                 <p className={p}>
                     No vendemos tus datos ni los usamos para publicidad. Para funcionar, PARKEA usa dos proveedores que los procesan
-                    solo para prestar el servicio: Microsoft Azure, donde están la aplicación y la base de datos, y Resend, que envía
-                    los correos de tu cuenta. Los administradores de PARKEA pueden verlos para atender las zonas, las reservas y las
+                    solo para prestar el servicio: Microsoft Azure, que guarda la aplicación y la base de datos en sus servidores de
+                    Chile, y Resend, una empresa de Estados Unidos que envía los correos de tu cuenta y guarda allá tu correo y el
+                    contenido de esos mensajes. Los administradores de PARKEA pueden verlos para atender las zonas, las reservas y las
                     cuentas.
+                </p>
+                <p className={p}>
+                    Por eso tus datos se guardan y se procesan fuera de Colombia, en Chile y en Estados Unidos. Al aceptar estos
+                    términos autorizas que se envíen a esos proveedores para lo que explica esta página, y no para otra cosa.
                 </p>
             </Section>
 
@@ -116,6 +121,11 @@ export default function TermsText({ headingLevel = 2 }) {
                     autorizó el tratamiento de sus datos, como piden el artículo 7 de la Ley 1581 y el artículo 12 del Decreto 1377 de
                     2013, que también exigen tratarlos respetando su interés superior y sus derechos fundamentales. Guardamos la fecha
                     de esa declaración, y su representante puede ejercer los mismos derechos escribiendo a {contact}.
+                </p>
+                <p className={p}>
+                    Responder las preguntas sobre los datos de un menor es voluntario (artículo 12 de la Ley 1581): nadie está obligado
+                    a darlos. Sin ellos no se puede crear la cuenta, porque PARKEA los necesita para identificar a quien reserva y para
+                    escribirle. PARKEA no pide datos sensibles, como los de salud, origen o creencias.
                 </p>
             </Section>
 
