@@ -11,7 +11,6 @@ import {
     hoursErrorMessage,
     hoursSentence,
     todayHoursLabel,
-    weekHours,
 } from '../src/utils/zoneHours';
 
 // HU-29: the hours are in Colombia time (UTC-5). 2026-11-16 is a Monday.
@@ -77,17 +76,6 @@ describe('todayHoursLabel (AC-06)', () => {
 
     test('closed today, opening another day of the week', () => {
         expect(todayHoursLabel(custom, colombia(WEDNESDAY, '10:00'))).toBe(nb('Cerrada hoy · Abre el viernes a las 7:00 a. m.'));
-    });
-});
-
-describe('weekHours (AC-06)', () => {
-    test('one line per day, Monday to Sunday', () => {
-        // Act
-        const week = weekHours(custom);
-        // Assert
-        expect(week.map((d) => d.name)).toEqual(['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']);
-        expect(week[0].text).toBe(nb('6:00 a. m. – 8:00 p. m.'));
-        expect(week[2].text).toBe('Cerrada');
     });
 });
 

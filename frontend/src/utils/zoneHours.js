@@ -109,13 +109,6 @@ function nextOpening(zone, day) {
     return null;
 }
 
-// AC-06: the hours of the week, Monday to Sunday, for the reserve screen
-export const weekHours = (zone) =>
-    DAYS.map((day) => {
-        const hours = hoursOfDay(zone, day);
-        return { day, name: capitalized(dayName(day)), text: hours ? hoursRange(hours) : 'Cerrada' };
-    });
-
 // #430: the day the hours highlight: the day of the entry (the date and time
 // chosen in the form, or the date alone) or, with no entry, today. `today`
 // says whether that day is today. Both are days in Colombia.
