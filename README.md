@@ -1,7 +1,7 @@
 # PARKEA_3231252_003
 Smart Urban Parking Reservation System  ·  ADSO 3231252  ·  003  ·  SENA CDITI
 
-### CP-060 local load test
+## CP-060 local load test
 
 Run from `backend/` in Git Bash with Node.js and local MySQL. Create a dedicated database named `parkea_cp060`. In both terminals, use a `DATABASE_URL` that points to that local database. Keep credentials in your local environment.
 
