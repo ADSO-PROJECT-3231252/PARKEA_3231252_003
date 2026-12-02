@@ -151,7 +151,8 @@ describe.each([
         const { user, searchBox } = await open();
 
         // Act
-        await user.type(searchBox, 'parqueadero');
+        await user.click(searchBox);
+        await user.paste('parqueadero');
 
         // Assert
         expect(searchStatus()).toHaveTextContent('11 zonas encontradas');

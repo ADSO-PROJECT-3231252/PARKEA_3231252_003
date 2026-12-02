@@ -23,9 +23,12 @@ const renderProfile = () => render(
 );
 
 async function fillPasswords(user) {
-    await user.type(document.getElementById('currentPassword'), 'Clave123*');
-    await user.type(document.getElementById('newPassword'), 'Nueva123*');
-    await user.type(document.getElementById('confirmNewPassword'), 'Nueva123*');
+    await user.click(document.getElementById('currentPassword'));
+    await user.paste('Clave123*');
+    await user.click(document.getElementById('newPassword'));
+    await user.paste('Nueva123*');
+    await user.click(document.getElementById('confirmNewPassword'));
+    await user.paste('Nueva123*');
 }
 
 describe('Changing the password in the profile (#199)', () => {
@@ -41,7 +44,7 @@ describe('Changing the password in the profile (#199)', () => {
     test('keeps the session with the new token of the answer', async () => {
         // Arrange
         changePassword.mockResolvedValue({ data: { message: 'Password updated successfully', token: 'new-token' } });
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         renderProfile();
         await screen.findByDisplayValue('Laura Gómez');
 
@@ -64,7 +67,7 @@ describe('Changing the password in the profile (#199)', () => {
             tokenWhenProfileWasSaved = localStorage.getItem('token');
             return { data: { user: { ...LAURA, fullName: 'Laura Gómez Ríos' } } };
         });
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         renderProfile();
         await user.type(await screen.findByDisplayValue('Laura Gómez'), ' Ríos');
 
@@ -80,7 +83,7 @@ describe('Changing the password in the profile (#199)', () => {
     test('a wrong current password keeps the token it had', async () => {
         // Arrange
         changePassword.mockRejectedValue({ response: { status: 401, data: { code: 'CURRENT_PASSWORD_INCORRECT' } } });
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         renderProfile();
         await screen.findByDisplayValue('Laura Gómez');
 

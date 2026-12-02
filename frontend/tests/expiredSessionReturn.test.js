@@ -50,10 +50,12 @@ function renderAt(path) {
 }
 
 async function signInAs(account, service = login) {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     service.mockResolvedValue({ data: { token: 'new-token', user: account } });
-    await user.type(await screen.findByLabelText(/correo/i), 'cuenta@example.com');
-    await user.type(screen.getByLabelText(/contraseña/i, { selector: 'input' }), 'Clave#123');
+    await user.click(await screen.findByLabelText(/correo/i));
+    await user.paste('cuenta@example.com');
+    await user.click(screen.getByLabelText(/contraseña/i, { selector: 'input' }));
+    await user.paste('Clave#123');
     await user.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 }
 
