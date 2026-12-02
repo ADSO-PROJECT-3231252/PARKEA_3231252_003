@@ -6,6 +6,7 @@ const { Op } = require('sequelize');
 // never reach MySQL)
 const { Usuario, Reserva, Zona, Pago } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-22 AC-03 (#298): the dashboard answers with the range of the request.
 // If the route ignored the range and always used "today", the tests of
@@ -36,7 +37,7 @@ beforeEach(() => {
     });
     // The session of the admin (auth middleware) and the numbers of the dashboard
     jest.spyOn(Usuario, 'findByPk').mockImplementation(async (id) => (
-        id === ADMIN_ID ? { id: ADMIN_ID, isActive: true, passwordVersion: 0, role: { name: 'admin' } } : null
+        id === ADMIN_ID ? { id: ADMIN_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'admin' } } : null
     ));
     jest.spyOn(Reserva, 'count').mockResolvedValue(3);
     jest.spyOn(Zona, 'count').mockResolvedValue(4);

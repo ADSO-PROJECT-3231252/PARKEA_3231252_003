@@ -11,6 +11,7 @@ const app = require('../src/app');
 const { safeRollback } = require('../src/utils/transaction');
 const { expirarReservasVencidas } = require('../src/jobs/expirar-reservas.job');
 const { finalizarReservasVencidas } = require('../src/jobs/finalizar-reservas.job');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // #371: what happens when a transaction opened by hand fails. When MySQL finds
 // a deadlock it undoes the transaction itself, and Sequelize marks it as
@@ -72,7 +73,7 @@ function failOn(Model, method, otherwise = () => null, { deadlock = true } = {})
 const deadlockOn = (Model, method, otherwise) => failOn(Model, method, otherwise);
 
 // The session of the auth middleware: the user, or the administrator
-const session = (id) => ({ id, isActive: true, passwordVersion: 0, role: { name: id === ADMIN_ID ? 'admin' : 'user' } });
+const session = (id) => ({ id, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: id === ADMIN_ID ? 'admin' : 'user' } });
 
 beforeEach(() => {
     transaction = fakeTransaction();

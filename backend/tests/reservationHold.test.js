@@ -6,6 +6,7 @@ const request = require('supertest');
 const { Usuario, Zona, ZoneSchedule, Reserva } = require('../src/models');
 const app = require('../src/app');
 const { countsAsExpired, RESERVATION_EXPIRED } = require('../src/utils/reservationHold');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // #347: when the 15 minutes to pay a Pending reservation end, it counts as
 // expired for everything, even before the job marks it Expired. The times are
@@ -87,7 +88,7 @@ describe('The list of reservations sends the deadline to pay (#347)', () => {
     beforeEach(() => {
         jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
         // The session of the user (auth middleware)
-        jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, role: { name: 'user' } });
+        jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'user' } });
     });
 
     afterEach(() => {

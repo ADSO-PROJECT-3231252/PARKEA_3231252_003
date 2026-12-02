@@ -6,6 +6,7 @@ const { Op } = require('sequelize');
 // never reach MySQL)
 const { Usuario, Zona, ZoneVehicleType, ParkingSpot, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-22 and #373: the occupation and the alerts of the dashboard come from
 // the same calculation as availableSlots. HU-31 (AC-14): for each vehicle
@@ -23,7 +24,7 @@ const get = (path) => request(app).get(`/api/admin/dashboard/${path}`).set('Auth
 beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
     // The session of the admin (auth middleware)
-    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, role: { name: 'admin' } });
+    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'admin' } });
     jest.spyOn(Zona, 'findAll').mockImplementation(async () => [
         Zona.build({ id: CENTRO, name: 'Centro' }),
         Zona.build({ id: NORTE, name: 'Norte' }),

@@ -1,4 +1,5 @@
 const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
 const request = require('supertest');
 
 // #376: the terms and the personal data policy (Ley 1581 de 2012). The
@@ -19,6 +20,8 @@ const PASSWORD = 'Clave123*';
 let nextIp = 1;
 const send = (req) => req.set('X-Forwarded-For', `198.51.100.${nextIp++}`);
 const post = (path, body) => send(request(app).post(path)).send(body);
+const token = (payload = {}) => jwt.sign({ id: 'user-laura', email: 'laura@correo.test', rol: 'user', pv: 0, ...payload }, process.env.JWT_SECRET);
+const withSession = (req, payload) => send(req).set('Authorization', `Bearer ${token(payload)}`);
 
 const SIGN_UP = {
     fullName: 'Laura Gómez Ríos',
@@ -196,5 +199,226 @@ describe('Signing in says whether the account accepted the current terms (#376)'
         expect(res.status).toBe(200);
         expect(res.body.token).toEqual(expect.any(String));
         expect(res.body.user.termsAccepted).toBe(false);
+    });
+});
+
+describe('An account without the current terms can only read its profile and accept them (#376)', () => {
+    // What auth.middleware.js reads on every request
+    function account(changes) {
+        const saved = {
+            id: 'user-laura', fullName: 'Laura Gómez', email: 'laura@correo.test', phone: '3001234567',
+            documentType: 'CC', documentNumber: '1001', isActive: true, passwordVersion: 0, roleId: 'role-user',
+            termsVersion: null, termsAcceptedAt: null, role: { name: 'user' }, ...changes,
+        };
+        jest.spyOn(Usuario, 'findByPk').mockResolvedValue(saved);
+        return saved;
+    }
+
+    test.each([
+        ['GET', '/api/vehicles', 'user'],
+        ['GET', '/api/reservations', 'user'],
+        ['PUT', '/api/users/me', 'user'],
+        ['PUT', '/api/users/me/password', 'user'],
+        ['GET', '/api/admin/users', 'admin'],
+        ['GET', '/api/zones/all', 'admin'],
+    ])('%s %s answers 403 TERMS_NOT_ACCEPTED', async (method, path, role) => {
+        // Arrange
+        account({ role: { name: role } });
+
+        // Act
+        const res = await withSession(request(app)[method.toLowerCase()](path), { rol: role }).send({});
+
+        // Assert
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('TERMS_NOT_ACCEPTED');
+    });
+
+    test('an account that accepted an old version answers 403 TERMS_NOT_ACCEPTED too', async () => {
+        // Arrange
+        account({ termsVersion: '0.9', termsAcceptedAt: new Date() });
+
+        // Act
+        const res = await withSession(request(app).get('/api/vehicles'));
+
+        // Assert
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('TERMS_NOT_ACCEPTED');
+    });
+
+    test('an account with the current version gets through', async () => {
+        // Arrange
+        account({ termsVersion: TERMS_VERSION, termsAcceptedAt: new Date() });
+
+        // Act
+        const res = await withSession(request(app).get('/api/users/me'));
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.user.termsAccepted).toBe(true);
+    });
+
+    test('a deactivated account is told it is deactivated, not about the terms', async () => {
+        // Arrange
+        account({ isActive: false });
+
+        // Act
+        const res = await withSession(request(app).get('/api/vehicles'));
+
+        // Assert
+        expect(res.body.code).toBe('ACCOUNT_DEACTIVATED');
+    });
+
+    test('a token from before a password change is told it is invalid, not about the terms', async () => {
+        // Arrange
+        account({ passwordVersion: 1 });
+
+        // Act
+        const res = await withSession(request(app).get('/api/vehicles'), { pv: 0 });
+
+        // Assert
+        expect(res.body.code).toBe('INVALID_TOKEN');
+    });
+
+    test('without a session the terms are never mentioned', async () => {
+        // Act
+        const res = await send(request(app).get('/api/users/me'));
+
+        // Assert
+        expect(res.status).toBe(401);
+        expect(res.body.code).toBe('NO_TOKEN');
+    });
+
+    test('GET /users/me answers with what the account accepted', async () => {
+        // Arrange
+        account({});
+
+        // Act
+        const res = await withSession(request(app).get('/api/users/me'));
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.user).toMatchObject({ termsAccepted: false, termsVersion: null, termsAcceptedAt: null });
+    });
+
+    describe('POST /users/me/terms', () => {
+        let accept;
+
+        beforeEach(() => {
+            accept = jest.spyOn(Usuario, 'update').mockResolvedValue([1]);
+        });
+
+        test('saves the current version and the date, only on an account without it', async () => {
+            // Arrange
+            const saved = account({});
+            const acceptedAt = new Date('2026-12-06T15:00:00.000Z');
+            Usuario.findByPk
+                .mockResolvedValueOnce(saved)
+                .mockResolvedValueOnce({ termsVersion: TERMS_VERSION, termsAcceptedAt: acceptedAt });
+            const before = Date.now();
+
+            // Act
+            const res = await withSession(request(app).post('/api/users/me/terms')).send({ termsVersion: TERMS_VERSION });
+
+            // Assert
+            expect(res.status).toBe(200);
+            expect(res.body).toEqual({ termsAccepted: true, termsVersion: TERMS_VERSION, termsAcceptedAt: acceptedAt.toISOString() });
+            expect(accept).toHaveBeenCalledTimes(1);
+            const [changes, { where }] = accept.mock.calls[0];
+            expect(changes.termsVersion).toBe(TERMS_VERSION);
+            expect(changes.termsAcceptedAt.getTime()).toBeGreaterThanOrEqual(before);
+            expect(where.id).toBe('user-laura');
+            // The account without the current version: NULL, or another one
+            const [isNull, isOther] = Object.getOwnPropertySymbols(where).map((key) => where[key])[0];
+            expect(isNull).toEqual({ termsVersion: null });
+            expect(Object.getOwnPropertySymbols(isOther.termsVersion).map((key) => isOther.termsVersion[key])).toEqual([TERMS_VERSION]);
+        });
+
+        test('an account with TI must declare the authorization of the legal representative', async () => {
+            // Arrange
+            account({ documentType: 'TI' });
+
+            // Act
+            const res = await withSession(request(app).post('/api/users/me/terms')).send({ termsVersion: TERMS_VERSION });
+
+            // Assert
+            expect(res.status).toBe(400);
+            expect(res.body.errors.map((error) => error.path)).toEqual(['guardianConsent']);
+            expect(accept).not.toHaveBeenCalled();
+        });
+
+        test('an account with TI that declares it saves the date of the authorization with the terms', async () => {
+            // Arrange
+            account({ documentType: 'TI' });
+
+            // Act
+            const res = await withSession(request(app).post('/api/users/me/terms')).send({ termsVersion: TERMS_VERSION, guardianConsent: true });
+
+            // Assert
+            expect(res.status).toBe(200);
+            const [changes] = accept.mock.calls[0];
+            expect(changes.guardianConsentAt).toBeInstanceOf(Date);
+            expect(changes.guardianConsentAt).toBe(changes.termsAcceptedAt);
+        });
+
+        test('an adult account saves no authorization, even if it comes', async () => {
+            // Arrange
+            account({});
+
+            // Act
+            await withSession(request(app).post('/api/users/me/terms')).send({ termsVersion: TERMS_VERSION, guardianConsent: true });
+
+            // Assert
+            expect(Object.keys(accept.mock.calls[0][0]).sort()).toEqual(['termsAcceptedAt', 'termsVersion']);
+        });
+
+        test('an old version answers 409 TERMS_VERSION_OUTDATED and changes nothing', async () => {
+            // Arrange
+            account({});
+
+            // Act
+            const res = await withSession(request(app).post('/api/users/me/terms')).send({ termsVersion: '0.9' });
+
+            // Assert
+            expect(res.status).toBe(409);
+            expect(res.body.code).toBe('TERMS_VERSION_OUTDATED');
+            expect(accept).not.toHaveBeenCalled();
+        });
+
+        test.each([
+            ['without the version', {}],
+            ['with a version that is not text', { termsVersion: ['1.0'] }],
+        ])('%s answers 400 VALIDATION_ERROR and changes nothing', async (name, body) => {
+            // Arrange
+            account({});
+
+            // Act
+            const res = await withSession(request(app).post('/api/users/me/terms')).send(body);
+
+            // Assert
+            expect(res.status).toBe(400);
+            expect(res.body.errors.map((error) => error.path)).toEqual(['termsVersion']);
+            expect(accept).not.toHaveBeenCalled();
+        });
+
+        test('without a session answers 401 and changes nothing', async () => {
+            // Act
+            const res = await send(request(app).post('/api/users/me/terms')).send({ termsVersion: TERMS_VERSION });
+
+            // Assert
+            expect(res.status).toBe(401);
+            expect(accept).not.toHaveBeenCalled();
+        });
+
+        test('a deactivated account cannot accept', async () => {
+            // Arrange
+            account({ isActive: false });
+
+            // Act
+            const res = await withSession(request(app).post('/api/users/me/terms')).send({ termsVersion: TERMS_VERSION });
+
+            // Assert
+            expect(res.body.code).toBe('ACCOUNT_DEACTIVATED');
+            expect(accept).not.toHaveBeenCalled();
+        });
     });
 });

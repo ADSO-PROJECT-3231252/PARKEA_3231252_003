@@ -93,6 +93,15 @@ const validateRegister = [
     requireCurrentTerms,
 ];
 
+// #376: POST /users/me/terms. The document of the account comes from the
+// database (verificarSesion puts it in req.usuario), not from the body
+const validateAcceptTerms = [
+    termsVersion,
+    guardianConsent((req) => req.usuario.documentType === 'TI'),
+    sendValidationErrors,
+    requireCurrentTerms,
+];
+
 const validateLogin = [
     body('email')
         .custom(isTextOrMissing).withMessage('Email must be text').bail()
@@ -111,4 +120,4 @@ const validateLogin = [
     },
 ];
 
-module.exports = { validateRegister, validateLogin, registerEmail, registerPassword };
+module.exports = { validateRegister, validateLogin, validateAcceptTerms, registerEmail, registerPassword };
