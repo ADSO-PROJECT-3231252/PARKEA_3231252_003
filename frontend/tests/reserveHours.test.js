@@ -126,6 +126,15 @@ describe('The reserve screen and the hours of the zone (HU-29)', () => {
         const hours = screen.getByRole('region', { name: 'Horario de la zona' });
         expect(within(hours).getByText(`Hoy está cerrada · abre el ${dayName(TOMORROW.day)} a las 6:00 a. m.`)).toBeInTheDocument();
         expect(within(hours).getByText('Hoy').closest('li')).toHaveTextContent(`${nameOf(TODAY_DAY)}, Hoy, Cerrada`);
+
+        // Only today has the background. Today is closed and tomorrow is open, so
+        // only the dot of tomorrow is filled: the dot follows the hours, not the highlight
+        const items = within(hours).getAllByRole('listitem');
+        const todayItem = within(hours).getByText('Hoy').closest('li');
+        const tomorrowItem = items.find((item) => item.textContent.startsWith(`${nameOf(TOMORROW.day)},`));
+        const filledDot = (item) => item.querySelector('[aria-hidden="true"] > span').classList.contains('bg-parkea-600');
+        expect(items.filter((item) => item.classList.contains('bg-parkea-50'))).toEqual([todayItem]);
+        expect(items.filter(filledDot)).toEqual([tomorrowItem]);
     });
 
     test('#430: the day of the chosen entry is highlighted instead, without "Hoy"', async () => {
@@ -142,6 +151,11 @@ describe('The reserve screen and the hours of the zone (HU-29)', () => {
         expect(within(hours).getByText(', día de la entrada').closest('li')).toHaveTextContent(
             `${nameOf(TOMORROW.day)}, día de la entrada, 6:00 a. m. – 8:00 p. m.`,
         );
+
+        // The background moves to the day of the entry, and only there
+        const items = within(hours).getAllByRole('listitem');
+        const entryItem = within(hours).getByText(', día de la entrada').closest('li');
+        expect(items.filter((item) => item.classList.contains('bg-parkea-50'))).toEqual([entryItem]);
     });
 
     test('AC-06: a zone open 24 hours says so', async () => {
