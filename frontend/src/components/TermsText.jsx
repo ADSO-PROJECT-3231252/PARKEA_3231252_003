@@ -66,15 +66,33 @@ export default function TermsText({ headingLevel = 2 }) {
                     </li>
                 </ul>
                 <p className={p}>
-                    No vendemos tus datos ni los usamos para publicidad. Para funcionar, PARKEA usa dos proveedores que los procesan
-                    solo para prestar el servicio: Microsoft Azure, que guarda la aplicación y la base de datos en sus servidores de
-                    Chile, y Resend, una empresa de Estados Unidos que envía los correos de tu cuenta y guarda allá tu correo y el
-                    contenido de esos mensajes. Los administradores de PARKEA pueden verlos para atender las zonas, las reservas y las
-                    cuentas.
+                    No vendemos tus datos ni los usamos para publicidad. Para funcionar, PARKEA usa proveedores que los procesan solo
+                    para prestar el servicio:
                 </p>
+                <ul className={list}>
+                    <li>
+                        <strong className="font-medium text-neutral-900">Microsoft Azure</strong> guarda la aplicación y la base de
+                        datos en sus servidores de Chile.
+                    </li>
+                    <li>
+                        <strong className="font-medium text-neutral-900">Resend</strong>, una empresa de Estados Unidos, envía los
+                        correos de tu cuenta desde sus servidores de Brasil y guarda en Estados Unidos tu correo y el contenido de esos
+                        mensajes.
+                    </li>
+                    <li>
+                        <strong className="font-medium text-neutral-900">Namecheap</strong>, una empresa de Estados Unidos, recibe
+                        los correos que escribes a {contact} y los reenvía al Gmail del proyecto.
+                    </li>
+                    <li>
+                        <strong className="font-medium text-neutral-900">Google</strong> guarda en ese Gmail tus solicitudes y lo
+                        que adjuntes, como la copia de tu documento, en sus centros de datos de varios países.
+                    </li>
+                </ul>
                 <p className={p}>
-                    Por eso tus datos se guardan y se procesan fuera de Colombia, en Chile y en Estados Unidos. Al aceptar estos
-                    términos autorizas que se envíen a esos proveedores para lo que explica esta página, y no para otra cosa.
+                    Por eso tus datos se guardan y se procesan fuera de Colombia: en Chile, en Brasil, en Estados Unidos y en los
+                    otros países donde Google tiene sus centros de datos. Al aceptar estos términos autorizas que se envíen a esos proveedores
+                    para lo que explica esta página, y no para otra cosa. Los administradores de PARKEA pueden ver tus datos para
+                    atender las zonas, las reservas y las cuentas.
                 </p>
             </Section>
 
@@ -98,7 +116,8 @@ export default function TermsText({ headingLevel = 2 }) {
                     Escribe a {contact} desde el correo de tu cuenta, con tu nombre, tu número de documento y lo que necesitas. Si ya
                     no tienes acceso a ese correo, o si eres la madre, el padre o el representante legal de un menor, escribe desde
                     otro correo y adjunta una copia de tu documento (y, si eres su representante, de un documento que lo muestre, como
-                    su registro civil), para comprobar quién eres antes de responder.
+                    su registro civil), para comprobar quién eres antes de responder. Esa copia solo la usamos para eso, y la
+                    borramos cuando respondemos tu solicitud.
                 </p>
                 <ul className={list}>
                     <li>
@@ -129,9 +148,10 @@ export default function TermsText({ headingLevel = 2 }) {
                 </p>
                 <p className={p}>
                     Cuando cumplas 18 años, escríbenos a {contact} desde el correo de tu cuenta, con tu cédula, para actualizar tu
-                    documento. Desde ese momento la autorización de tu representante ya no es la tuya: la próxima vez que inicies
-                    sesión aceptarás estos términos tú mismo. Guardamos la fecha de la declaración de tu representante como prueba
-                    de la autorización que se dio mientras eras menor.
+                    documento. Desde ese momento la autorización de tu representante deja de valer y debes aceptar estos términos
+                    tú mismo: te los mostramos la próxima vez que uses PARKEA, y hasta que los aceptes no puedes hacer nada más.
+                    Guardamos la fecha de la declaración de tu representante como prueba de la autorización que se dio mientras
+                    eras menor.
                 </p>
             </Section>
 

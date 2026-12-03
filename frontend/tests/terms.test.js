@@ -251,9 +251,21 @@ describe('The page /terminos', () => {
             'Sin ellos no se puede crear la cuenta',
         );
         // At 18 the person updates the document and accepts the terms as an adult
-        expect(screen.getByText(/Cuando cumplas 18 años/)).toHaveTextContent('aceptarás estos términos tú mismo');
-        // The data is stored and processed outside Colombia (Azure in Chile, Resend in the United States)
-        expect(screen.getByText(/se guardan y se procesan fuera de Colombia, en Chile y en Estados Unidos/)).toBeInTheDocument();
+        expect(screen.getByText(/Cuando cumplas 18 años/)).toHaveTextContent(
+            'la autorización de tu representante deja de valer y debes aceptar estos términos tú mismo: te los mostramos la próxima vez que uses PARKEA',
+        );
+        // The providers that process the data, and where (Decreto 1377, articles 24 and 25)
+        const providers = screen.getByText(/usa proveedores que los procesan solo para prestar el servicio/).nextElementSibling;
+        expect([...providers.querySelectorAll('strong')].map((name) => name.textContent)).toEqual([
+            'Microsoft Azure',
+            'Resend',
+            'Namecheap',
+            'Google',
+        ]);
+        expect(
+            screen.getByText(/se guardan y se procesan fuera de Colombia: en Chile, en Brasil, en Estados Unidos y en los otros países donde Google/),
+        ).toBeInTheDocument();
+        expect(screen.getByText(/Esa copia solo la usamos para eso, y la borramos cuando respondemos tu solicitud/)).toBeInTheDocument();
     });
 });
 
