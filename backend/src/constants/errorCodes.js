@@ -32,6 +32,8 @@ module.exports = {
     // Vehicles
     VEHICLE_NOT_FOUND: 'VEHICLE_NOT_FOUND',
     PLATE_ALREADY_REGISTERED: 'PLATE_ALREADY_REGISTERED',
+    // #428: the frame serial of a bicycle is already in another vehicle that is not deleted
+    FRAME_SERIAL_ALREADY_REGISTERED: 'FRAME_SERIAL_ALREADY_REGISTERED',
     VEHICLE_HAS_ACTIVE_RESERVATION: 'VEHICLE_HAS_ACTIVE_RESERVATION',
     INVALID_PLATE_FORMAT: 'INVALID_PLATE_FORMAT',
     // A user cannot have more than 5 active vehicles at the same time

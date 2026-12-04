@@ -274,18 +274,6 @@ describe('Registering a vehicle (HU-10)', () => {
         expect(createVehicle).not.toHaveBeenCalled();
     });
 
-    // #428: bicycle is a type now. Its rules (no plate) come with the next
-    // commit of #428, so for now a plate does not match it.
-    test('the type bicycle exists, so only its plate is checked (#428)', async () => {
-        // Act
-        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'bicycle' });
-
-        // Assert
-        expect(res.status).toBe(400);
-        expect(res.body.code).toBe('INVALID_PLATE_FORMAT');
-        expect(createVehicle).not.toHaveBeenCalled();
-    });
-
     test('a motocarro is registered with a plate of three digits and three letters, saved clean (#428)', async () => {
         // Act
         const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'tricycle', plate: '123 abc' });
