@@ -6,6 +6,7 @@ const availability = require('../src/services/availability');
 // never reach MySQL)
 const { Usuario, Zona, ZoneSchedule, ZoneVehicleType, ParkingSpot, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-31: creating and editing a zone with the vehicle types it accepts.
 // "Now" is Monday 2026-11-16 at 8:00 a. m. in Colombia (13:00 UTC).
@@ -79,7 +80,7 @@ beforeEach(() => {
     transaction = { LOCK: { UPDATE: 'UPDATE' }, commit: jest.fn(), rollback: jest.fn() };
     jest.spyOn(sequelize, 'transaction').mockResolvedValue(transaction);
     // The session of the administrator (auth middleware)
-    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, role: { name: 'admin' } });
+    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'admin' } });
     jest.spyOn(ZoneVehicleType, 'create').mockResolvedValue({});
     createSpots = jest.spyOn(ParkingSpot, 'bulkCreate').mockResolvedValue([]);
     updateSpots = jest.spyOn(ParkingSpot, 'update').mockResolvedValue([1]);

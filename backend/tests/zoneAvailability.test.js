@@ -6,6 +6,7 @@ const { Op } = require('sequelize');
 // never reach MySQL)
 const { Usuario, Zona, ZoneSchedule, ZoneVehicleType, ParkingSpot, Reserva, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // #373: the free spots of each zone are calculated from the reservations.
 // HU-31: for each vehicle type the zone accepts, and the zone sends the sums.
@@ -170,7 +171,7 @@ describe('GET /api/zones/:id (HU-14, #373)', () => {
 describe('The zones of the administrator (HU-19, HU-21, #373)', () => {
     beforeEach(() => {
         // The session of the administrator (auth middleware)
-        jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, role: { name: 'admin' } });
+        jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'admin' } });
     });
 
     test('GET /api/zones/all sends the free spots and the spots in use of each zone, each counted in one query', async () => {
@@ -245,7 +246,7 @@ describe('The zones of the administrator (HU-19, HU-21, #373)', () => {
 describe('The vehicle types of the zones (HU-31)', () => {
     beforeEach(() => {
         // The session of the administrator (auth middleware)
-        jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, role: { name: 'admin' } });
+        jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'admin' } });
     });
 
     // Centro: 10 cars (6 free) and 4 motorcycles (1 free) that it accepts,
@@ -351,7 +352,7 @@ describe('The vehicle types of the zones (HU-31)', () => {
 describe('GET /api/zones/:id/spots (#373)', () => {
     test('no longer exists: its Occupied would not be true with spots by time range', async () => {
         // Arrange: the session of the administrator (auth middleware)
-        jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, role: { name: 'admin' } });
+        jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'admin' } });
         jest.spyOn(Zona, 'findByPk');
 
         // Act

@@ -5,6 +5,7 @@ const request = require('supertest');
 // never reach MySQL)
 const { Usuario, Zona, Reserva, ParkingSpot, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-16: cancelling a reservation: a paid one only before its entry time, one
 // that is not paid yet also after it (#316), but only while its 15 minutes to
@@ -56,7 +57,7 @@ beforeEach(() => {
     transaction = { LOCK: { UPDATE: 'UPDATE' }, commit: jest.fn(), rollback: jest.fn() };
     jest.spyOn(sequelize, 'transaction').mockResolvedValue(transaction);
     // The session of the user (auth middleware)
-    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, role: { name: 'user' } });
+    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'user' } });
 });
 
 afterEach(() => {

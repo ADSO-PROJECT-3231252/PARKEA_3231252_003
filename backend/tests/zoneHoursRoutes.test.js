@@ -6,6 +6,7 @@ const availability = require('../src/services/availability');
 // never reach MySQL)
 const { Usuario, Zona, ZoneSchedule, ZoneVehicleType, ParkingSpot, Reserva, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-29: POST and PUT /zones check the opening hours before touching the
 // database, and save them with the zone. The rules of each day are tested in
@@ -39,7 +40,7 @@ let deleteHours;
 
 beforeEach(() => {
     // The session of the admin (auth middleware)
-    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, role: { name: 'admin' } });
+    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'admin' } });
     startTransaction = jest.spyOn(sequelize, 'transaction').mockResolvedValue(transaction);
     saveHours = jest.spyOn(ZoneSchedule, 'bulkCreate').mockResolvedValue([]);
     deleteHours = jest.spyOn(ZoneSchedule, 'destroy').mockResolvedValue(0);

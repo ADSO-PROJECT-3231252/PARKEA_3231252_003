@@ -5,6 +5,7 @@ const request = require('supertest');
 // never reach MySQL)
 const { Usuario, Vehiculo, Reserva, Pago, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // #316: vehicles, reservations and payments belong to user accounts. An
 // administrator manages the system from its own screens, so these routes
@@ -52,7 +53,7 @@ beforeEach(() => {
     savedRole = 'admin';
     // The session of the account (auth middleware)
     jest.spyOn(Usuario, 'findByPk').mockImplementation(async () => (
-        { id: ACCOUNT_ID, isActive: true, passwordVersion: 0, role: { name: savedRole } }
+        { id: ACCOUNT_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: savedRole } }
     ));
     spies = DATABASE_SPIES.map(([model, method]) => jest.spyOn(model, method).mockRejectedValue(new Error('the route read the database')));
 });

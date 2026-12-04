@@ -6,6 +6,7 @@ const { Op } = require('sequelize');
 // never reach MySQL)
 const { Usuario, Vehiculo, Zona, ZoneSchedule, ZoneVehicleType, Reserva, Pago, ParkingSpot, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // The where of a reservation that holds its spot at `now`, the rule of the
 // availability service (#373): Active, or Pending with its 15 minutes running
@@ -90,7 +91,7 @@ beforeEach(() => {
     transaction = { LOCK: { UPDATE: 'UPDATE' }, commit: jest.fn(), rollback: jest.fn() };
     jest.spyOn(sequelize, 'transaction').mockResolvedValue(transaction);
     // The session (auth middleware) and the lock of the user
-    lockUser = jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, role: { name: 'user' } });
+    lockUser = jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'user' } });
     arrange();
 });
 
@@ -548,7 +549,7 @@ describe('Saving a new reservation (HU-14)', () => {
 
 describe('An account that an admin changed while the request waited (#348)', () => {
     // The session saw an active user; the locked read is the account as it is now
-    const session = { id: USER_ID, isActive: true, passwordVersion: 0, roleId: 'role-user', role: { name: 'user' } };
+    const session = { id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, roleId: 'role-user', role: { name: 'user' } };
 
     test.each([
         ['was deactivated', { isActive: false }, 'ACCOUNT_DEACTIVATED'],

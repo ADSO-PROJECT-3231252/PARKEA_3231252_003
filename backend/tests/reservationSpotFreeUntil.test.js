@@ -8,6 +8,7 @@ const { Op } = require('sequelize');
 const { Usuario, Zona, ZoneSchedule, Reserva } = require('../src/models');
 const availability = require('../src/services/availability');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // #375: the list and the detail of the reservations send `spotFreeUntil`:
 // until when the spot of a stay that can still be extended is free after its
@@ -58,7 +59,7 @@ let findOne;
 beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
     // The session of the user (auth middleware)
-    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, roleId: 'role-user', role: { name: 'user' } });
+    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, roleId: 'role-user', role: { name: 'user' } });
     findOne = jest.spyOn(Reserva, 'findOne');
 });
 
