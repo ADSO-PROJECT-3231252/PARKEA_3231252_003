@@ -5,7 +5,9 @@ Base URL: `http://localhost:3000/api`
 All protected endpoints require the header `Authorization: Bearer <token>`,
 obtained from `POST /auth/login` or `POST /auth/login-admin`. Tokens expire
 after 1 hour, and stop working as soon as the password of the account changes
-(from the profile or with a recovery link): they answer `403 INVALID_TOKEN`.
+(from the profile or with a recovery link): they answer `401 INVALID_TOKEN`,
+like a token that is not valid or has expired (#378). Only tokens signed with
+HS256 are accepted.
 
 In the Access column, **Authenticated** is any signed-in account, **User**
 only an account with the user role and **Admin** only an administrator. The
@@ -34,6 +36,10 @@ Request bodies are JSON of up to 100 kB. A body that is not valid JSON
 answers 400 `INVALID_JSON`, a larger one 413 `PAYLOAD_TOO_LARGE`, and an
 unsupported `Content-Encoding` or charset 415 `UNSUPPORTED_MEDIA_TYPE`.
 A route that does not exist answers 404 `ROUTE_NOT_FOUND`.
+
+An unexpected error answers 500 `INTERNAL_ERROR` ("Internal server error"),
+the same on every route. The server log gets its method, its path and the
+stack, never the query string or the body (#378).
 
 ---
 
@@ -231,7 +237,7 @@ reservation. It needs no session.
 | Method | Route | Access | Description |
 |---|---|---|---|
 | POST | `/reservations` | User | Reserve a spot, assigns one automatically (HU-14): a spot of the type of the vehicle, at the rate of that type, which the reservation keeps (HU-31). A zone that does not accept the type answers 409 `VEHICLE_TYPE_NOT_ACCEPTED` (see below). 30 min–24h duration, up to 48h in advance, no overlap per vehicle. With `openEnded: true` no `endTime` is needed: it is an open stay without an exit time (HU-27). The whole stay must fit the opening hours of the zone (HU-29, see below). A user with an unpaid balance gets 409 `PENDING_BALANCE`. A user can have at most 2 reservations in `Pending` at the same time: with 2, the next one answers 409 `TOO_MANY_PENDING_RESERVATIONS` until one is paid, cancelled or expires (#299) |
-| GET | `/reservations` | User | List my reservations, paginated (HU-18). Optional `?status=` filter and `?page=&limit=` (at most 100 per page). Each one has `spotVehicleType` (the type of its spot, HU-31), `holdExpiresAt` (until when a `Pending` one can be paid or cancelled, #347; `null` once it is paid), `openEnded`, `latestEndTime` (HU-29), `spotFreeUntil` (#375, see below), `amount` with `amountType` (`estimated`, `paid` or, for an open stay that is running, `so_far`) and `extensions` |
+| GET | `/reservations` | User | List my reservations, paginated (HU-18). Optional `?status=` filter: `All` or one of `Pending`, `Active`, `Finished`, `Cancelled`, `Expired`; another one answers 400 `VALIDATION_ERROR` (#378). Optional `?page=&limit=` (at most 100 per page). Each one has `spotVehicleType` (the type of its spot, HU-31), `holdExpiresAt` (until when a `Pending` one can be paid or cancelled, #347; `null` once it is paid), `openEnded`, `latestEndTime` (HU-29), `spotFreeUntil` (#375, see below), `amount` with `amountType` (`estimated`, `paid` or, for an open stay that is running, `so_far`) and `extensions` |
 | GET | `/reservations/:id` | User (owner) | Reservation confirmation details (HU-15), includes `spotVehicleType` (HU-31), `holdExpiresAt`, `latestEndTime` (HU-29), `spotFreeUntil` (#375, see below) and zone coordinates. The rate is the one the reservation keeps, `paymentSummary.hourlyRate`: the zone has none (HU-31). `paymentSummary` has `paidTotal` and `extensions` (HU-28); an open stay that has not ended returns `durationHours: null` and `endTime: null`, and its `paymentSummary.durationHours` is 1, the first hour it charges (HU-27 AC-03) |
 | PATCH | `/reservations/:id/cancel` | User (owner) | Cancel a reservation (HU-16). A `Pending` one (not paid) while its 15 minutes to pay last, even after its start time (#316); once they end it answers 400 `RESERVATION_EXPIRED` and changes nothing, like the payment, even if the job has not marked it `Expired` yet (#347). An `Expired` one answers the same. An `Active` one (paid) only before its start time, otherwise 409 `RESERVATION_ALREADY_STARTED` (#316). A `Cancelled` or `Finished` one answers 409 `RESERVATION_NOT_CANCELLABLE`. What was paid is marked Refunded, extensions included |
 | PATCH | `/reservations/:id/finish` | User (owner) | Finish an open stay when the user leaves (HU-27). Charges every started hour, subtracts what was paid and creates a pending balance if something is still owed. Optional `expectedHours` (the hours shown to the user): if another hour started meanwhile it answers 409 `STAY_AMOUNT_CHANGED` with the new amount |
@@ -329,8 +335,8 @@ reservation. It needs no session.
 
 | Method | Route | Access | Description |
 |---|---|---|---|
-| POST | `/payments/:reservationId` | User (owner) | Pay a pending reservation, simulated (HU-17). Card ending in `0002` simulates a decline. It can be paid until its 15 minutes to pay end, even if its start time has passed (#316); after that it answers 400 `RESERVATION_EXPIRED` (HU-26). An open stay pays only its first hour here (HU-27) |
-| POST | `/payments/:reservationId/balance` | User (owner) | Pay the balance a finished open stay still owes (HU-27). Same payment fields and test card; 400 `NO_PENDING_BALANCE` if nothing is owed |
+| POST | `/payments/:reservationId` | User (owner) | Pay a pending reservation, simulated (HU-17). Card ending in `0002` simulates a decline. It can be paid until its 15 minutes to pay end, even if its start time has passed (#316); after that it answers 400 `RESERVATION_EXPIRED` (HU-26). An open stay pays only its first hour here (HU-27). The reservation of another user answers 404 `RESERVATION_NOT_FOUND`, like one that does not exist (#378) |
+| POST | `/payments/:reservationId/balance` | User (owner) | Pay the balance a finished open stay still owes (HU-27). Same payment fields and test card; 400 `NO_PENDING_BALANCE` if nothing is owed, and 404 `RESERVATION_NOT_FOUND` for the reservation of another user (#378) |
 
 ## User profile
 
@@ -383,7 +389,7 @@ Every range ends at the moment of the request and starts at midnight
 
 | Method | Route | Access | Description |
 |---|---|---|---|
-| GET | `/health` | Public | Confirms the server is running |
+| GET | `/health` | Public | Confirms the server is running and the database answers: 200 `{ "status": "ok", "service": "PARKEA API" }`, or 503 `{ "status": "error", "service": "PARKEA API" }` while the database does not answer (#378) |
 
 ---
 
