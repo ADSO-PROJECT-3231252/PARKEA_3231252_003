@@ -392,9 +392,13 @@ async function obtenerConfirmacion(req, res, next) {
                     latitude: reserva.zone.latitude,
                     longitude: reserva.zone.longitude,
                 },
+                // #428: a bicycle has no plate (null) and may have the serial
+                // of its frame; its type lets the screens say "Sin placa"
                 vehicle: {
                     id: reserva.vehicle.id,
                     plate: reserva.vehicle.plate,
+                    vehicleType: reserva.vehicle.vehicleType,
+                    frameSerial: reserva.vehicle.frameSerial ?? null,
                     brand: reserva.vehicle.brand,
                     model: reserva.vehicle.model,
                     color: reserva.vehicle.color,
@@ -748,7 +752,8 @@ async function misReservas(req, res, next) {
             include: [
                 // HU-29: the hours of the zone give the latest exit time
                 { model: Zona, as: 'zone', attributes: ['id', 'name', 'address', 'open24h'], include: [CON_HORARIO] },
-                { model: Vehiculo, as: 'vehicle', paranoid: false, attributes: ['id', 'plate', 'brand', 'model', 'color'] },
+                // #428: with its type and its frame serial, since a bicycle has no plate
+                { model: Vehiculo, as: 'vehicle', paranoid: false, attributes: ['id', 'plate', 'vehicleType', 'frameSerial', 'brand', 'model', 'color'] },
                 { model: Pago, as: 'payments', attributes: ['amount', 'paymentStatus', 'type'] },
                 CON_TIPO_DE_CUPO,
             ],
