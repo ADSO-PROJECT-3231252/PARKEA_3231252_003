@@ -91,7 +91,6 @@ const errorMessages = {
     // Payments
     INVALID_PAYMENT_METHOD: 'Método de pago inválido',
     CARD_DIGITS_REQUIRED: 'Ingresa los últimos 4 dígitos de la tarjeta',
-    RESERVATION_NOT_OWNED: 'Esta reserva no te pertenece',
     RESERVATION_NOT_PENDING: 'Esta reserva no está pendiente de pago',
     PAYMENT_ALREADY_EXISTS: 'Esta reserva ya tiene un pago registrado',
     PAYMENT_DECLINED: 'Pago rechazado. Intenta con otro método de pago',
