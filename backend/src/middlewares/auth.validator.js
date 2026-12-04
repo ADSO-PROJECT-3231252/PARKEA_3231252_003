@@ -1,4 +1,5 @@
 const { body, validationResult } = require('express-validator');
+const { requireAllowedName } = require('./allowedName');
 const ErrorCodes = require('../constants/errorCodes');
 const { isTextOrMissing } = require('../utils/validation');
 const { normalizeName, isValidName, isValidPhone } = require('../utils/personRules');
@@ -59,6 +60,7 @@ const registerPassword = body('password')
     .matches(/[^A-Za-z0-9]/).withMessage('Password must include a special character');
 
 const validateRegister = [
+    requireAllowedName,
     body('fullName')
         .custom(isTextOrMissing).withMessage('Full name must be text').bail()
         .customSanitizer(normalizeName)
