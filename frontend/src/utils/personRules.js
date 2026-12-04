@@ -39,6 +39,15 @@ export function isValidName(value) {
     return length >= NAME_MIN_LENGTH && length <= NAME_MAX_LENGTH && NAME_PATTERN.test(name) && !INVISIBLE.test(name);
 }
 
+// Some digits can disguise a word. In that case the API chooses between
+// NAME_NOT_ALLOWED and the ordinary format error, using the original input.
+export function canSubmitName(value) {
+    if (isValidName(value)) return true;
+    const name = normalizeName(value);
+    return typeof name === 'string' && /[0134]/.test(name) && /\p{L}/u.test(name)
+        && isValidName(name.replace(/[0134]/g, 'a'));
+}
+
 export function isValidPhone(value) {
     return typeof value === 'string' && PHONE_PATTERN.test(value.trim());
 }
