@@ -81,6 +81,8 @@ describe('The focus stays when a form gets an error from the API (#311)', () => 
         await user.paste('Clave123*');
         await user.click(field('phone'));
         await user.paste('3001234567');
+        // #376: the checkbox of the terms is required
+        await user.click(screen.getByRole('checkbox', { name: /Leí y acepto/ }));
         const button = screen.getByRole('button', { name: 'Crear cuenta' });
         button.focus();
 

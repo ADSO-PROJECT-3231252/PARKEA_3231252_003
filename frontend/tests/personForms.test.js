@@ -34,6 +34,8 @@ describe('Registration: full name and phone (#312)', () => {
         await user.click(field('confirmPassword'));
         await user.paste('Clave123*');
         await user.type(field('phone'), phone);
+        // #376: the checkbox of the terms is required
+        await user.click(screen.getByRole('checkbox', { name: /Leí y acepto/ }));
     }
 
     beforeEach(() => {

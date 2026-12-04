@@ -1,8 +1,12 @@
 import { Outlet } from 'react-router-dom';
 import Header from './Header';
 import Footer from './Footer';
+import TermsGate from './TermsGate';
+import TermsCheck from './TermsCheck';
+import { useAuth } from '../hooks/useAuth';
 
 export default function Layout() {
+    const { user } = useAuth();
     return (
         <div className="flex min-h-screen flex-col">
             {/* #311 (WCAG 2.4.1): the first thing the Tab key reaches. It is only
@@ -16,7 +20,12 @@ export default function Layout() {
             <Header />
             {/* tabIndex -1: the link above can put the focus here */}
             <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-                <Outlet />
+                {/* #376: an account without the current terms sees them in place
+                    of the page; a session saved before the terms asks first
+                    (TermsCheck). The key starts them again for another account. */}
+                {user && user.termsAccepted === false && <TermsGate key={user.id} />}
+                {user && user.termsAccepted === undefined && <TermsCheck key={user.id} />}
+                {(!user || user.termsAccepted === true) && <Outlet />}
             </main>
             <footer>
                 <Footer />

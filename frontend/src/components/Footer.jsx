@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
@@ -27,6 +28,11 @@ export default function Footer() {
                     <span>Sistema de Reservas de Parqueo Urbano</span>
                     <Separator />
                     <span>Colombia</span>
+                    <Separator />
+                    {/* #376 */}
+                    <Link to="/terminos" className="underline hover:text-parkea-700">
+                        Términos y política de datos
+                    </Link>
                 </p>
                 {isAdmin && (
                     <p className="flex items-center gap-1.5 whitespace-nowrap">

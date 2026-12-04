@@ -2,6 +2,7 @@ import axios from 'axios';
 import { API_URL } from '../config';
 import { saveExpiredSessionReturn } from '../utils/expiredSessionReturn';
 import { readSavedSession } from '../utils/session';
+import { TERMS_REQUIRED_EVENT } from '../utils/termsEvent';
 import { startRequest, settleRequest } from './slowRequests';
 
 const api = axios.create({
@@ -33,6 +34,7 @@ api.interceptors.request.use((config) => {
 // the same time; only the first one redirects, because setting location.href
 // again while the first redirect is in progress can cancel it.
 let redirecting = false;
+
 export function endSession(reason) {
     // #307: the account whose session ends, read before it is cleared
     const userId = readSavedSession()?.id;
@@ -68,6 +70,11 @@ api.interceptors.response.use(
                 FORBIDDEN_ROLE: 'roleChanged',
             };
             endSession(reasons[code] || 'expired');
+        }
+        // #376: the session goes on, but the app shows the terms before
+        // anything else, instead of ending it
+        if (hadSession && code === 'TERMS_NOT_ACCEPTED') {
+            window.dispatchEvent(new Event(TERMS_REQUIRED_EVENT));
         }
         return Promise.reject(error);
     }

@@ -8,6 +8,8 @@ import carImage from '../assets/car_register.webp';
 import DecorativeImage from '../components/DecorativeImage';
 import { Eye, EyeOff } from 'lucide-react';
 import { translateError } from '../utils/errorMessages';
+import TermsConsent from '../components/TermsConsent';
+import { TERMS_CONSENT_MESSAGES, TERMS_VERSION } from '../constants/terms';
 
 const DOCUMENT_TYPES = [
     { value: 'CC', label: 'CC' },
@@ -35,6 +37,7 @@ const SERVER_FIELD_MESSAGES = {
     password: PASSWORD_MESSAGE,
     confirmPassword: 'Las contraseñas no coinciden.',
     phone: PHONE_RULE_MESSAGE,
+    ...TERMS_CONSENT_MESSAGES,
 };
 
 const EMAIL_TAKEN = translateError('EMAIL_ALREADY_REGISTERED');
@@ -49,6 +52,8 @@ export default function Register() {
         confirmPassword: '',
         phone: '',
     });
+    // #376: the checkboxes of the terms, unchecked until the person checks them
+    const [consent, setConsent] = useState({ acceptTerms: false, guardianConsent: false });
     const [errors, setErrors] = useState({});
     const [serverError, setServerError] = useState('');
     const [loading, setLoading] = useState(false);
@@ -59,6 +64,13 @@ export default function Register() {
 
     const handleChange = (e) => {
         const { name, value } = e.target;
+        // #376: between TI and another document the checkboxes declare
+        // something else (being of age, or the authorization of the legal
+        // representative), so they are unchecked again: a box is never left
+        // checked with a text the person did not read
+        if (name === 'documentType' && (value === 'TI') !== (form.documentType === 'TI')) {
+            setConsent({ acceptTerms: false, guardianConsent: false });
+        }
         setForm((prev) => ({ ...prev, [name]: value }));
         // The field's error goes away as soon as the user starts correcting it.
         // Everything is validated again on submit.
@@ -69,6 +81,20 @@ export default function Register() {
             return next;
         });
     };
+
+    const handleConsent = (name, checked) => {
+        setConsent((prev) => ({ ...prev, [name]: checked }));
+        setErrors((prev) => {
+            if (!prev[name]) return prev;
+            const next = { ...prev };
+            delete next[name];
+            return next;
+        });
+    };
+
+    // #376: a person with TI is a minor, who also declares the authorization
+    // of the legal representative
+    const minor = form.documentType === 'TI';
 
     const validate = () => {
         const newErrors = {};
@@ -109,6 +135,13 @@ export default function Register() {
             newErrors.phone = PHONE_RULE_MESSAGE;
         }
 
+        if (!consent.acceptTerms) {
+            newErrors.acceptTerms = TERMS_CONSENT_MESSAGES.acceptTerms;
+        }
+        if (minor && !consent.guardianConsent) {
+            newErrors.guardianConsent = TERMS_CONSENT_MESSAGES.guardianConsent;
+        }
+
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
     };
@@ -130,6 +163,11 @@ export default function Register() {
                 phone: normalizePhone(form.phone),
                 password: form.password,
                 confirmPassword: form.confirmPassword,
+                // #376: the version this page shows, so the API knows which
+                // text was accepted
+                acceptTerms: consent.acceptTerms,
+                termsVersion: TERMS_VERSION,
+                ...(minor && { guardianConsent: consent.guardianConsent }),
             });
             // HU-30 (AC-01): the account is not verified yet, so the next
             // screen asks to open the email instead of signing in
@@ -398,6 +436,8 @@ export default function Register() {
                                 </p>
                             )}
                         </div>
+
+                        <TermsConsent minor={minor} values={consent} onChange={handleConsent} errors={errors} />
 
                         <button
                             type="submit"
