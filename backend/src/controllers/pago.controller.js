@@ -41,14 +41,13 @@ const crearPago = async (req, res, next) => {
       return res.status(403).json({ code: ErrorCodes.FORBIDDEN_ROLE, message: 'You do not have permission for this action' });
     }
 
+    // #378: the reservation of another user gets the same 404 as
+    // one that does not exist, like in reservations and vehicles, so the
+    // answer never confirms that an id exists
     const reserva = await Reserva.findByPk(reservationId, { transaction: t, lock: t.LOCK.UPDATE });
-    if (!reserva) {
+    if (!reserva || reserva.userId !== usuarioId) {
       await t.rollback();
       return res.status(404).json({ code: ErrorCodes.RESERVATION_NOT_FOUND, message: 'Reservation not found' });
-    }
-    if (reserva.userId !== usuarioId) {
-      await t.rollback();
-      return res.status(403).json({ code: ErrorCodes.RESERVATION_NOT_OWNED, message: 'This reservation does not belong to you' });
     }
     // #373: the zone is locked after the reservation, like in ampliar, so a
     // new reservation or a lower capacity of the zone waits until this payment
@@ -123,14 +122,13 @@ const pagarSaldo = async (req, res, next) => {
   try {
     // Locked so that two payments of the same balance at the same time
     // cannot both be approved
+    // #378: the reservation of another user gets the same 404 as
+    // one that does not exist, like in reservations and vehicles, so the
+    // answer never confirms that an id exists
     const reserva = await Reserva.findByPk(reservationId, { transaction: t, lock: t.LOCK.UPDATE });
-    if (!reserva) {
+    if (!reserva || reserva.userId !== usuarioId) {
       await t.rollback();
       return res.status(404).json({ code: ErrorCodes.RESERVATION_NOT_FOUND, message: 'Reservation not found' });
-    }
-    if (reserva.userId !== usuarioId) {
-      await t.rollback();
-      return res.status(403).json({ code: ErrorCodes.RESERVATION_NOT_OWNED, message: 'This reservation does not belong to you' });
     }
 
     const saldo = await Pago.findOne({
