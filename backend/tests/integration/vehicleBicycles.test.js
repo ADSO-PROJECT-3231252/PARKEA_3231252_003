@@ -27,9 +27,10 @@ describe('Bicycles on MySQL (#428)', () => {
 
         // Assert
         expect([first.status, second.status]).toEqual([201, 201]);
-        const saved = await Vehiculo.findAll({ where: { userId: owner.usuario.id, vehicleType: 'bicycle' }, order: [['created_at', 'ASC']] });
+        // Each one by its id: created_at keeps only seconds, so both can have the same
+        const saved = [await Vehiculo.findByPk(first.body.vehicle.id), await Vehiculo.findByPk(second.body.vehicle.id)];
         expect(saved.map((bicycle) => bicycle.plate)).toEqual([null, null]);
-        expect(saved[1].frameSerial).toBe(second.body.vehicle.frameSerial);
+        expect(saved.map((bicycle) => bicycle.frameSerial)).toEqual([null, second.body.vehicle.frameSerial]);
         expect(second.body.vehicle.frameSerial).toMatch(/^WTU-[0-9A-F]{8}$/);
     });
 
