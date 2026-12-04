@@ -7,7 +7,7 @@ const { firstPaymentAmount } = require('../utils/stayPricing');
 const { safeRollback } = require('../utils/transaction');
 
 // POST /api/payments/:reservationId
-const crearPago = async (req, res) => {
+const crearPago = async (req, res, next) => {
   const { reservationId } = req.params;
   const { paymentMethod, cardLastFour } = req.body; // 'card' | 'pse', last 4 if card
   const usuarioId = req.usuario.id;
@@ -103,13 +103,13 @@ const crearPago = async (req, res) => {
     return res.status(201).json({ message: 'Payment approved', payment: pago });
   } catch (error) {
     await safeRollback(t);
-    console.error('Error creating payment:', error);
-    return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Internal error processing the payment' });
+    // #378: the central handler logs it with the method and the path
+    return next(error);
   }
 };
 
 // POST /api/payments/:reservationId/balance — pay what an open stay still owes (HU-27, AC-07, AC-11)
-const pagarSaldo = async (req, res) => {
+const pagarSaldo = async (req, res, next) => {
   const { reservationId } = req.params;
   const { paymentMethod, cardLastFour } = req.body;
   const usuarioId = req.usuario.id;
@@ -159,8 +159,7 @@ const pagarSaldo = async (req, res) => {
     return res.status(200).json({ message: 'Balance paid', payment: saldo });
   } catch (error) {
     await safeRollback(t);
-    console.error('Error paying the balance:', error);
-    return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Internal error processing the payment' });
+    return next(error);
   }
 };
 

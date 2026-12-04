@@ -54,8 +54,8 @@ function checkSession(req, res, next, { terms }) {
             req.usuario = { ...payload, rol: usuario.role.name, roleId: usuario.roleId, documentType: usuario.documentType };
             next();
         } catch (error) {
-            console.error('Error checking the session:', error);
-            return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Internal server error' });
+            // #378: the central handler logs it with the method and the path
+            return next(error);
         }
     });
 }

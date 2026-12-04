@@ -106,7 +106,10 @@ app.use((err, req, res, next) => {
         // line is built as Node builds it, so it is not written twice.
         const stack = String(err.stack);
         const header = err.message ? `${err.name}: ${err.message}` : String(err.name);
-        console.error(stack.startsWith(header) ? stack : `${header}\n${stack}`);
+        // #378: the first line says where it happened. Only the
+        // method and the path: the query string and the body are never
+        // logged, as they can carry tokens or personal data.
+        console.error(`${req.method} ${req.path}\n${stack.startsWith(header) ? stack : `${header}\n${stack}`}`);
         return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Internal server error' });
     }
 
