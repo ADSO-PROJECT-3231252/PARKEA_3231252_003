@@ -142,7 +142,7 @@ PARKEA_3231252_003/
 │   │   ├── 📁 jobs/          # Background jobs (reservation expiration and finalization)
 │   │   ├── 📁 middlewares/   # Auth, attempt limits (rateLimit.js) and express-validator rules (*.validator.js)
 │   │   ├── 📁 migrations/    # 38 Sequelize migrations: they create the database
-│   │   ├── 📁 models/        # Sequelize models (11 tables)
+│   │   ├── 📁 models/        # Sequelize models (12 tables)
 │   │   ├── 📁 routes/        # API route definitions
 │   │   ├── 📁 seeders/       # Demo data: roles, zones and the primary administrator
 │   │   ├── 📁 services/      # Rules shared by controllers (availability.js: the free spots of a zone for some hours)
@@ -180,7 +180,7 @@ PARKEA_3231252_003/
 │   └── vite.config.js
 │
 ├── 📁 database/
-│   ├── schema.sql            # Readable reference of the database design (11 tables)
+│   ├── schema.sql            # Readable reference of the database design (12 tables)
 │   └── README.md
 │
 ├── 📁 docs/
