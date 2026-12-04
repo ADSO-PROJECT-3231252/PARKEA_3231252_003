@@ -37,12 +37,12 @@ describe('The vehicle types of a zone (HU-31)', () => {
     });
 
     test.each([
-        ['a type that does not exist', 'bicycle'],
+        ['a type that does not exist', 'quadricycle'],
         ['a type with capitals', 'Car'],
         ['the name in Spanish', 'carro'],
         ['no type', undefined],
     ])('%s is not valid', (_case, vehicleType) => {
-        expect(errorOf({ vehicleType })).toEqual([{ path: 'vehicleTypes[0].vehicleType', msg: 'vehicleType must be one of car, motorcycle, truck' }]);
+        expect(errorOf({ vehicleType })).toEqual([{ path: 'vehicleTypes[0].vehicleType', msg: 'vehicleType must be one of car, motorcycle, bicycle, tricycle, truck' }]);
     });
 
     test('a type that is repeated has the error on its second item', () => {

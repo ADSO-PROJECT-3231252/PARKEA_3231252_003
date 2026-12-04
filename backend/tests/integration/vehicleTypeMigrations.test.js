@@ -14,6 +14,9 @@ const { testDatabaseUrl, sequelizeCli } = require('./globalSetup');
 const BEFORE_HU31 = '20261123100200-require-api-required-columns.js';
 const FIRST_OF_HU31 = '20261124100000-create-zone-vehicle-types.js';
 const CASCADE = '20261124100150-remove-spots-with-their-zone-type.js';
+// The last one of HU-31. Later migrations (#428) have tests of their own, so
+// these tests migrate only up to it, and "undo one" is always one of HU-31.
+const LAST_OF_HU31 = '20261124100200-remove-zone-total-slots-and-hourly-rate.js';
 const UNDO_ONE = 'db:migrate:undo';
 
 // The foreign key of a spot to the type of its zone, as MySQL writes it
@@ -97,7 +100,7 @@ describe('The migrations of the vehicle types on a database with data (HU-31, AC
 
     test('every zone gets the car type with its spots and its rate, every spot becomes a car spot with its number, and the zones lose their spots and rate', async () => {
         // Act
-        sequelizeCli('db:migrate', URL_);
+        sequelizeCli('db:migrate', URL_, ['--to', LAST_OF_HU31]);
         after = { schema: await schema(), types: await rows('SELECT zone_id, vehicle_type, total_slots, hourly_rate, is_accepting FROM zone_vehicle_types ORDER BY zone_id') };
 
         // Assert
@@ -141,7 +144,7 @@ describe('The migrations of the vehicle types on a database with data (HU-31, AC
 
     test('doing them again gives the same schema and the same types', async () => {
         // Act
-        sequelizeCli('db:migrate', URL_);
+        sequelizeCli('db:migrate', URL_, ['--to', LAST_OF_HU31]);
 
         // Assert
         expect(await schema()).toEqual(after.schema);
@@ -197,13 +200,13 @@ describe('The migrations of the vehicle types on a database with data (HU-31, AC
         const schemaBefore = await schema();
 
         // Act + Assert
-        expect(() => sequelizeCli('db:migrate', URL_)).toThrow('1 zone(s) have no vehicle type in zone_vehicle_types');
+        expect(() => sequelizeCli('db:migrate', URL_, ['--to', LAST_OF_HU31])).toThrow('1 zone(s) have no vehicle type in zone_vehicle_types');
         expect(await schema()).toEqual(schemaBefore);
         expect(await zoneSpotsAndRates()).toHaveLength(3);
 
         // Without that zone it can be done
         await run("DELETE FROM zones WHERE id = '10000000-0000-4000-8000-00000000000c'");
-        sequelizeCli('db:migrate', URL_);
+        sequelizeCli('db:migrate', URL_, ['--to', LAST_OF_HU31]);
         expect(await schema()).toEqual(after.schema);
     }, 120000);
 

@@ -1,5 +1,6 @@
 'use strict';
 const { Model } = require('sequelize');
+const { VEHICLE_TYPES } = require('../constants/vehicleTypes');
 
 module.exports = (sequelize, DataTypes) => {
   class Vehiculo extends Model {
@@ -23,10 +24,12 @@ module.exports = (sequelize, DataTypes) => {
       // reused. `plate` itself has no DB-level unique index anymore.
     },
     vehicleType: {
-      type: DataTypes.ENUM('car', 'motorcycle', 'truck'),
+      type: DataTypes.ENUM(...VEHICLE_TYPES),
       allowNull: false,
       defaultValue: 'car',
       field: 'vehicle_type',
+      // Sequelize does not check the values of an ENUM by itself
+      validate: { isIn: [VEHICLE_TYPES] },
     },
     brand: {
       type: DataTypes.STRING(50),

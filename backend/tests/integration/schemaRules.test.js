@@ -263,7 +263,7 @@ describe('The vehicle types of the zones and of the spots in the database (HU-31
     });
 
     test('a type that does not exist fails', async () => {
-        expect(await addType('bicycle')).toBe(NOT_A_VALUE_OF_THE_ENUM);
+        expect(await addType('quadricycle')).toBe(NOT_A_VALUE_OF_THE_ENUM);
     });
 
     test('a type of a zone that does not exist fails', async () => {

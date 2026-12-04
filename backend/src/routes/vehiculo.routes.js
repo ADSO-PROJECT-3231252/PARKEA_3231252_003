@@ -5,6 +5,7 @@ const vehiculoController = require('../controllers/vehiculo.controller');
 const { isTextOrMissing } = require('../utils/validation');
 const { normalizeVehicleText, isValidVehicleText } = require('../utils/vehicleRules');
 const { normalizePlate } = require('../utils/plateRules');
+const { VEHICLE_TYPES } = require('../constants/vehicleTypes');
 
 // #316: vehicles belong to user accounts; an administrator gets 403 FORBIDDEN_ROLE
 const soloUsuarios = [verificarToken, verificarRol('user')];
@@ -13,7 +14,7 @@ const validarCamposVehiculo = [
     body('vehicleType')
         .custom(isTextOrMissing).withMessage('Vehicle type must be text').bail()
         .notEmpty().withMessage('Vehicle type is required')
-        .isIn(['car', 'motorcycle', 'truck']).withMessage('Invalid vehicle type'),
+        .isIn(VEHICLE_TYPES).withMessage('Invalid vehicle type'),
     body('brand')
         .custom(isTextOrMissing).withMessage('Brand must be text').bail()
         .trim()

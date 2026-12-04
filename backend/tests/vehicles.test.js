@@ -274,6 +274,18 @@ describe('Registering a vehicle (HU-10)', () => {
         expect(createVehicle).not.toHaveBeenCalled();
     });
 
+    // #428: bicycle and tricycle are types now. Their plate rules come in the
+    // next commits of #428, so for now a car plate does not match them.
+    test.each(['bicycle', 'tricycle'])('the type %s exists, so only its plate is checked (#428)', async (vehicleType) => {
+        // Act
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType });
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('INVALID_PLATE_FORMAT');
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
     // #234: the brand, the model and the color only have letters, numbers,
     // spaces, hyphens and periods
     test.each([

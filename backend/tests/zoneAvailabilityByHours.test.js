@@ -168,7 +168,7 @@ describe('The vehicle type of the question (HU-31)', () => {
 
     test.each([
         ['without vehicleType', { vehicleType: undefined }],
-        ['with a type that does not exist', { vehicleType: 'bicycle' }],
+        ['with a type that does not exist', { vehicleType: 'quadricycle' }],
         ['with an empty type', { vehicleType: '' }],
         ['with a type in capitals', { vehicleType: 'CAR' }],
     ])('%s it answers 400 VALIDATION_ERROR and reads nothing', async (_case, query) => {
@@ -177,7 +177,7 @@ describe('The vehicle type of the question (HU-31)', () => {
 
         // Assert
         expect(res.status).toBe(400);
-        expect(res.body).toEqual({ code: 'VALIDATION_ERROR', message: 'vehicleType must be one of car, motorcycle, truck' });
+        expect(res.body).toEqual({ code: 'VALIDATION_ERROR', message: 'vehicleType must be one of car, motorcycle, bicycle, tricycle, truck' });
         expect(readZone).not.toHaveBeenCalled();
     });
 
