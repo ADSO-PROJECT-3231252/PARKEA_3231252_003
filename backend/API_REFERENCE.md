@@ -71,12 +71,41 @@ counted only per network, so everyone on that network shares their count
 
 | Method | Route | Access | Description |
 |---|---|---|---|
-| POST | `/vehicles` | User | Register a vehicle (HU-10). First vehicle is auto-set as default. The plate is saved without spaces, hyphens or periods and in capital letters ("ght 42" is `GHT42`). Cars and trucks: 3 letters and 3 digits (`GHT421`). Motorcycles: 3 letters, 2 digits and a letter (`GHT42D`), or no final letter in the old plates (`GHT42`, #427). Another format answers 400 `INVALID_PLATE_FORMAT`. Brand, model and color (up to 50, 50 and 30 characters) only accept letters, numbers, spaces, hyphens and periods, with at least one letter or number. The text is checked as it was typed, then saved normalized. A user can have at most 5 active vehicles (a deleted one does not count): with 5, the next one answers 409 `VEHICLE_LIMIT_REACHED` (#299) |
-| GET | `/vehicles` | User | List my vehicles (HU-11). Default vehicle always first |
+| POST | `/vehicles` | User | Register a vehicle (HU-10). First vehicle is auto-set as default. `vehicleType` is one of `car`, `motorcycle`, `bicycle`, `tricycle` (motocarro) and `truck` (#428, see below). The plate is saved without spaces, hyphens or periods and in capital letters ("ght 42" is `GHT42`). Cars and trucks: 3 letters and 3 digits (`GHT421`). Motorcycles: 3 letters, 2 digits and a letter (`GHT42D`), or no final letter in the old plates (`GHT42`, #427). Motocarros: 3 digits and 3 letters (`123ABC`, #428). Another format answers 400 `INVALID_PLATE_FORMAT`. A bicycle has no plate, needs a `visualDescription` and may have a `frameSerial` (#428, see below). Brand, model and color (up to 50, 50 and 30 characters) only accept letters, numbers, spaces, hyphens and periods, with at least one letter or number. The text is checked as it was typed, then saved normalized. A user can have at most 5 active vehicles (a deleted one does not count): with 5, the next one answers 409 `VEHICLE_LIMIT_REACHED` (#299) |
+| GET | `/vehicles` | User | List my vehicles (HU-11). Default vehicle always first. Every vehicle has `frameSerial` (`null` except for a bicycle that has one), and the `plate` of a bicycle is `null` (#428) |
 | GET | `/vehicles/:id` | User (owner) | Single vehicle detail, used to prefill the edit form |
-| PUT | `/vehicles/:id` | User (owner) | Edit a vehicle (HU-12). Plate is never editable. Brand, model and color follow the same rules as when registering, so a vehicle saved with other characters answers 400 until that field is corrected. Its `vehicleType` cannot change while it has a `Pending` or `Active` reservation, which has a spot of that type: 409 `VEHICLE_HAS_ACTIVE_RESERVATION` (HU-31); its other data can |
+| PUT | `/vehicles/:id` | User (owner) | Edit a vehicle (HU-12). Plate is never editable. Brand, model and color follow the same rules as when registering, so a vehicle saved with other characters answers 400 until that field is corrected. Its `vehicleType` cannot change while it has a `Pending` or `Active` reservation, which has a spot of that type: 409 `VEHICLE_HAS_ACTIVE_RESERVATION` (HU-31); its other data can. A vehicle cannot become a bicycle, or a bicycle another type: 400 `VALIDATION_ERROR` on `vehicleType`, checked before the plate (#428, until #429 locks the type). Between the other types, a plate that does not match the new type answers 400 `INVALID_PLATE_FORMAT`, so in practice only car and truck can be swapped. A bicycle keeps its `visualDescription` required, and its `frameSerial` can be added, changed or removed (see below) |
 | PATCH | `/vehicles/:id/default` | User (owner) | Set this vehicle as the default one |
 | DELETE | `/vehicles/:id` | User (owner) | Soft-delete a vehicle (HU-13). Blocked if it has a Pending/Active reservation |
+
+### Bicycles and motocarros (#428)
+
+The vehicle types, in the order of every screen, are `car` (Carro),
+`motorcycle` (Moto), `bicycle` (Bicicleta), `tricycle` (Motocarro) and
+`truck` (Vehículo pesado: trucks, buses, busetas and dump trucks).
+
+- A bicycle has no plate. Sent with one, it answers 400 `VALIDATION_ERROR`
+  on `plate`; an empty or `null` plate is no plate. It is saved and sent
+  as `plate: null`. Every other type still needs its plate.
+- Without a plate, the `visualDescription` is how the attendant recognises
+  a bicycle: without one (missing, `null`, empty or only spaces) it
+  answers 400 `VALIDATION_ERROR` on `visualDescription`, when registering
+  and when editing.
+- `frameSerial` is the optional serial number of the frame of a bicycle.
+  It is saved without spaces and in capital letters, and keeps its
+  hyphens (" wtu 123-x " is `WTU123-X`): letters, numbers and hyphens, with
+  at least one letter or number, up to 30 characters. Otherwise it answers
+  400 `VALIDATION_ERROR` on `frameSerial`, and so does a serial sent for
+  another type. Empty or `null` is no serial. In `PUT`, a serial that is
+  not sent is kept, and an empty one removes it.
+- A serial is unique among the vehicles that are not deleted, like the
+  plate: a repeated one answers 409 `FRAME_SERIAL_ALREADY_REGISTERED`, also
+  when two requests send it at the same moment (unique index
+  `vehicles_frame_serial_active_unique`). It can be used again once its
+  bicycle is deleted.
+- In the database, two checks keep these rules even for a row written by
+  hand: `vehicles_plate_unless_bicycle` (no plate only for a bicycle) and
+  `vehicles_frame_serial_only_bicycle`.
 
 ## Zones
 
@@ -119,7 +148,8 @@ opens, in Colombia time; a day that is not in the list is closed:
 
 ### Vehicle types (HU-31)
 
-A zone accepts one or more vehicle types (`car`, `motorcycle`, `truck`),
+A zone accepts one or more vehicle types (`car`, `motorcycle`, `bicycle`,
+`tricycle`, `truck`; the bicycles and motocarros came with #428),
 each with its own spots and its own hourly rate. The zone has no spots or
 rate of its own: its `totalSlots` is the sum of the types it accepts. The
 body of `POST` and `PUT /zones` has one item for each type the zone
@@ -152,7 +182,7 @@ accepts:
 - Zones created before HU-31 accept cars, with their spots and their rate.
 
 Every zone the API sends has `vehicleTypes`, in the order car, motorcycle,
-truck, with only the types it accepts:
+bicycle, tricycle, truck, with only the types it accepts:
 
 ```json
 {
@@ -231,8 +261,8 @@ reservation. It needs no session.
 | Method | Route | Access | Description |
 |---|---|---|---|
 | POST | `/reservations` | User | Reserve a spot, assigns one automatically (HU-14): a spot of the type of the vehicle, at the rate of that type, which the reservation keeps (HU-31). A zone that does not accept the type answers 409 `VEHICLE_TYPE_NOT_ACCEPTED` (see below). 30 min–24h duration, up to 48h in advance, no overlap per vehicle. With `openEnded: true` no `endTime` is needed: it is an open stay without an exit time (HU-27). The whole stay must fit the opening hours of the zone (HU-29, see below). A user with an unpaid balance gets 409 `PENDING_BALANCE`. A user can have at most 2 reservations in `Pending` at the same time: with 2, the next one answers 409 `TOO_MANY_PENDING_RESERVATIONS` until one is paid, cancelled or expires (#299) |
-| GET | `/reservations` | User | List my reservations, paginated (HU-18). Optional `?status=` filter and `?page=&limit=` (at most 100 per page). Each one has `spotVehicleType` (the type of its spot, HU-31), `holdExpiresAt` (until when a `Pending` one can be paid or cancelled, #347; `null` once it is paid), `openEnded`, `latestEndTime` (HU-29), `spotFreeUntil` (#375, see below), `amount` with `amountType` (`estimated`, `paid` or, for an open stay that is running, `so_far`) and `extensions` |
-| GET | `/reservations/:id` | User (owner) | Reservation confirmation details (HU-15), includes `spotVehicleType` (HU-31), `holdExpiresAt`, `latestEndTime` (HU-29), `spotFreeUntil` (#375, see below) and zone coordinates. The rate is the one the reservation keeps, `paymentSummary.hourlyRate`: the zone has none (HU-31). `paymentSummary` has `paidTotal` and `extensions` (HU-28); an open stay that has not ended returns `durationHours: null` and `endTime: null`, and its `paymentSummary.durationHours` is 1, the first hour it charges (HU-27 AC-03) |
+| GET | `/reservations` | User | List my reservations, paginated (HU-18). Optional `?status=` filter and `?page=&limit=` (at most 100 per page). Each one has `spotVehicleType` (the type of its spot, HU-31), its `vehicle` with `plate` (`null` for a bicycle), `vehicleType` and `frameSerial` (#428), `holdExpiresAt` (until when a `Pending` one can be paid or cancelled, #347; `null` once it is paid), `openEnded`, `latestEndTime` (HU-29), `spotFreeUntil` (#375, see below), `amount` with `amountType` (`estimated`, `paid` or, for an open stay that is running, `so_far`) and `extensions` |
+| GET | `/reservations/:id` | User (owner) | Reservation confirmation details (HU-15), includes `spotVehicleType` (HU-31), its `vehicle` with `plate` (`null` for a bicycle), `vehicleType` and `frameSerial` (#428), `holdExpiresAt`, `latestEndTime` (HU-29), `spotFreeUntil` (#375, see below) and zone coordinates. The rate is the one the reservation keeps, `paymentSummary.hourlyRate`: the zone has none (HU-31). `paymentSummary` has `paidTotal` and `extensions` (HU-28); an open stay that has not ended returns `durationHours: null` and `endTime: null`, and its `paymentSummary.durationHours` is 1, the first hour it charges (HU-27 AC-03) |
 | PATCH | `/reservations/:id/cancel` | User (owner) | Cancel a reservation (HU-16). A `Pending` one (not paid) while its 15 minutes to pay last, even after its start time (#316); once they end it answers 400 `RESERVATION_EXPIRED` and changes nothing, like the payment, even if the job has not marked it `Expired` yet (#347). An `Expired` one answers the same. An `Active` one (paid) only before its start time, otherwise 409 `RESERVATION_ALREADY_STARTED` (#316). A `Cancelled` or `Finished` one answers 409 `RESERVATION_NOT_CANCELLABLE`. What was paid is marked Refunded, extensions included |
 | PATCH | `/reservations/:id/finish` | User (owner) | Finish an open stay when the user leaves (HU-27). Charges every started hour, subtracts what was paid and creates a pending balance if something is still owed. Optional `expectedHours` (the hours shown to the user): if another hour started meanwhile it answers 409 `STAY_AMOUNT_CHANGED` with the new amount |
 | PATCH | `/reservations/:id/extend` | User (owner) | Extend a paid stay that has not ended (HU-28). `{ fromEndTime, newEndTime, paymentMethod, cardLastFour }` pays the added time now; `{ fromEndTime, openEnded: true }` turns it into an open stay, paid when it ends. Never more than 24 hours from the entry, nor past the closing time of the zone (HU-29). If the exit time changed in another tab it answers 409 `RESERVATION_CHANGED`. A stay never changes spot: if another reservation holds it in the added time, it answers 409 `SPOT_RESERVED_LATER` with `freeUntil` (#373) |
@@ -241,8 +271,8 @@ reservation. It needs no session.
 
 - The zone must accept the type of the vehicle (a type turned off does
   not). Otherwise it answers 409 `VEHICLE_TYPE_NOT_ACCEPTED` with the
-  types the zone accepts, in the order car, motorcycle, truck, so the
-  screen can say which:
+  types the zone accepts, in the order car, motorcycle, bicycle, tricycle,
+  truck, so the screen can say which:
 
 ```json
 { "code": "VEHICLE_TYPE_NOT_ACCEPTED", "message": "…", "vehicleType": "truck", "acceptedTypes": ["car", "motorcycle"] }
