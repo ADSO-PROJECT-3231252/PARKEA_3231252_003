@@ -63,7 +63,7 @@ counted only per network, so everyone on that network shares their count
 |---|---|---|
 | `/auth/login` and `/auth/login-admin` | 10 every 15 minutes per email, and 100 every 15 minutes per network | Only failed sign-ins (not the ones that work, not server errors). The user and admin sign-ins share the counts |
 | `/auth/forgot-password` and `/auth/resend-verification` | 5 every 15 minutes per email, and 20 every hour per network, each route with its own counts | Every request, because each one can send an email |
-| `/auth/register` | 30 every hour per network, and 20 every 15 minutes per network | The 30: only the accounts that are created. The 20: only the sign-ups rejected because the email or the document is already registered (409); not form errors, not created accounts, not server errors (#383) |
+| `/auth/register` | 30 every hour per network, and 20 every 15 minutes per network | The 30: only the accounts that are created. The 20: only the sign-ups rejected because the email or the document is already registered (409); not form errors, not an old version of the terms (#376), not created accounts, not server errors (#383) |
 | `/auth/reset-password` | 10 every 15 minutes per network | Only failed tries (a link that is not valid, used or expired, a password that is not valid). Not the ones that work, not server errors |
 | `/users/me/password` | 5 every 15 minutes per account, from any network | Only failed changes (a wrong current password, a new password that is not valid or is the same). Not the ones that work, not server errors |
 
