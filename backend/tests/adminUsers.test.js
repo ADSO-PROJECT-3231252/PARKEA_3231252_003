@@ -6,6 +6,7 @@ const request = require('supertest');
 const { Op } = require('sequelize');
 const { Usuario, Rol, Reserva, Pago, AdminActionLog, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-23: an administrator changes the role or the status of an account.
 // Every change is written in the log of admin actions.
@@ -55,7 +56,7 @@ beforeEach(() => {
     jest.spyOn(Usuario, 'findByPk').mockImplementation(async (id, options = {}) => {
         if (id === TARGET_ID) return target;
         if (id === ADMIN_ID) {
-            const session = { id: ADMIN_ID, isActive: true, isPrimaryAdmin: false, passwordVersion: 0, roleId: roleId(sessionRole), role: { name: sessionRole } };
+            const session = { id: ADMIN_ID, isActive: true, isPrimaryAdmin: false, passwordVersion: 0, termsVersion: TERMS_VERSION, roleId: roleId(sessionRole), role: { name: sessionRole } };
             return options.lock && adminNow ? { ...session, ...adminNow } : session;
         }
         return null;
@@ -467,7 +468,7 @@ describe('Two administrators at the same moment (#348)', () => {
         target = account({ id: LOWER_ID });
         Usuario.findByPk.mockImplementation(async (id) => {
             if (id === LOWER_ID) return target;
-            if (id === ADMIN_ID) return { id: ADMIN_ID, isActive: true, passwordVersion: 0, roleId: ADMIN_ROLE_ID, role: { name: 'admin' } };
+            if (id === ADMIN_ID) return { id: ADMIN_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, roleId: ADMIN_ROLE_ID, role: { name: 'admin' } };
             return null;
         });
 

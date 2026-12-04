@@ -6,6 +6,7 @@ const { Op, UniqueConstraintError } = require('sequelize');
 // never reach MySQL)
 const { Usuario, Vehiculo, Reserva, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-10 to HU-13: the vehicles of a user and the rule that exactly one of
 // them is the default vehicle.
@@ -37,7 +38,7 @@ beforeEach(() => {
     // Runs the code of each transaction without a database
     jest.spyOn(sequelize, 'transaction').mockImplementation(async (work) => work(transaction));
     // The session (auth middleware) and the lock of the user
-    lockUser = jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, role: { name: 'user' } });
+    lockUser = jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'user' } });
 });
 
 afterEach(() => {
@@ -131,7 +132,7 @@ describe('Registering a vehicle (HU-10)', () => {
         // Arrange: the session is valid, but the user is gone when the row is locked
         lockUser.mockImplementation(async (id, options) => (options && options.lock
             ? null
-            : { id: USER_ID, isActive: true, passwordVersion: 0, role: { name: 'user' } }));
+            : { id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'user' } }));
 
         // Act
         const res = await send('post', '/api/vehicles', { ...NEW_CAR, plate: 'XYZ987' });

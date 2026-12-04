@@ -7,6 +7,7 @@ const { Op } = require('sequelize');
 // tests/integration.
 const { Usuario, Vehiculo, Zona, ZoneSchedule, ZoneVehicleType, ParkingSpot, Pago, Reserva, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // #375: GET /api/zones/:id/availability says how many spots of a zone are
 // free for some hours, with the same rules as POST /reservations. HU-31: the
@@ -253,7 +254,7 @@ describe('The times are checked like in POST /reservations (#375)', () => {
 
     // The session and everything a reservation needs, with no free spot
     function everythingButASpot() {
-        jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, roleId: 'role-user', role: { name: 'user' } });
+        jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, roleId: 'role-user', role: { name: 'user' } });
         jest.spyOn(Vehiculo, 'findOne').mockResolvedValue({ id: VEHICLE_ID, vehicleType: 'car' });
         jest.spyOn(Reserva, 'count').mockResolvedValue(0);
         jest.spyOn(Pago, 'findOne').mockResolvedValue(null);

@@ -3,6 +3,7 @@ const request = require('supertest');
 const { Usuario, PasswordResetToken, sequelize } = require('../src/models');
 const { createSessionToken } = require('../src/utils/sessionToken');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // Limit on failed password changes (card #301): 5 every 15 minutes for each
 // account. The database is replaced by spies (tests/setup.js: the tests never
@@ -32,6 +33,7 @@ function accounts(...ids) {
             email: `${id}@correo.test`,
             password: passwordHash,
             passwordVersion: 0,
+            termsVersion: TERMS_VERSION,
             isActive: true,
             role: { name: 'user' },
             update: jest.fn(async () => byId[id]),

@@ -6,6 +6,7 @@ const { Op } = require('sequelize');
 // never reach MySQL)
 const { Usuario, Zona, ZoneSchedule, ZoneVehicleType, ParkingSpot, Reserva, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-20, HU-21 and #373: the capacity of a zone and its free spots when it is
 // saved. HU-31: the capacity is the one of each vehicle type, here the car
@@ -56,7 +57,7 @@ beforeEach(() => {
     transaction = { LOCK: { UPDATE: 'UPDATE' }, commit: jest.fn(), rollback: jest.fn() };
     jest.spyOn(sequelize, 'transaction').mockResolvedValue(transaction);
     // The session of the administrator (auth middleware)
-    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, role: { name: 'admin' } });
+    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'admin' } });
 });
 
 afterEach(() => {

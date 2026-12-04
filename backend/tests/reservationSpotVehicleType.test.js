@@ -5,6 +5,7 @@ const request = require('supertest');
 // never reach MySQL)
 const { Usuario, Zona, ZoneSchedule, Reserva, ParkingSpot } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-31: the detail and the list of the reservations send `spotVehicleType`,
 // the type of the spot of each one, so the screens can show it with its number
@@ -51,7 +52,7 @@ const spotInclude = (options) => options.include.find((include) => include.as ==
 beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
     // The session of the user (auth middleware)
-    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, roleId: 'role-user', role: { name: 'user' } });
+    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, roleId: 'role-user', role: { name: 'user' } });
 });
 
 afterEach(() => {

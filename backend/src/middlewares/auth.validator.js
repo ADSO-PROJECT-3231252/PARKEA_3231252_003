@@ -2,6 +2,43 @@ const { body, validationResult } = require('express-validator');
 const ErrorCodes = require('../constants/errorCodes');
 const { isTextOrMissing } = require('../utils/validation');
 const { normalizeName, isValidName, isValidPhone } = require('../utils/personRules');
+const { TERMS_VERSION } = require('../constants/terms');
+
+// #376: a person with TI (tarjeta de identidad) is a minor. From 16 years old
+// a person in Colombia can have a driving licence, so TI stays, but Ley 1581
+// (article 7) and Decreto 1377 de 2013 (article 12) only let the project
+// process the data of a minor with the authorization of the legal
+// representative: the person must declare it with a second checkbox. Only the
+// value true counts, as with acceptTerms.
+const guardianConsent = (isMinor) => body('guardianConsent')
+    .custom((value, { req }) => !isMinor(req) || value === true)
+    .withMessage('A minor needs the authorization of the legal representative');
+
+// #376: the version of the terms that the web app showed. Required and
+// checked as text here; requireCurrentTerms compares it with the current one.
+const termsVersion = body('termsVersion')
+    .custom(isTextOrMissing).withMessage('Terms version must be text').bail()
+    .notEmpty().withMessage('Terms version is required');
+
+// #376: the person read an old version of the terms (the page was open from
+// before a new version), so the acceptance does not count: 409, and the web
+// app shows the current text. This 409 says nothing about the accounts, so it
+// tells the limit of sign-up conflicts (#383) not to count it.
+function requireCurrentTerms(req, res, next) {
+    if (req.body.termsVersion !== TERMS_VERSION) {
+        res.locals.termsOutdated = true;
+        return res.status(409).json({ code: ErrorCodes.TERMS_VERSION_OUTDATED, message: 'These terms are not the current version' });
+    }
+    next();
+}
+
+function sendValidationErrors(req, res, next) {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        return res.status(400).json({ code: ErrorCodes.VALIDATION_ERROR, errors: errors.array() });
+    }
+    next();
+}
 
 // The sign-up rules of the email and the password. The seeder of the primary
 // administrator runs them too (#370), so the account it creates can always
@@ -47,13 +84,24 @@ const validateRegister = [
         .notEmpty().withMessage('Document number is required')
         .isAlphanumeric().withMessage('Document number must contain only letters and numbers')
         .isLength({ max: 15 }).withMessage('Document number must be at most 15 characters'),
-    (req, res, next) => {
-        const errors = validationResult(req);
-        if (!errors.isEmpty()) {
-            return res.status(400).json({ code: ErrorCodes.VALIDATION_ERROR, errors: errors.array() });
-        }
-        next();
-    },
+    // #376: the checkbox of the terms, which also declares that the person is
+    // of age. Only the value true counts (never "true", 1 or a missing field):
+    // silence is not an authorization (Decreto 1377 de 2013, article 7)
+    body('acceptTerms')
+        .custom((value) => value === true).withMessage('The terms and the personal data policy must be accepted'),
+    guardianConsent((req) => req.body.documentType === 'TI'),
+    termsVersion,
+    sendValidationErrors,
+    requireCurrentTerms,
+];
+
+// #376: POST /users/me/terms. The document of the account comes from the
+// database (verificarSesion puts it in req.usuario), not from the body
+const validateAcceptTerms = [
+    termsVersion,
+    guardianConsent((req) => req.usuario.documentType === 'TI'),
+    sendValidationErrors,
+    requireCurrentTerms,
 ];
 
 const validateLogin = [
@@ -74,4 +122,4 @@ const validateLogin = [
     },
 ];
 
-module.exports = { validateRegister, validateLogin, registerEmail, registerPassword };
+module.exports = { validateRegister, validateLogin, validateAcceptTerms, registerEmail, registerPassword };

@@ -1,0 +1,9 @@
+// #376: the version of the terms and the personal data policy (Ley 1581 de
+// 2012) that every account must have accepted. The web app shows the same
+// version on /terminos (frontend/src/constants/terms.js) and sends it when
+// the person accepts, so the API can tell which text was read. Changing the
+// text of the policy means a new version here and there: every account must
+// accept it again at its next sign-in.
+const TERMS_VERSION = '1.0';
+
+module.exports = { TERMS_VERSION };

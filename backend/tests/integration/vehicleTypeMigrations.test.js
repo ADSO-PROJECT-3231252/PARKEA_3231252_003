@@ -13,10 +13,10 @@ const { testDatabaseUrl, sequelizeCli } = require('./globalSetup');
 // The last migration before HU-31, and the first one of HU-31
 const BEFORE_HU31 = '20261123100200-require-api-required-columns.js';
 const FIRST_OF_HU31 = '20261124100000-create-zone-vehicle-types.js';
-const CASCADE = '20261124100150-remove-spots-with-their-zone-type.js';
-// The last one of HU-31. Later migrations (#428) have tests of their own, so
-// these tests migrate only up to it, and "undo one" is always one of HU-31.
+// #376: later migrations exist, so it migrates up to the last one of HU-31,
+// and undoing one undoes the last one of HU-31, not a later one
 const LAST_OF_HU31 = '20261124100200-remove-zone-total-slots-and-hourly-rate.js';
+const CASCADE = '20261124100150-remove-spots-with-their-zone-type.js';
 const UNDO_ONE = 'db:migrate:undo';
 
 // The foreign key of a spot to the type of its zone, as MySQL writes it

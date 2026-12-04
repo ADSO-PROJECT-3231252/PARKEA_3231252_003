@@ -48,7 +48,7 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
         pagoId = (await Pago.findOne({ where: { reservationId: reservaId } })).id;
     });
 
-    test('after db:migrate the database lists the nine checks (two of them of #428)', async () => {
+    test('after db:migrate the database lists the ten checks (two of them of #428)', async () => {
         // Act
         const [rows] = await run(`
             SELECT CONSTRAINT_NAME AS name FROM information_schema.CHECK_CONSTRAINTS
@@ -58,6 +58,7 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
         // Assert
         expect(rows.map((row) => row.name)).toEqual([
             'payments_amount_not_negative',
+            'users_terms_version_with_date',
             'vehicles_frame_serial_only_bicycle',
             'vehicles_plate_unless_bicycle',
             'zone_schedules_day_of_week_range',

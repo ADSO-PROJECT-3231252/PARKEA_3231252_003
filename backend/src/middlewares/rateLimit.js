@@ -114,7 +114,9 @@ const createdAccountsLimiter = rateLimit({
 // email from a free one. A 409 counts once it is sent: a sign-up that is
 // still running is not a conflict, so a class on the same Wi-Fi can sign up
 // at the same time. Form errors, created accounts and server errors never
-// count.
+// count, and neither does the 409 of an old version of the terms (#376): it
+// says nothing about the accounts, and after a new version it would block a
+// class whose pages were open from before.
 const CONFLICTS_PER_NETWORK = 20;
 const conflictStore = new MemoryStore();
 conflictStore.init({ windowMs: FIFTEEN_MINUTES });
@@ -128,7 +130,7 @@ async function conflictsLimiter(req, res, next) {
         return res.status(429).json(common.message);
     }
     res.on('finish', () => {
-        if (res.statusCode === 409) conflictStore.increment(key);
+        if (res.statusCode === 409 && !res.locals.termsOutdated) conflictStore.increment(key);
     });
     return next();
 }

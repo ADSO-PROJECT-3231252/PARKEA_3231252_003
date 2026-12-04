@@ -17,6 +17,10 @@ module.exports = {
     ACCOUNT_DEACTIVATED: 'ACCOUNT_DEACTIVATED',
     EMAIL_NOT_VERIFIED: 'EMAIL_NOT_VERIFIED',
     VERIFICATION_TOKEN_INVALID: 'VERIFICATION_TOKEN_INVALID',
+    // #376: the account has not accepted the current version of the terms
+    TERMS_NOT_ACCEPTED: 'TERMS_NOT_ACCEPTED',
+    // #376: the version sent is not the current one (the page was old)
+    TERMS_VERSION_OUTDATED: 'TERMS_VERSION_OUTDATED',
 
     // Users / profile
     USER_NOT_FOUND: 'USER_NOT_FOUND',

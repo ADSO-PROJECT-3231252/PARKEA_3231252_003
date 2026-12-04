@@ -6,6 +6,7 @@ const { Op } = require('sequelize');
 // never reach MySQL)
 const { Usuario, Vehiculo, Zona, ZoneSchedule, ZoneVehicleType, Reserva, Pago, ParkingSpot, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-29: reservations and extensions must fit the hours of the zone. The
 // times are in Colombia (UTC-5); 2026-11-16 is a Monday.
@@ -44,7 +45,7 @@ beforeEach(() => {
     jest.spyOn(sequelize, 'transaction').mockResolvedValue(transaction);
     // The session (auth middleware) and the lock of the user. The token has
     // no password version, so the account is at version 0 (#199)
-    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, role: { name: 'user' } });
+    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'user' } });
 });
 
 afterEach(() => {
