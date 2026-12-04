@@ -46,13 +46,15 @@ describe('The demo zones of the seeders (HU-31)', () => {
             tipo('Centro', 'car', 30, 2000),
             tipo('Centro', 'motorcycle', 12, 1000),
             tipo('Parque Olaya', 'car', 18, 2500),
+            tipo('Parque Olaya', 'bicycle', 10, 500),
             tipo('La Popa', 'car', 24, 1800),
             tipo('La Popa', 'motorcycle', 8, 900),
+            tipo('La Popa', 'tricycle', 4, 1200),
             tipo('La Popa', 'truck', 4, 5000),
             tipo('Av. Simón Bolívar', 'car', 45, 1500),
             tipo('Av. Simón Bolívar', 'truck', 6, 4500),
         ]);
-        expect(new Set(tipos.map((item) => item.id)).size).toBe(8);
+        expect(new Set(tipos.map((item) => item.id)).size).toBe(10);
     });
 
     test('a zone is written without spots or a rate of its own: they are the ones of its types', async () => {
