@@ -9,6 +9,9 @@ const { testDatabaseUrl, sequelizeCli } = require('./globalSetup');
 
 // The last migration before #428
 const BEFORE_428 = '20261124100200-remove-zone-total-slots-and-hourly-rate.js';
+// This one. Later migrations have tests of their own, so these tests migrate
+// only up to it, and "undo one" is always this one.
+const THIS = '20261203100000-add-bicycle-and-tricycle-vehicle-types.js';
 const UNDO_ONE = 'db:migrate:undo';
 
 const OLD_ENUM = "enum('car','motorcycle','truck')";
@@ -106,7 +109,7 @@ afterAll(async () => {
 describe('The migration of bicycles and motocarros on a database with data (#428)', () => {
     test('the three columns get the five types in their order, every row keeps its type, and the foreign key of the spots is as it was', async () => {
         // Act
-        sequelizeCli('db:migrate', URL_);
+        sequelizeCli('db:migrate', URL_, ['--to', THIS]);
         after = { schema: await schema() };
 
         // Assert
@@ -170,7 +173,7 @@ describe('The migration of bicycles and motocarros on a database with data (#428
 
     test('doing it again gives the same schema', async () => {
         // Act
-        sequelizeCli('db:migrate', URL_);
+        sequelizeCli('db:migrate', URL_, ['--to', THIS]);
 
         // Assert
         expect(await schema()).toEqual(after.schema);
@@ -185,7 +188,7 @@ describe('The migration of bicycles and motocarros on a database with data (#428
         await run(`ALTER TABLE vehicles MODIFY vehicle_type ${NEW_ENUM.replace('enum', 'ENUM')} NOT NULL DEFAULT 'car'`);
 
         // Act
-        sequelizeCli('db:migrate', URL_);
+        sequelizeCli('db:migrate', URL_, ['--to', THIS]);
 
         // Assert
         expect(await schema()).toEqual(after.schema);
