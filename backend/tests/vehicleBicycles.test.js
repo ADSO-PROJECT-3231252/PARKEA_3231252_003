@@ -6,6 +6,7 @@ const { Op, UniqueConstraintError } = require('sequelize');
 // never reach MySQL)
 const { Usuario, Vehiculo, Reserva, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 const { normalizeFrameSerial, isValidFrameSerial } = require('../src/utils/frameSerialRules');
 
 // #428: a bicycle has no plate, needs a visual description, and may have the
@@ -40,8 +41,8 @@ const uniqueError = (index) => new UniqueConstraintError({ fields: { [`vehicles.
 beforeEach(() => {
     // Runs the code of each transaction without a database
     jest.spyOn(sequelize, 'transaction').mockImplementation(async (work) => work(transaction));
-    // The session (auth middleware) and the lock of the user
-    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, role: { name: 'user' } });
+    // The session (auth middleware, with the current terms accepted, #376) and the lock of the user
+    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'user' } });
 });
 
 afterEach(() => {

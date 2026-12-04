@@ -5,6 +5,7 @@ const request = require('supertest');
 // never reach MySQL)
 const { Usuario, Zona, ZoneSchedule, Reserva, Vehiculo } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // #428: the detail and the list of the reservations send the vehicle with its
 // type and its frame serial, and a bicycle with no plate (null), so the
@@ -50,8 +51,8 @@ const vehicleInclude = (options) => options.include.find((include) => include.as
 
 beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
-    // The session of the user (auth middleware)
-    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, roleId: 'role-user', role: { name: 'user' } });
+    // The session of the user (auth middleware, with the current terms accepted, #376)
+    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, roleId: 'role-user', role: { name: 'user' } });
 });
 
 afterEach(() => {

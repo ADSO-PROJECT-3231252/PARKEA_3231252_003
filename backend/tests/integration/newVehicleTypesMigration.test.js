@@ -7,8 +7,8 @@
 const { Sequelize } = require('sequelize');
 const { testDatabaseUrl, sequelizeCli } = require('./globalSetup');
 
-// The last migration before #428
-const BEFORE_428 = '20261124100200-remove-zone-total-slots-and-hourly-rate.js';
+// The last migration before #428 (the terms of #376)
+const BEFORE_428 = '20261202100000-add-terms-acceptance-to-users.js';
 // This one. Later migrations have tests of their own, so these tests migrate
 // only up to it, and "undo one" is always this one.
 const THIS = '20261203100000-add-bicycle-and-tricycle-vehicle-types.js';
