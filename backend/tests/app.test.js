@@ -2,18 +2,42 @@ const zlib = require('zlib');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const app = require('../src/app');
+const { sequelize } = require('../src/models');
 
 // These requests are answered before any controller reads the database:
 // by app.js itself, by the validators or by the token check.
 
+// #378: the health check asks the database, which these tests replace
 describe('GET /api/health', () => {
-    test('answers 200 while the server is running', async () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    test('answers 200 while the database answers', async () => {
+        // Arrange
+        const query = jest.spyOn(sequelize, 'query').mockResolvedValue([[{ 1: 1 }]]);
+
         // Act
         const res = await request(app).get('/api/health');
 
         // Assert
         expect(res.status).toBe(200);
         expect(res.body).toEqual({ status: 'ok', service: 'PARKEA API' });
+        expect(query).toHaveBeenCalledWith('SELECT 1');
+    });
+
+    test('answers 503 and logs why when the database does not answer', async () => {
+        // Arrange
+        jest.spyOn(sequelize, 'query').mockRejectedValue(new Error('connect ECONNREFUSED 127.0.0.1:3306'));
+        const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+        // Act
+        const res = await request(app).get('/api/health');
+
+        // Assert
+        expect(res.status).toBe(503);
+        expect(res.body).toEqual({ status: 'error', service: 'PARKEA API' });
+        expect(log).toHaveBeenCalledWith('Health check: the database did not answer: connect ECONNREFUSED 127.0.0.1:3306');
     });
 });
 

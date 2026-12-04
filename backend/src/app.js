@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const ErrorCodes = require('./constants/errorCodes');
+const { sequelize } = require('./models');
 
 const app = express();
 
@@ -44,9 +45,16 @@ app.use((req, res, next) => {
     next();
 });
 
-// Health check route, useful to confirm the server is running
-app.get('/api/health', (req, res) => {
-    res.status(200).json({ status: 'ok', service: 'PARKEA API' });
+// Health check. #378: it asks the database too, so it answers 503
+// while the API cannot serve anything, instead of "ok"
+app.get('/api/health', async (req, res) => {
+    try {
+        await sequelize.query('SELECT 1');
+        res.status(200).json({ status: 'ok', service: 'PARKEA API' });
+    } catch (error) {
+        console.error(`Health check: the database did not answer: ${error.message}`);
+        res.status(503).json({ status: 'error', service: 'PARKEA API' });
+    }
 });
 
 // Mount all API routes under /api
