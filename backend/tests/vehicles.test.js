@@ -274,11 +274,44 @@ describe('Registering a vehicle (HU-10)', () => {
         expect(createVehicle).not.toHaveBeenCalled();
     });
 
-    // #428: bicycle and tricycle are types now. Their plate rules come in the
-    // next commits of #428, so for now a car plate does not match them.
-    test.each(['bicycle', 'tricycle'])('the type %s exists, so only its plate is checked (#428)', async (vehicleType) => {
+    // #428: bicycle is a type now. Its rules (no plate) come with the next
+    // commit of #428, so for now a plate does not match it.
+    test('the type bicycle exists, so only its plate is checked (#428)', async () => {
         // Act
-        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType });
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'bicycle' });
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('INVALID_PLATE_FORMAT');
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('a motocarro is registered with a plate of three digits and three letters, saved clean (#428)', async () => {
+        // Act
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'tricycle', plate: '123 abc' });
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ plate: '123ABC', vehicleType: 'tricycle' }), { transaction });
+    });
+
+    test.each([
+        ['ABC123', 'a car plate'],
+        ['ABC12D', 'a motorcycle plate'],
+        ['ABC12', 'an old motorcycle plate'],
+    ])('a motocarro with %s (%s) answers 400 INVALID_PLATE_FORMAT (#428)', async (plate) => {
+        // Act
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'tricycle', plate });
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('INVALID_PLATE_FORMAT');
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('a motocarro plate for a car answers 400 INVALID_PLATE_FORMAT (#428)', async () => {
+        // Act
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, plate: '123ABC' });
 
         // Assert
         expect(res.status).toBe(400);
