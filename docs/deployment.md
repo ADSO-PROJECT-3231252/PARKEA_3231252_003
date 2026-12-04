@@ -247,7 +247,7 @@ Resend only sends from a domain verified in its account, so PARKEA has its own d
 | Resend region | São Paulo (`sa-east-1`) |
 | Sender | `PARKEA <no-reply@parkeaweb.me>` |
 | Click and open tracking | Off, so the recovery link is never rewritten |
-| Receiving | Off. PARKEA only sends emails; `admin@parkeaweb.me` is forwarded by Namecheap (see Administrator email). |
+| Receiving | Off. PARKEA only sends emails; `admin@parkeaweb.me` and `contacto@parkeaweb.me` are forwarded by Namecheap (see Administrator email and Personal data requests). |
 
 ### DNS records
 
@@ -298,6 +298,39 @@ The primary administrator uses `admin@parkeaweb.me`, so its password recovery em
     ```
 
 4. **Check:** on the published site, use "¿Olvidaste tu contraseña?" with `admin@parkeaweb.me` and confirm that the email arrives in the team inbox. On a new database, also set a new password with its link: it replaces the one typed for the first seed.
+
+### Personal data requests
+
+`contacto@parkeaweb.me` is the only channel of the terms and the personal data policy (`/terminos`, #376): there people ask what data PARKEA has, correct it, ask to delete it or revoke the authorization. Since December 2, 2026, Namecheap forwards it to the same team inbox as `admin@parkeaweb.me` (step 2 of Administrator email). The development team answers from that inbox.
+
+Deadlines, in business days from the day the email arrives (Ley 1581 de 2012, articles 14 and 15):
+
+| Request | Answer within | If it needs more time |
+|---|---|---|
+| Consulta: what data PARKEA has or how it uses it | 10 business days | Tell the person why before the 10 days end, and answer within 5 more |
+| Reclamo: correct, update or delete the data, or revoke the authorization | 15 business days | Tell the person why before the 15 days end, and answer within 8 more |
+
+Before answering:
+
+1. **Check who writes.** A request from the email of the account needs nothing else. From another email, the person attaches a copy of their document, and the legal representative of a minor also a document that shows it, like the registro civil. Without it, ask for it, and do not give or change any data.
+2. **Delete the copy of the document once the request is answered**, as `/terminos` promises: delete the email with the attachment and then empty it from the **Trash** of Gmail, which keeps deleted emails for 30 days. Do not download the copy.
+
+Each request, with a MySQL client connected to `parkea-db-sena` and always on the account of the request only:
+
+- **Consulta:** read (`SELECT`) the row of the account in `users` and its `vehicles`, `reservations` and `payments`. The [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary) says what each column is, including the version and the date of the terms it accepted.
+- **Correct or update:** the person changes the name and the phone in "Mi perfil". The email and the document cannot be changed there: the team changes them with an `UPDATE` of that account.
+- **A minor who turns 18:** the person writes from the email of the account, with the cédula. Run:
+
+    ```sql
+    UPDATE users
+    SET document_type = 'CC', document_number = 'NUMBER_OF_THE_CEDULA', terms_version = NULL, terms_accepted_at = NULL
+    WHERE email = 'EMAIL_OF_THE_ACCOUNT' AND document_type = 'TI';
+    ```
+
+    It must answer `1 row(s) affected`. `guardian_consent_at` stays, as proof of the authorization given while the person was a minor. The next time the person uses PARKEA, the terms appear with the box for adults only, and nothing else works until they accept them. If another account already has that number, MySQL answers `Duplicate entry` and changes nothing: ask the person.
+- **Delete the data or revoke the authorization:** there is no tested script yet to delete the data as `/terminos` promises (the account is deactivated and its data deleted, except the reservations and payments, which lose the name, email, phone and document); it comes in its own card after the sustentación, like #391. Deactivate the account at once from "Gestión de usuarios", so it is not used anymore (an account with an open reservation or a balance to pay must finish it first). That does not answer the request: the data must still be deleted within the 15 business days, and the person is told when it is done.
+
+**When the terms change:** change the text in `frontend/src/components/TermsText.jsx`, give it a new version and date in `frontend/src/constants/terms.js`, put the same version in `backend/src/constants/terms.js`, and deploy the API and the web app together. Every account then sees the new version the next time it uses PARKEA and must accept it. Each account keeps only the last version it accepted, so a history of the acceptances by version must come first.
 
 ## Free tier behavior and costs
 
