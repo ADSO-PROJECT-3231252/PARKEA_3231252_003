@@ -22,9 +22,11 @@ const termsVersion = body('termsVersion')
 
 // #376: the person read an old version of the terms (the page was open from
 // before a new version), so the acceptance does not count: 409, and the web
-// app shows the current text
+// app shows the current text. This 409 says nothing about the accounts, so it
+// tells the limit of sign-up conflicts (#383) not to count it.
 function requireCurrentTerms(req, res, next) {
     if (req.body.termsVersion !== TERMS_VERSION) {
+        res.locals.termsOutdated = true;
         return res.status(409).json({ code: ErrorCodes.TERMS_VERSION_OUTDATED, message: 'These terms are not the current version' });
     }
     next();

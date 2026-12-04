@@ -118,6 +118,38 @@ describe('Signing up asks for the terms (#376)', () => {
         expect(createUser).not.toHaveBeenCalled();
     });
 
+    // #383: a network may get 20 sign-ups rejected for a taken email or
+    // document every 15 minutes. These two use one IP each, as a class does.
+    test('sign-ups with an old version do not count for the limit of conflicts of the network', async () => {
+        // Arrange: more than the 20 conflicts a network may have
+        const oldVersion = () => request(app).post('/api/auth/register')
+            .set('X-Forwarded-For', '203.0.113.90').send({ ...SIGN_UP, termsVersion: '0.9' });
+        for (let i = 0; i < 20; i++) await oldVersion();
+
+        // Act
+        const res = await oldVersion();
+
+        // Assert
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe('TERMS_VERSION_OUTDATED');
+    });
+
+    test('a taken email still counts: after 20, the network waits, also with an old version', async () => {
+        // Arrange
+        jest.spyOn(Usuario, 'findOne').mockResolvedValue({ id: 'user-otra', emailVerifiedAt: new Date() });
+        const signUp = (body) => request(app).post('/api/auth/register').set('X-Forwarded-For', '203.0.113.91').send(body);
+        const taken = [];
+        for (let i = 0; i < 20; i++) taken.push((await signUp(SIGN_UP)).body.code);
+
+        // Act
+        const res = await signUp({ ...SIGN_UP, termsVersion: '0.9' });
+
+        // Assert
+        expect(taken).toEqual(Array(20).fill('EMAIL_ALREADY_REGISTERED'));
+        expect(res.status).toBe(429);
+        expect(res.body.code).toBe('TOO_MANY_REQUESTS');
+    });
+
     test('a wrong field and an old version answer 400 first, with the field', async () => {
         // Act
         const res = await post('/api/auth/register', { ...SIGN_UP, phone: '123', termsVersion: '0.9' });
