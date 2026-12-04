@@ -194,16 +194,16 @@ describe('Protected routes without a valid token', () => {
         expect(res.body.code).toBe('NO_TOKEN');
     });
 
-    test('a token that is not a JWT answers 403 INVALID_TOKEN', async () => {
+    test('a token that is not a JWT answers 401 INVALID_TOKEN', async () => {
         // Act
         const res = await request(app).get('/api/admin/users').set('Authorization', 'Bearer not-a-real-token');
 
         // Assert
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(401);
         expect(res.body.code).toBe('INVALID_TOKEN');
     });
 
-    test('a token signed with another secret answers 403 INVALID_TOKEN', async () => {
+    test('a token signed with another secret answers 401 INVALID_TOKEN', async () => {
         // Arrange: an admin token made by someone who doesn't know JWT_SECRET
         const forgedToken = jwt.sign({ id: 1, rol: 'admin' }, 'someone-elses-secret');
 
@@ -211,7 +211,21 @@ describe('Protected routes without a valid token', () => {
         const res = await request(app).get('/api/admin/users').set('Authorization', `Bearer ${forgedToken}`);
 
         // Assert
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(401);
         expect(res.body.code).toBe('INVALID_TOKEN');
+    });
+
+    // #378: the API only accepts HS256, the algorithm it signs with
+    test.each([
+        ['an expired token', () => jwt.sign({ id: 1, rol: 'admin', exp: Math.floor(Date.now() / 1000) - 60 }, process.env.JWT_SECRET)],
+        ['a token signed with HS512, even with the right secret', () => jwt.sign({ id: 1, rol: 'admin' }, process.env.JWT_SECRET, { algorithm: 'HS512' })],
+        ['a token without signature (alg none)', () => jwt.sign({ id: 1, rol: 'admin' }, null, { algorithm: 'none' })],
+    ])('%s answers 401 INVALID_TOKEN', async (name, makeToken) => {
+        // Act
+        const res = await request(app).get('/api/admin/users').set('Authorization', `Bearer ${makeToken()}`);
+
+        // Assert
+        expect(res.status).toBe(401);
+        expect(res.body).toEqual({ code: 'INVALID_TOKEN', message: 'Invalid or expired token' });
     });
 });
