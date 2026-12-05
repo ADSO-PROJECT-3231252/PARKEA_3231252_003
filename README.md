@@ -63,7 +63,7 @@ The system is designed under a **MERN-like** architecture (React + Node.js + MyS
 | **Michael Isaza** | Product Owner · Developer | [@MichaelIsaza](https://github.com/MichaelIsaza) | `isaza_backend`, `isaza_frontend` |
 | **Jhoan Marín** | Scrum Master (Sprint 1) · Developer | [@jhoanmarin227](https://github.com/jhoanmarin227) | `marin_backend`, `marin_frontend` |
 | **Stiven Sánchez** | Scrum Master (Sprint 4) · Developer | [@Stiven5-ctrl](https://github.com/Stiven5-ctrl) | `stiven_backend`, `stiven_frontend` |
-| **David León** | Scrum Master (Sprint 2) · Developer | [@David-Leon1089](https://github.com/David-Leon1089) | `leon_backend`, `leon_frontend`, `leon_sql` |
+| **David León** | Scrum Master (Sprint 2) · Developer | [@David-Leon1089](https://github.com/David-Leon1089) | `leon_backend`, `leon_frontend` |
 | **Jhoan Almario** | Scrum Master (Sprint 3) · Developer | [@centinel117](https://github.com/centinel117) | `almario_backend`, `almario_frontend` |
 | **Julián Quintero** | Developer | [@JulianQuintero-02](https://github.com/JulianQuintero-02) | `julian_backend`, `julian_frontend` |
 
@@ -206,8 +206,7 @@ PARKEA_3231252_003/
 | `frontend` | Integrated frontend work |
 | `integration/sprint-N` | The integration of each sprint: `backend` and `frontend` merged on a branch created from `develop`. It is deployed to Azure and then merged into `develop` |
 | `{name}_backend` / `{name}_frontend` | Each member's personal work (see the team table) |
-| `leon_sql` | Original database design |
-| Short-lived branches (e.g. `readme-update`) | Changes that go straight to `develop` |
+| Short-lived branches (e.g. `docs-terms`) | Changes that go straight to `develop`. They are deleted once their pull request is merged, like every task branch; the personal branches and `integration/*` stay (#380) |
 
 **Workflow:** Simplified Git Flow. Each member works on their personal branch and opens a PR to their area branch (`backend` or `frontend`), which needs one approval from another member. The area branches are integrated into `develop` at the end of each sprint. Files not tied to one area (README, `database/schema.sql`) go to `develop` through their own PR. At each release, `develop` is merged into `main` through a pull request and the tag of the version goes on `main`; the tags `v0.1`, `v0.2` and `v0.3` are on `develop`, from before this rule (#380). A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint, so the next integration does not undo it (#380).
 
