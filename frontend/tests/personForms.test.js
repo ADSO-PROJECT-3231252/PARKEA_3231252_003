@@ -56,6 +56,7 @@ describe('Registration: full name and phone (#312)', () => {
     });
 
     test('shows the regular name format error returned for Ana 1 (#281)', async () => {
+        // Arrange
         const fullName = 'Ana 1';
         register.mockRejectedValueOnce({
             response: { status: 400, data: { code: 'VALIDATION_ERROR', errors: [{ path: 'fullName' }] } },
@@ -63,8 +64,10 @@ describe('Registration: full name and phone (#312)', () => {
         const user = userEvent.setup({ delay: null });
         await fillForm(user, { fullName });
 
+        // Act
         await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
+        // Assert
         expect(register).toHaveBeenCalledWith(expect.objectContaining({ fullName }));
         expect(errorOf('fullName')).toHaveTextContent(NAME_RULE_MESSAGE);
         expect(field('fullName')).toHaveAccessibleDescription(NAME_RULE_MESSAGE);
@@ -183,6 +186,7 @@ describe('Mi perfil: full name and phone (#312)', () => {
     });
 
     test('shows the regular name format error returned for Ana 1 (#281)', async () => {
+        // Arrange
         const fullName = 'Ana 1';
         updateProfile.mockRejectedValueOnce({
             response: { status: 400, data: { code: 'VALIDATION_ERROR', errors: [{ path: 'fullName' }] } },
@@ -190,8 +194,10 @@ describe('Mi perfil: full name and phone (#312)', () => {
         const user = await openProfile(userEvent.setup({ delay: null }));
         await replace(user, 'fullName', fullName);
 
+        // Act
         await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
+        // Assert
         expect(updateProfile).toHaveBeenCalledWith(expect.objectContaining({ fullName }));
         expect(errorOf('fullName')).toHaveTextContent(NAME_RULE_MESSAGE);
         expect(field('fullName')).toHaveAccessibleDescription(NAME_RULE_MESSAGE);
