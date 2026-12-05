@@ -7,11 +7,33 @@ const { plateMatchesType } = require('../utils/plateRules');
 // A user can have at most this many active vehicles at the same time
 const MAX_ACTIVE_VEHICLES = 5;
 
+// #428: a bicycle has no plate, and only a bicycle has a frame serial
+const BICYCLE = 'bicycle';
+const FRAME_SERIAL_INDEX = 'vehicles_frame_serial_active_unique';
+
 // Only active vehicles have a unique plate (plate_active index), so a unique
 // violation here always means the plate is already registered. It can happen
 // even after the existence check below when two requests arrive together.
 function plateAlreadyRegistered(res) {
     return res.status(409).json({ code: ErrorCodes.PLATE_ALREADY_REGISTERED, message: 'This plate is already registered' });
+}
+
+// #428: the frame serial is also unique among the active vehicles
+// (frame_serial_active index)
+function frameSerialAlreadyRegistered(res) {
+    return res.status(409).json({ code: ErrorCodes.FRAME_SERIAL_ALREADY_REGISTERED, message: 'This frame serial is already registered' });
+}
+
+// Which of the two unique indexes stopped the write: MySQL names the index in
+// its message, and Sequelize keeps it in `fields`
+function isFrameSerialConflict(error) {
+    const fields = Object.keys(error.fields ?? {});
+    const message = error.parent?.sqlMessage ?? error.original?.sqlMessage ?? '';
+    return fields.some((field) => field.includes(FRAME_SERIAL_INDEX)) || message.includes(FRAME_SERIAL_INDEX);
+}
+
+function uniqueConflict(res, error) {
+    return isFrameSerialConflict(error) ? frameSerialAlreadyRegistered(res) : plateAlreadyRegistered(res);
 }
 
 // HU-10: Register Vehicle
@@ -23,20 +45,35 @@ async function registrar(req, res, next) {
         }
 
         // The plate already comes normalized from the route (plateRules.js, #427):
-        // without spaces, hyphens or periods, and in capital letters
-        const { plate, vehicleType, brand, model, color, visualDescription } = req.body;
+        // without spaces, hyphens or periods, and in capital letters. So does
+        // the frame serial (frameSerialRules.js, #428).
+        const { vehicleType, brand, model, color, visualDescription } = req.body;
         const userId = req.usuario.id;
+        // #428: a bicycle has no plate (the route rejects one), and an empty
+        // serial is no serial (the route accepts one only for a bicycle)
+        const plate = vehicleType === BICYCLE ? null : req.body.plate;
+        const frameSerial = req.body.frameSerial || null;
 
-        if (!plateMatchesType(plate, vehicleType)) {
+        if (vehicleType !== BICYCLE && !plateMatchesType(plate, vehicleType)) {
             return res.status(400).json({
                 code: ErrorCodes.INVALID_PLATE_FORMAT,
                 message: 'The plate format does not match the selected vehicle type',
             });
         }
 
-        const existente = await Vehiculo.findOne({ where: { plate } });
-        if (existente) {
-            return plateAlreadyRegistered(res);
+        // #428: a bicycle has no plate to look for. `where: { plate: null }`
+        // would be IS NULL, and would find the other bicycles.
+        if (plate) {
+            const existente = await Vehiculo.findOne({ where: { plate } });
+            if (existente) {
+                return plateAlreadyRegistered(res);
+            }
+        }
+        if (frameSerial) {
+            const conSerial = await Vehiculo.findOne({ where: { frameSerial } });
+            if (conSerial) {
+                return frameSerialAlreadyRegistered(res);
+            }
         }
 
         // Counting and creating happen in one transaction that holds the user's
@@ -67,6 +104,7 @@ async function registrar(req, res, next) {
 
             const creado = await Vehiculo.create({
                 plate,
+                frameSerial,
                 vehicleType,
                 brand,
                 model,
@@ -94,7 +132,7 @@ async function registrar(req, res, next) {
         });
     } catch (error) {
         if (error instanceof UniqueConstraintError) {
-            return plateAlreadyRegistered(res);
+            return uniqueConflict(res, error);
         }
         next(error);
     }
@@ -137,17 +175,47 @@ async function editar(req, res, next) {
 
         const { vehicleType, brand, model, color, visualDescription } = req.body;
 
+        // #428: a bicycle has no plate and the plate cannot be edited, so a
+        // vehicle cannot become a bicycle (it would keep its plate) or stop
+        // being one (it would have no plate). Checked before the format of the
+        // plate, which no bicycle has, so these two cases do not answer
+        // INVALID_PLATE_FORMAT. Until #429 locks the type on every edit.
+        if ((vehicleType === BICYCLE) !== (vehiculo.vehicleType === BICYCLE)) {
+            return res.status(400).json({
+                code: ErrorCodes.VALIDATION_ERROR,
+                errors: [{
+                    type: 'field',
+                    value: vehicleType,
+                    msg: 'A vehicle cannot become a bicycle or stop being one, because a bicycle has no plate',
+                    path: 'vehicleType',
+                    location: 'body',
+                }],
+            });
+        }
+
         // If the vehicle type changes, the existing plate must still be valid
         // for the new type (HU-12, AC-05)
-        if (!plateMatchesType(vehiculo.plate, vehicleType)) {
+        if (vehicleType !== BICYCLE && !plateMatchesType(vehiculo.plate, vehicleType)) {
             return res.status(400).json({
                 code: ErrorCodes.INVALID_PLATE_FORMAT,
                 message: "The current plate does not match the new vehicle type's format",
             });
         }
 
+        const cambios = { vehicleType, brand, model, color, visualDescription };
+        // #428: a serial that is not sent is kept, and an empty one is removed
+        if (Object.hasOwn(req.body, 'frameSerial')) {
+            cambios.frameSerial = req.body.frameSerial || null;
+        }
+        if (cambios.frameSerial) {
+            const conSerial = await Vehiculo.findOne({ where: { frameSerial: cambios.frameSerial, id: { [Op.ne]: id } } });
+            if (conSerial) {
+                return frameSerialAlreadyRegistered(res);
+            }
+        }
+
         if (vehicleType === vehiculo.vehicleType) {
-            await vehiculo.update({ vehicleType, brand, model, color, visualDescription });
+            await vehiculo.update(cambios);
             return res.status(200).json({ message: 'Vehicle updated successfully', vehicle: vehiculo });
         }
 
@@ -175,7 +243,7 @@ async function editar(req, res, next) {
             if (reservaActiva) {
                 return ErrorCodes.VEHICLE_HAS_ACTIVE_RESERVATION;
             }
-            guardado = await actual.update({ vehicleType, brand, model, color, visualDescription }, { transaction: t });
+            guardado = await actual.update(cambios, { transaction: t });
             return null;
         });
 
@@ -195,7 +263,7 @@ async function editar(req, res, next) {
         return res.status(200).json({ message: 'Vehicle updated successfully', vehicle: guardado });
     } catch (error) {
         if (error instanceof UniqueConstraintError) {
-            return plateAlreadyRegistered(res);
+            return uniqueConflict(res, error);
         }
         next(error);
     }

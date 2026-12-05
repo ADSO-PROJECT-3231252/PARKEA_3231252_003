@@ -35,7 +35,7 @@ describe('validarZona: the vehicle types', () => {
         // Act
         const error = validarZona({
             ...validZone,
-            vehicleTypes: [{ vehicleType: 'car', totalSlots: 0, hourlyRate: 0 }, { vehicleType: 'bicycle', totalSlots: 5, hourlyRate: 1000 }],
+            vehicleTypes: [{ vehicleType: 'car', totalSlots: 0, hourlyRate: 0 }, { vehicleType: 'quadricycle', totalSlots: 5, hourlyRate: 1000 }],
         });
 
         // Assert

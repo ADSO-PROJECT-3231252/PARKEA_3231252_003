@@ -4,7 +4,9 @@ const { v4: uuidv4 } = require('uuid');
 module.exports = {
   async up(queryInterface) {
     // HU-31 (AC-16): the vehicle types each demo zone accepts, with their
-    // spots and rates, so the screens can be tried with several types
+    // spots and rates, so the screens can be tried with several types. #428:
+    // Parque Olaya also takes bicycles and La Popa motocarros (tricycle). The
+    // types of a zone go in the order of VEHICLE_TYPES.
     const zonas = [
       {
         id: uuidv4(),
@@ -22,7 +24,7 @@ module.exports = {
         latitude: 4.8398,
         longitude: -75.6721,
         is_active: true,
-        tipos: [['car', 18, 2500]],
+        tipos: [['car', 18, 2500], ['bicycle', 10, 500]],
       },
       {
         id: uuidv4(),
@@ -31,7 +33,7 @@ module.exports = {
         latitude: 4.8291,
         longitude: -75.6645,
         is_active: true,
-        tipos: [['car', 24, 1800], ['motorcycle', 8, 900], ['truck', 4, 5000]],
+        tipos: [['car', 24, 1800], ['motorcycle', 8, 900], ['tricycle', 4, 1200], ['truck', 4, 5000]],
       },
       {
         id: uuidv4(),

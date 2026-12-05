@@ -18,12 +18,30 @@ async function invalidFields(values) {
 }
 
 describe('The vehicle types of PARKEA (HU-31)', () => {
-    test('are car, motorcycle and truck, in that order', () => {
-        expect(VEHICLE_TYPES).toEqual(['car', 'motorcycle', 'truck']);
+    test('are car, motorcycle, bicycle, tricycle and truck, in that order (#428)', () => {
+        expect(VEHICLE_TYPES).toEqual(['car', 'motorcycle', 'bicycle', 'tricycle', 'truck']);
     });
 
     test('are the same types a vehicle can have', () => {
         expect(Vehiculo.getAttributes().vehicleType.values).toEqual(VEHICLE_TYPES);
+    });
+
+    test('a vehicle with a type that does not exist is not valid (#428)', async () => {
+        // Act
+        const errors = await Vehiculo.build({ plate: 'ABC123', vehicleType: 'quadricycle', brand: 'Mazda', model: '3', color: 'Rojo', userId: '11111111-1111-4111-8111-111111111111' })
+            .validate().then(() => [], (error) => error.errors.map((item) => item.path));
+
+        // Assert
+        expect(errors).toEqual(['vehicleType']);
+    });
+
+    test.each(VEHICLE_TYPES)('a vehicle of the type %s is valid (#428)', async (vehicleType) => {
+        // Act
+        const errors = await Vehiculo.build({ plate: 'ABC123', vehicleType, brand: 'Mazda', model: '3', color: 'Rojo', userId: '11111111-1111-4111-8111-111111111111' })
+            .validate().then(() => [], (error) => error.errors.map((item) => item.path));
+
+        // Assert
+        expect(errors).toEqual([]);
     });
 
     test('cannot be changed by the code that uses them', () => {
@@ -46,7 +64,7 @@ describe('A vehicle type of a zone (HU-31)', () => {
     });
 
     test.each([
-        ['a type that does not exist', { vehicleType: 'bicycle' }, 'vehicleType'],
+        ['a type that does not exist', { vehicleType: 'quadricycle' }, 'vehicleType'],
         ['no type', { vehicleType: null }, 'vehicleType'],
         ['no spots', { totalSlots: 0 }, 'totalSlots'],
         ['more than 500 spots', { totalSlots: 501 }, 'totalSlots'],
@@ -105,7 +123,7 @@ describe('The vehicle type of a spot (HU-31)', () => {
     });
 
     test.each([
-        ['a type that does not exist', 'bicycle'],
+        ['a type that does not exist', 'quadricycle'],
         ['no type', null],
     ])('a spot with %s is not valid', async (_case, vehicleType) => {
         // Act

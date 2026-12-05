@@ -275,6 +275,39 @@ describe('Registering a vehicle (HU-10)', () => {
         expect(createVehicle).not.toHaveBeenCalled();
     });
 
+    test('a motocarro is registered with a plate of three digits and three letters, saved clean (#428)', async () => {
+        // Act
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'tricycle', plate: '123 abc' });
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ plate: '123ABC', vehicleType: 'tricycle' }), { transaction });
+    });
+
+    test.each([
+        ['ABC123', 'a car plate'],
+        ['ABC12D', 'a motorcycle plate'],
+        ['ABC12', 'an old motorcycle plate'],
+    ])('a motocarro with %s (%s) answers 400 INVALID_PLATE_FORMAT (#428)', async (plate) => {
+        // Act
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'tricycle', plate });
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('INVALID_PLATE_FORMAT');
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('a motocarro plate for a car answers 400 INVALID_PLATE_FORMAT (#428)', async () => {
+        // Act
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, plate: '123ABC' });
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('INVALID_PLATE_FORMAT');
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
     // #234: the brand, the model and the color only have letters, numbers,
     // spaces, hyphens and periods
     test.each([

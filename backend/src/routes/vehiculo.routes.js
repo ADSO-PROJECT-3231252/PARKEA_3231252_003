@@ -5,6 +5,8 @@ const vehiculoController = require('../controllers/vehiculo.controller');
 const { isTextOrMissing } = require('../utils/validation');
 const { normalizeVehicleText, isValidVehicleText } = require('../utils/vehicleRules');
 const { normalizePlate } = require('../utils/plateRules');
+const { VEHICLE_TYPES } = require('../constants/vehicleTypes');
+const { normalizeFrameSerial, isValidFrameSerial } = require('../utils/frameSerialRules');
 
 // #316: vehicles belong to user accounts; an administrator gets 403 FORBIDDEN_ROLE
 const soloUsuarios = [verificarToken, verificarRol('user')];
@@ -13,7 +15,7 @@ const validarCamposVehiculo = [
     body('vehicleType')
         .custom(isTextOrMissing).withMessage('Vehicle type must be text').bail()
         .notEmpty().withMessage('Vehicle type is required')
-        .isIn(['car', 'motorcycle', 'truck']).withMessage('Invalid vehicle type'),
+        .isIn(VEHICLE_TYPES).withMessage('Invalid vehicle type'),
     body('brand')
         .custom(isTextOrMissing).withMessage('Brand must be text').bail()
         .trim()
@@ -40,7 +42,33 @@ const validarCamposVehiculo = [
         .custom(isTextOrMissing).withMessage('Visual description must be text').bail()
         .trim()
         .isLength({ max: 255 }).withMessage('Visual description must be at most 255 characters'),
+    // #428: without a plate, the visual description is how the attendant
+    // recognises a bicycle. It runs after the trim above, so only spaces count
+    // as empty.
+    body('visualDescription')
+        .custom((description, { req }) => req.body.vehicleType !== 'bicycle' || !(description === undefined || description === null || description === ''))
+        .withMessage('A bicycle needs a visual description'),
+    // #428: the optional serial of the frame of a bicycle. Empty or null is no
+    // serial: on an edit it removes the one saved, and when it is not sent the
+    // one saved is kept.
+    body('frameSerial')
+        .custom(isTextOrMissing).withMessage('Frame serial must be text').bail()
+        .customSanitizer(normalizeFrameSerial)
+        .custom((serial, { req }) => !serial || req.body.vehicleType === 'bicycle').withMessage('Only a bicycle has a frame serial').bail()
+        .custom((serial) => !serial || isValidFrameSerial(serial))
+        .withMessage('Frame serial can only have letters, numbers and hyphens, with at least one letter or number, and at most 30 characters'),
 ];
+
+// #428: a bicycle has no plate, and every other type must have one. Empty or
+// null is no plate.
+function plateOfType(plate, { req }) {
+    if (req.body.vehicleType === 'bicycle') {
+        if (plate) throw new Error('A bicycle has no plate');
+        return true;
+    }
+    if (!plate) throw new Error('Plate is required');
+    return true;
+}
 
 // POST /api/vehicles — register a vehicle (HU-10)
 router.post(
@@ -52,7 +80,7 @@ router.post(
             // #427: "ght 42d" or "GHT-42D" is GHT42D, so the format check, the
             // duplicate check and the saved value all use the same plate
             .customSanitizer(normalizePlate)
-            .notEmpty().withMessage('Plate is required'),
+            .custom(plateOfType),
         ...validarCamposVehiculo,
     ],
     vehiculoController.registrar

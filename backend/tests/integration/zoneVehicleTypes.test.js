@@ -49,8 +49,9 @@ const spotsOfType = (vehicleType, totalSlots) => Array.from({ length: totalSlots
 describe('The vehicle types of the demo zones (HU-31, AC-16)', () => {
     test.each([
         ['Centro', [['car', 30, 2000], ['motorcycle', 12, 1000]]],
-        ['Parque Olaya', [['car', 18, 2500]]],
-        ['La Popa', [['car', 24, 1800], ['motorcycle', 8, 900], ['truck', 4, 5000]]],
+        // #428: a demo zone takes bicycles and another one motocarros
+        ['Parque Olaya', [['car', 18, 2500], ['bicycle', 10, 500]]],
+        ['La Popa', [['car', 24, 1800], ['motorcycle', 8, 900], ['tricycle', 4, 1200], ['truck', 4, 5000]]],
         ['Av. Simón Bolívar', [['car', 45, 1500], ['truck', 6, 4500]]],
     ])('%s has its types, taking reservations, with the spots of each one numbered from 1', async (name, tipos) => {
         // Arrange
@@ -67,10 +68,11 @@ describe('The vehicle types of the demo zones (HU-31, AC-16)', () => {
 
         // Assert
         const laPopa = res.body.zones.find((zona) => zona.name === 'La Popa');
-        expect(laPopa).toMatchObject({ totalSlots: 36, availableSlots: 36 });
+        expect(laPopa).toMatchObject({ totalSlots: 40, availableSlots: 40 });
         expect(laPopa.vehicleTypes).toEqual([
             { vehicleType: 'car', totalSlots: 24, availableSlots: 24, hourlyRate: 1800 },
             { vehicleType: 'motorcycle', totalSlots: 8, availableSlots: 8, hourlyRate: 900 },
+            { vehicleType: 'tricycle', totalSlots: 4, availableSlots: 4, hourlyRate: 1200 },
             { vehicleType: 'truck', totalSlots: 4, availableSlots: 4, hourlyRate: 5000 },
         ]);
     });
