@@ -15,6 +15,7 @@ import { getVehicles, setDefaultVehicle, deleteVehicle } from '../services/vehic
 import { loadErrorText, loadFailure, MAX_ACTIVE_VEHICLES, translateError } from '../utils/errorMessages';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { vehicleTypeLabel } from '../utils/vehicleTypes';
+import { isBicycle, vehicleIdText } from '../utils/vehicleIdentity';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
 
 // AC-10: the list must be paginated when there are more than 9 vehicles.
@@ -49,10 +50,29 @@ function LicensePlate({ plate }) {
     );
 }
 
+// #428: a bicycle has no plate. Where the plate goes, its card shows the
+// serial of its frame (its reference) in a box like the plate, without the
+// Colombian stripe, since it is not a plate; without one, "Sin referencia".
+// Up to 30 characters: a long one goes on to the next line inside the box.
+function FrameReference({ frameSerial }) {
+    return (
+        <div className="flex min-h-[52px] w-[128px] shrink-0 items-center justify-center rounded-md border-2 border-neutral-900 bg-neutral-200 px-2 py-1.5 text-center">
+            {frameSerial ? (
+                <p className="font-mono text-body font-bold tracking-wide wrap-anywhere text-neutral-900">
+                    <span className="sr-only">Referencia </span>
+                    {frameSerial}
+                </p>
+            ) : (
+                <p className="text-body font-medium text-neutral-900">Sin referencia</p>
+            )}
+        </div>
+    );
+}
+
 function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete }) {
     const typeLabel = vehicleTypeLabel(vehicle.vehicleType);
     const isSettingThis = settingDefaultId === vehicle.id;
-    const vehicleDescription = `${vehicle.brand} ${vehicle.model}, placa ${vehicle.plate}`;
+    const vehicleDescription = `${vehicle.brand} ${vehicle.model}, ${vehicleIdText(vehicle)}`;
 
     return (
         <div
@@ -81,7 +101,7 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
 
             <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[auto_1fr_auto] lg:items-center">
                 <div className="flex items-center gap-3">
-                    <LicensePlate plate={vehicle.plate} />
+                    {isBicycle(vehicle) ? <FrameReference frameSerial={vehicle.frameSerial} /> : <LicensePlate plate={vehicle.plate} />}
                     <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600">
                         <VehicleTypeIcon type={vehicle.vehicleType} className="h-7 w-7" />
                     </span>
@@ -162,7 +182,7 @@ export default function VehicleList() {
 
     // HU-13: delete confirmation dialog state. deleteTarget holds the whole
     // vehicle object (not just the id) so the dialog can show its brand/model/
-    // plate in the confirmation message.
+    // plate (or, #428, the reference of a bicycle) in the confirmation message.
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState('');
@@ -439,7 +459,7 @@ export default function VehicleList() {
                     deleteTarget
                         ? `¿Estás seguro de que deseas eliminar tu ` +
                         `${deleteTarget.brand} ${deleteTarget.model} ` +
-                        `(placa ${deleteTarget.plate})? Esta acción no ` +
+                        `(${vehicleIdText(deleteTarget)})? Esta acción no ` +
                         `se puede deshacer.`
                         : ''
                 }
