@@ -22,6 +22,10 @@ describe('configErrors', () => {
         ['empty', '', 'JWT_SECRET is missing'],
         ['the example value', EXAMPLE_JWT_SECRET, 'JWT_SECRET is the example value of .env.example, which is public'],
         ['31 characters', 'a'.repeat(31), 'JWT_SECRET must have at least 32 characters'],
+        ['only spaces', ' '.repeat(32), 'JWT_SECRET is missing'],
+        ['31 characters between spaces', ` ${'a'.repeat(31)} `, 'JWT_SECRET must have at least 32 characters'],
+        ['the example value between spaces', ` ${EXAMPLE_JWT_SECRET}\t`, 'JWT_SECRET is the example value of .env.example, which is public'],
+        ['16 emojis (32 UTF-16 units)', '🔑'.repeat(16), 'JWT_SECRET must have at least 32 characters'],
     ])('a secret that is %s is an error', (name, JWT_SECRET, message) => {
         // Act
         const errors = configErrors({ JWT_SECRET, DATABASE_URL });
@@ -30,13 +34,23 @@ describe('configErrors', () => {
         expect(errors).toEqual([message]);
     });
 
-    test('without DATABASE_URL, and with both wrong, it names each one', () => {
+    test('a secret of 32 characters that are not ASCII is valid, as it has 32 characters', () => {
+        // Act
+        const errors = configErrors({ JWT_SECRET: 'ñ'.repeat(31) + '🔑', DATABASE_URL });
+
+        // Assert
+        expect(errors).toEqual([]);
+    });
+
+    test('without DATABASE_URL, with only spaces in it, and with both wrong, it names each one', () => {
         // Act
         const withoutDatabase = configErrors({ JWT_SECRET: SECRET_32 });
+        const spacesOnly = configErrors({ JWT_SECRET: SECRET_32, DATABASE_URL: '   ' });
         const both = configErrors({});
 
         // Assert
         expect(withoutDatabase).toEqual(['DATABASE_URL is missing']);
+        expect(spacesOnly).toEqual(['DATABASE_URL is missing']);
         expect(both).toEqual(['JWT_SECRET is missing', 'DATABASE_URL is missing']);
     });
 
