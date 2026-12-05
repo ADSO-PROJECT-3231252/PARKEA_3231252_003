@@ -651,7 +651,7 @@ The work is managed with Scrum on the **PARKEA - Sprint Board** (Projects tab of
 
 ## License
 
-This project is developed for educational purposes within the **Software Analysis and Development (ADSO)** program at **SENA**.
+PARKEA is an academic project of SENA. This repository has no license, so its code may not be copied, modified or shared without permission. GitHub's terms still allow viewing and forking it on GitHub.
 
 © 2026 — ADSO 3231252 · Group 003
 
