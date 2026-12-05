@@ -15,9 +15,12 @@ function checkSession(req, res, next, { terms }) {
         return res.status(401).json({ code: ErrorCodes.NO_TOKEN, message: 'No token provided' });
     }
 
-    jwt.verify(token, process.env.JWT_SECRET, async (err, payload) => {
+    // #378: only HS256, the algorithm sessionToken.js signs with, so
+    // a token can never choose how it is checked. A token that is not valid
+    // or has expired is not a lack of permission: 401, like a missing token.
+    jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] }, async (err, payload) => {
         if (err) {
-            return res.status(403).json({ code: ErrorCodes.INVALID_TOKEN, message: 'Invalid or expired token' });
+            return res.status(401).json({ code: ErrorCodes.INVALID_TOKEN, message: 'Invalid or expired token' });
         }
 
         try {
@@ -35,7 +38,7 @@ function checkSession(req, res, next, { terms }) {
             // #199: the password changed after this token was issued (a
             // token from before the counter existed counts as version 0)
             if ((payload.pv ?? 0) !== usuario.passwordVersion) {
-                return res.status(403).json({ code: ErrorCodes.INVALID_TOKEN, message: 'Invalid or expired token' });
+                return res.status(401).json({ code: ErrorCodes.INVALID_TOKEN, message: 'Invalid or expired token' });
             }
 
             // #376: Ley 1581 asks for the authorization before the data is
@@ -54,8 +57,8 @@ function checkSession(req, res, next, { terms }) {
             req.usuario = { ...payload, rol: usuario.role.name, roleId: usuario.roleId, documentType: usuario.documentType };
             next();
         } catch (error) {
-            console.error('Error checking the session:', error);
-            return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Internal server error' });
+            // #378: the central handler logs it with the method and the path
+            return next(error);
         }
     });
 }

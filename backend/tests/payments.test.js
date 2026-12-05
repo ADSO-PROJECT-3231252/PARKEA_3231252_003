@@ -125,7 +125,9 @@ describe('When a reservation can be paid (HU-17, HU-26)', () => {
         expect(transaction.rollback).toHaveBeenCalled();
     });
 
-    test('a reservation of another user answers 403 RESERVATION_NOT_OWNED', async () => {
+    // #378: the same answer as a reservation that does not exist, so it never
+    // confirms that the id exists
+    test('a reservation of another user answers 404 RESERVATION_NOT_FOUND, like one that does not exist', async () => {
         // Arrange
         const reserva = arrange(reservation({ userId: OTHER_USER_ID }));
 
@@ -133,8 +135,9 @@ describe('When a reservation can be paid (HU-17, HU-26)', () => {
         const res = await pay(CARD);
 
         // Assert
-        expect(res.status).toBe(403);
-        expect(res.body.code).toBe('RESERVATION_NOT_OWNED');
+        expect(res.status).toBe(404);
+        expect(res.body).toEqual({ code: 'RESERVATION_NOT_FOUND', message: 'Reservation not found' });
+        expect(transaction.rollback).toHaveBeenCalled();
         expect(createPayment).not.toHaveBeenCalled();
         expect(reserva.save).not.toHaveBeenCalled();
     });
@@ -437,7 +440,7 @@ describe('Paying the balance of an open stay (HU-27, AC-07 and AC-11)', () => {
         expect(balance.update).not.toHaveBeenCalled();
     });
 
-    test('a reservation of another user answers 403 RESERVATION_NOT_OWNED', async () => {
+    test('a reservation of another user answers 404 RESERVATION_NOT_FOUND, like one that does not exist (#378)', async () => {
         // Arrange
         findReservation.mockResolvedValue(reservation({ userId: OTHER_USER_ID, status: 'Finished' }));
 
@@ -445,8 +448,8 @@ describe('Paying the balance of an open stay (HU-27, AC-07 and AC-11)', () => {
         const res = await payBalance(CARD);
 
         // Assert
-        expect(res.status).toBe(403);
-        expect(res.body.code).toBe('RESERVATION_NOT_OWNED');
+        expect(res.status).toBe(404);
+        expect(res.body).toEqual({ code: 'RESERVATION_NOT_FOUND', message: 'Reservation not found' });
         expect(balance.update).not.toHaveBeenCalled();
     });
 

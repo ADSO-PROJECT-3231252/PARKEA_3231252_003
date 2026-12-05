@@ -5,6 +5,7 @@ const ErrorCodes = require('../constants/errorCodes');
 const { crearEnlaceVerificacion, enviarEnlaceVerificacion } = require('./emailVerification.controller');
 const { createSessionToken } = require('../utils/sessionToken');
 const { TERMS_VERSION } = require('../constants/terms');
+const { logServerError } = require('../utils/logServerError');
 
 const SALT_ROUNDS = 10;
 
@@ -57,7 +58,7 @@ async function releaseDocument(usuario, transaction) {
 // all expired (24 hours) does not keep its email or document: a new sign-up
 // takes its place, so nobody can block the email of another person for good.
 // While its link is still valid, the email and the document stay taken.
-async function register(req, res) {
+async function register(req, res, next) {
     try {
         const { fullName, email, password, phone, documentType, documentNumber } = req.body;
 
@@ -75,6 +76,9 @@ async function register(req, res) {
 
         const defaultRole = await Rol.findOne({ where: { name: 'user' } });
         if (!defaultRole) {
+            // #378: a 500 with its own code, which the web app explains, but
+            // logged like every 5xx
+            logServerError(req, 'The role "user" does not exist: run the seeders (npm run db:seed)');
             return res.status(500).json({ code: ErrorCodes.ROLE_NOT_CONFIGURED, message: 'Default role not configured. Run the roles seed.' });
         }
 
@@ -154,8 +158,8 @@ async function register(req, res) {
             const fields = Object.keys(error.fields || {}).join(' ');
             return res.status(409).json(fields.includes('document') ? CONFLICTS.document : CONFLICTS.email);
         }
-        console.error(error);
-        return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Error registering user' });
+        // #378: the central handler logs it with the method and the path
+        return next(error);
     }
 }
 
@@ -173,7 +177,7 @@ function sessionUser(usuario) {
 }
 
 // HU-05: User Login
-async function login(req, res) {
+async function login(req, res, next) {
     try {
         const { email, password } = req.body;
 
@@ -200,13 +204,12 @@ async function login(req, res) {
             user: sessionUser(usuario),
         });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Error logging in' });
+        return next(error);
     }
 }
 
 // HU-06: Administrator Login
-async function loginAdmin(req, res) {
+async function loginAdmin(req, res, next) {
     try {
         const { email, password } = req.body;
 
@@ -239,8 +242,7 @@ async function loginAdmin(req, res) {
             user: sessionUser(usuario),
         });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Error logging in' });
+        return next(error);
     }
 }
 
