@@ -1,6 +1,6 @@
 {
   "name": "parkea-backend",
-  "version": "1.0.0",
+  "version": "0.3.0",
   "description": "PARKEA (SIGMUI) - API REST for urban parking management",
   "main": "src/server.js",
   "scripts": {
@@ -13,6 +13,9 @@
     "db:migrate": "sequelize-cli db:migrate",
     "db:seed": "sequelize-cli db:seed:all",
     "db:reset": "sequelize-cli db:drop && sequelize-cli db:create && sequelize-cli db:migrate && sequelize-cli db:seed:all"
+  },
+  "engines": {
+    "node": "^22.13.0 || >=24"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
