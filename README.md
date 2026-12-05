@@ -134,9 +134,9 @@ PARKEA_3231252_003/
 ├── 📁 backend/
 │   ├── src/
 │   │   ├── app.js            # Express config (middlewares, routes, error handler)
-│   │   ├── server.js         # Entry point (checks the DB connection, starts the jobs, listens)
+│   │   ├── server.js         # Entry point (checks the variables and the DB connection, starts the jobs, listens)
 │   │   ├── 📁 assets/        # Logo that travels inside the emails
-│   │   ├── 📁 config/        # Sequelize config (reads DATABASE_URL)
+│   │   ├── 📁 config/        # Sequelize config (reads DATABASE_URL) and the check of the variables at startup (checkEnv.js)
 │   │   ├── 📁 constants/     # Centralized error codes (errorCodes.js)
 │   │   ├── 📁 controllers/   # Business logic (one per module)
 │   │   ├── 📁 jobs/          # Background jobs (reservation expiration and finalization)
@@ -146,7 +146,7 @@ PARKEA_3231252_003/
 │   │   ├── 📁 routes/        # API route definitions
 │   │   ├── 📁 seeders/       # Demo data: roles, zones and the primary administrator
 │   │   ├── 📁 services/      # Rules shared by controllers (availability.js: the free spots of a zone for some hours)
-│   │   └── 📁 utils/         # Helpers (mailer and email layout, link and session tokens, simulated payment, stay pricing, zone hours, validation)
+│   │   └── 📁 utils/         # Helpers (mailer and email layout, link and session tokens, simulated payment, stay pricing, zone hours, validation, log of server errors)
 │   ├── 📁 tests/             # Jest + Supertest tests (npm test)
 │   │   └── 📁 integration/   # Tests against a MySQL database (npm run test:integration)
 │   ├── 📁 scripts/           # CP-060 load test (prepare-cp060.js, load-cp060.js)
@@ -594,7 +594,7 @@ Each user story is an issue with its acceptance criteria, traceability and Defin
 - **Tables:** Plural snake_case in DB (e.g., `users`, `parking_spots`)
 - **Database changes:** always through a new migration in `src/migrations`
 - **Deleted records:** soft delete (`deleted_at`), never removed from the database
-- **Controllers:** async/await with try/catch
+- **Controllers:** async/await with try/catch. An unexpected error goes to `next(error)`: the handler of `app.js` answers 500 `INTERNAL_ERROR` and logs the method and the path of the request, never its query string or body (#378)
 - **Validation:** express-validator rules in separate `*.validator.js` files inside `middlewares/`
 
 ### Frontend
