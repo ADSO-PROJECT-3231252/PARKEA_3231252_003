@@ -185,3 +185,37 @@ describe('"Crear zona" with its vehicle types (HU-31 AC-01, AC-02)', () => {
     });
 });
 
+
+// #428: an administrator can give a zone spots and a rate for bicycles and
+// motocarros, like for any type
+describe('"Crear zona" with bicycles and motocarros (#428)', () => {
+    test('it sends them with their spots and rates, in the order of the types', async () => {
+        // Arrange: checked in another order than the one of the screens
+        const user = await renderCreate();
+        await user.click(checkbox('Motocarro'));
+        await user.type(slotsOf('motocarros'), '4');
+        await user.type(rateOf('motocarros'), '1200');
+        await user.click(checkbox('Bicicleta'));
+        await user.type(slotsOf('bicicletas'), '10');
+        await user.clear(rateOf('bicicletas'));
+        await user.type(rateOf('bicicletas'), '500');
+
+        // Act
+        await user.click(save('Guardar zona'));
+
+        // Assert
+        expect(createZone.mock.calls[0][0].vehicleTypes).toEqual([
+            { vehicleType: 'bicycle', totalSlots: 10, hourlyRate: 500 },
+            { vehicleType: 'tricycle', totalSlots: 4, hourlyRate: 1200 },
+        ]);
+    });
+
+    test('each one has its icon, and the motocarro its own one', async () => {
+        // Act
+        await renderCreate();
+
+        // Assert
+        expect(checkbox('Bicicleta').closest('li').querySelector('svg')).not.toBeNull();
+        expect(checkbox('Motocarro').closest('li').querySelector('path[d="M10.6 16.2a1.6 1.6 0 0 1 .3 2.6"]')).not.toBeNull();
+    });
+});
