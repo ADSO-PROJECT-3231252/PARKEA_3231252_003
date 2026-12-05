@@ -69,7 +69,7 @@ After adding or editing a variable, click **Apply** in the small panel and then 
 |---|---|
 | `NODE_ENV` | `production` |
 | `DATABASE_URL` | `mysql://parkeaadmin:<password>@parkea-db-sena.mysql.database.azure.com:3306/parkea_db` |
-| `JWT_SECRET` | A long random value, different from any local one |
+| `JWT_SECRET` | A random value of at least 32 characters, different from any local one. Without it, with a shorter one or with the example value of `.env.example`, the API does not start (#378) |
 | `JWT_EXPIRES_IN` | `1h` |
 | `FRONTEND_URL` | The web app URL, with `https://` and without a trailing `/` |
 | `MAILTRAP_HOST` | `smtp.resend.com` (see [Email (Resend)](#email-resend)) |
@@ -354,4 +354,5 @@ To stop or start an app: web app, **Overview**, **Stop** or **Start**.
 | The recovery email does not arrive | Check the spam folder, then Resend > Emails. If it is not there, read the API log (row below) and look for `Could not send the recovery email`. If Resend is down or the domain expired, switch back to Mailtrap (see Email (Resend)). |
 | The website shows "Application Error" or does not open | The startup command is not `pm2 start /home/site/wwwroot/server.cjs --no-daemon`, or the zip has no `server.cjs` (it was built before #302). Check the startup command, build again and deploy. |
 | Login shows "El servidor no respondió. Intenta de nuevo en unos segundos" and the browser console has a "Content Security Policy" error about `connect-src` | `API_URL` of the web app is different from the API address of the build. Fix it in Environment variables and click Apply twice. |
+| The API does not start, and its log says `PARKEA cannot start:` | A variable of the API is missing or wrong, and the message names it: `JWT_SECRET` (at least 32 characters, not the example value) or `DATABASE_URL`. Fix it in Environment variables and click Apply twice. |
 | The API does not start | Read the live log: `az webapp log tail --resource-group parkea-rg --name parkea-api-sena` (stop with Ctrl + C). |

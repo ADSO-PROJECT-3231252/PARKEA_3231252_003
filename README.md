@@ -275,7 +275,7 @@ npm run dev
 # Health check:      http://localhost:3000/api/health → {"status":"ok","service":"PARKEA API"}
 ```
 
-> If the server stops with `ECONNREFUSED`, the MySQL service is not running.
+> If the server stops with `ECONNREFUSED`, the MySQL service is not running. If it stops with `PARKEA cannot start:`, fix the variable it names in `backend/.env` (#378).
 
 ### Frontend
 
@@ -318,6 +318,10 @@ DATABASE_URL=mysql://USER:PASSWORD@localhost:3306/parkea_db
 TEST_DATABASE_URL=mysql://USER:PASSWORD@localhost:3306/parkea_test
 
 # JWT
+# JWT_SECRET needs at least 32 characters, and this example value does not
+# work: it is public, so the API does not start with it (#378). Create one with
+#   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+# and paste it in place of the example.
 JWT_SECRET=change_this_to_a_long_random_secret
 JWT_EXPIRES_IN=1h
 
@@ -348,9 +352,9 @@ SEED_DEMO_ADMIN=true
 |----------|----------|
 | `PORT` | Port of the API (default 3000) |
 | `NODE_ENV` | Sequelize environment (default `development`) |
-| `DATABASE_URL` | MySQL connection, used by the server and by sequelize-cli |
+| `DATABASE_URL` | MySQL connection, used by the server and by sequelize-cli. Without it the API does not start (#378) |
 | `TEST_DATABASE_URL` | MySQL database of the integration tests only. Its name must end in `_test`: the tests delete it and build it again with the migrations and the seeders. Not needed to run the project or `npm test` |
-| `JWT_SECRET` / `JWT_EXPIRES_IN` | Signing and lifetime of the session token (default 1h) |
+| `JWT_SECRET` / `JWT_EXPIRES_IN` | Signing and lifetime of the session token (default 1h). `JWT_SECRET` needs at least 32 characters and cannot be the example value of `.env.example`, which is public: without a valid one the API does not start (#378) |
 | `FRONTEND_URL` | Origin allowed by CORS, and address of the links in the emails (default `http://localhost:5173`) |
 | `MAILTRAP_*` | SMTP account for the verification and password recovery emails. On your computer, the Mailtrap sandbox: without it a new account cannot be confirmed. The published site uses Resend with the same names (see [docs/deployment.md](docs/deployment.md)) |
 | `MAIL_FROM` | Sender of the emails. Leave it empty on your computer; the published site uses `no-reply@parkeaweb.me` |
