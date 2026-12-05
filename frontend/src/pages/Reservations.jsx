@@ -25,6 +25,8 @@ import { canFinishStay, isRunningStay, pendingBalanceOf, stayEndSoFar } from '..
 import { paymentLabelOf } from '../utils/paymentStatus';
 import { MAX_TIMER_MS, canExtendStay } from '../utils/extendStay';
 import { spotLabel } from '../utils/vehicleTypes';
+// #428: the plate, or "Sin placa" in normal text for a bicycle
+import PlateText from '../components/PlateText';
 import { loadErrorText, loadFailure } from '../utils/errorMessages';
 // AC-10: paginated when there are more than 10 reservations. Filtering,
 // pagination and ordering by start date, most recent first (AC-04), are all
@@ -61,7 +63,7 @@ function VehicleInfo({ vehicle }) {
         <div className="flex items-start gap-2">
             <Car className="mt-0.5 h-4 w-4 shrink-0 text-parkea-600" aria-hidden="true" />
             <div className="min-w-0">
-                <p className="font-mono text-label font-medium text-neutral-900">{vehicle?.plate ?? '—'}</p>
+                <p className="text-label font-medium text-neutral-900"><PlateText vehicle={vehicle} /></p>
                 {details && <p className="text-caption text-neutral-600 wrap-anywhere">{details}</p>}
             </div>
         </div>

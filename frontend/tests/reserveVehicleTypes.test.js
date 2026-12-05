@@ -508,3 +508,26 @@ describe('A type turned off while the screen was open (AC-12)', () => {
         expect(select()).toHaveAccessibleDescription(/^Esta zona ya no recibe vehículos pesados/);
     });
 });
+
+// #428: a bicycle has no plate, so its option starts with "Sin placa"
+describe('A bicycle in the vehicles to reserve with (#428)', () => {
+    const BIKE = { id: 'v-bike', plate: null, frameSerial: 'WTU123-X', vehicleType: 'bicycle', brand: 'GW', model: 'Zeus', color: 'Negro', isDefault: true };
+
+    test('in a zone that takes bicycles, its option says "Sin placa" and its type', async () => {
+        // Act
+        await renderScreen({ zone: zoneWith([CAR, { vehicleType: 'bicycle', totalSlots: 10, availableSlots: 10, hourlyRate: 500 }]), vehicles: [BIKE, KIA] });
+
+        // Assert
+        expect(optionOf('Sin placa')).toHaveTextContent(/^Sin placa · Bicicleta · GW Zeus · Negro \(Predeterminado\)$/);
+        expect(optionOf('Sin placa')).toBeEnabled();
+    });
+
+    test('in a zone without bicycles, it is in the list, disabled, with why', async () => {
+        // Act
+        await renderScreen({ vehicles: [BIKE, KIA] });
+
+        // Assert
+        expect(optionOf('Sin placa')).toHaveTextContent(/^Sin placa · Bicicleta \(esta zona no recibe bicicletas\)$/);
+        expect(optionOf('Sin placa')).toBeDisabled();
+    });
+});

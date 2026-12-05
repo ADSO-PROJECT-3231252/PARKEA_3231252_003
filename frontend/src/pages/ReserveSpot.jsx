@@ -23,6 +23,8 @@ import SpotsForHours from '../components/SpotsForHours';
 import { formatCurrency, formatDuration } from '../utils/format';
 import { acceptedTypesOf, getZoneAvailability, joinTypes, zoneTypeOf } from '../utils/zones';
 import { VEHICLE_TYPES, vehicleTypeLabel, vehicleTypePlural } from '../utils/vehicleTypes';
+// #428: "Sin placa" for a bicycle
+import { plateText } from '../utils/vehicleIdentity';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
 import { REQUIRED_MESSAGE } from '../utils/validators';
 import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
@@ -707,8 +709,8 @@ export default function ReserveSpot() {
                                 {vehicles.map((v) => (
                                     <option key={v.id} value={v.id} disabled={!fits(v)}>
                                         {fits(v)
-                                            ? `${v.plate} · ${vehicleTypeLabel(v.vehicleType)} · ${v.brand} ${v.model} · ${v.color}${v.isDefault ? ' (Predeterminado)' : ''}`
-                                            : `${v.plate} · ${vehicleTypeLabel(v.vehicleType)} (esta zona no recibe ${vehicleTypePlural(v.vehicleType)})`}
+                                            ? `${plateText(v)} · ${vehicleTypeLabel(v.vehicleType)} · ${v.brand} ${v.model} · ${v.color}${v.isDefault ? ' (Predeterminado)' : ''}`
+                                            : `${plateText(v)} · ${vehicleTypeLabel(v.vehicleType)} (esta zona no recibe ${vehicleTypePlural(v.vehicleType)})`}
                                     </option>
                                 ))}
                             </select>

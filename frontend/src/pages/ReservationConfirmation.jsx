@@ -43,6 +43,8 @@ import {
 } from '../utils/openStay';
 import { MAX_TIMER_MS, canExtendStay, limitedByClosing } from '../utils/extendStay';
 import { spotText } from '../utils/vehicleTypes';
+// #428: "Sin placa" for a bicycle
+import { plateText } from '../utils/vehicleIdentity';
 import { loadErrorText, loadFailure } from '../utils/errorMessages';
 
 // Once the 15-minute hold runs out, the backend job (every 60 s) is what
@@ -602,7 +604,7 @@ export default function ReservationConfirmation() {
                             <div className="min-w-0">
                                 <p className="text-caption text-neutral-600">Vehículo</p>
                                 <p className="break-words text-body font-medium text-neutral-900">
-                                    {reservation.vehicle.plate} - {reservation.vehicle.brand} {reservation.vehicle.model} - {reservation.vehicle.color}
+                                    {plateText(reservation.vehicle)} - {reservation.vehicle.brand} {reservation.vehicle.model} - {reservation.vehicle.color}
                                 </p>
                             </div>
                         </div>

@@ -331,3 +331,30 @@ describe('Actions on the reservation confirmation screen (#382)', () => {
         expect(screen.queryByRole('button', { name: 'Ampliar estadía' })).not.toBeInTheDocument();
     });
 });
+
+// #428: a bicycle has no plate, so the confirmation says "Sin placa" where
+// the plate goes, with its brand, model and color
+describe('The vehicle of the confirmation (#428)', () => {
+    test('a bicycle says "Sin placa" with its brand, model and color', async () => {
+        // Arrange
+        answer({ vehicle: { id: 'vehicle-2', plate: null, vehicleType: 'bicycle', frameSerial: null, brand: 'GW', model: 'Zeus', color: 'Negro' } });
+
+        // Act
+        renderScreen();
+
+        // Assert
+        expect(await screen.findByText('Sin placa - GW Zeus - Negro')).toBeInTheDocument();
+        expect(screen.queryByText(/null/)).toBeNull();
+    });
+
+    test('a car keeps its plate', async () => {
+        // Arrange
+        answer();
+
+        // Act
+        renderScreen();
+
+        // Assert
+        expect(await screen.findByText('ABC123 - Mazda 2 - Gris')).toBeInTheDocument();
+    });
+});

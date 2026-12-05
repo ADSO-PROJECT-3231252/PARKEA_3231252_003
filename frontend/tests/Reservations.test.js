@@ -527,3 +527,26 @@ describe('A long vehicle in the list (#395)', () => {
         }
     });
 });
+
+// #428: a bicycle has no plate, so its reservation says "Sin placa" in
+// normal text where the plate goes, with its brand, model and color
+describe('The vehicle of a reservation in the list (#428)', () => {
+    test('a bicycle says "Sin placa" in normal text, and a plate stays in the font of the plates', async () => {
+        // Arrange
+        answer([
+            row('cccccccc-3333-4333-8333-333333333333', 'Zona Bici', { status: 'Active', vehicle: { id: 'vehicle-2', plate: null, vehicleType: 'bicycle', frameSerial: 'WTU123-X', brand: 'GW', model: 'Zeus', color: 'Negro' } }),
+            row('dddddddd-4444-4444-8444-444444444444', 'Zona Carro', { status: 'Active' }),
+        ]);
+
+        // Act
+        renderList();
+
+        // Assert
+        // (the list is drawn once for phones and once for wider screens)
+        const noPlate = await screen.findAllByText('Sin placa');
+        expect(noPlate.length).toBeGreaterThan(0);
+        for (const text of noPlate) expect(text).toHaveClass('font-sans');
+        expect(screen.getAllByText('GW Zeus - Negro')).toHaveLength(noPlate.length);
+        for (const text of screen.getAllByText('ABC123')) expect(text).toHaveClass('font-mono');
+    });
+});

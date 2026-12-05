@@ -22,6 +22,8 @@ import { RESERVATION_STATUS } from '../utils/reservationStatus';
 import { hoursLabel, pendingBalanceOf } from '../utils/openStay';
 import { EXTEND_FINAL_CODES, extendErrorMessage, extensionCharge, extensionProblem, spotFreeUntil, untilText } from '../utils/extendStay';
 import { spotText } from '../utils/vehicleTypes';
+// #428: the plate, or "Sin placa" in normal text for a bicycle
+import PlateText from '../components/PlateText';
 
 // Values the backend expects in paymentMethod (pago.controller.js).
 const METHOD_CARD = 'card';
@@ -680,7 +682,7 @@ export default function PayReservation() {
                                 </SummaryItem>
                                 <SummaryItem label="Vehículo">
                                     <span className="font-mono">
-                                        {vehicle.plate} - {vehicle.brand} {vehicle.model} - {vehicle.color}
+                                        <PlateText vehicle={vehicle} /> - {vehicle.brand} {vehicle.model} - {vehicle.color}
                                     </span>
                                 </SummaryItem>
                                 <SummaryItem label="Fecha y hora de entrada">
