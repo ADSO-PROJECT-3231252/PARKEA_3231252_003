@@ -48,7 +48,7 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
         pagoId = (await Pago.findOne({ where: { reservationId: reservaId } })).id;
     });
 
-    test('after db:migrate the database lists the eight checks', async () => {
+    test('after db:migrate the database lists the ten checks (two of them of #428)', async () => {
         // Act
         const [rows] = await run(`
             SELECT CONSTRAINT_NAME AS name FROM information_schema.CHECK_CONSTRAINTS
@@ -59,6 +59,8 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
         expect(rows.map((row) => row.name)).toEqual([
             'payments_amount_not_negative',
             'users_terms_version_with_date',
+            'vehicles_frame_serial_only_bicycle',
+            'vehicles_plate_unless_bicycle',
             'zone_schedules_day_of_week_range',
             'zone_schedules_open_30_minutes',
             'zone_schedules_times_in_day',
@@ -264,7 +266,7 @@ describe('The vehicle types of the zones and of the spots in the database (HU-31
     });
 
     test('a type that does not exist fails', async () => {
-        expect(await addType('bicycle')).toBe(NOT_A_VALUE_OF_THE_ENUM);
+        expect(await addType('quadricycle')).toBe(NOT_A_VALUE_OF_THE_ENUM);
     });
 
     test('a type of a zone that does not exist fails', async () => {
