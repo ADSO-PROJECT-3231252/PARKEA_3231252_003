@@ -149,6 +149,7 @@ PARKEA_3231252_003/
 │   │   └── 📁 utils/         # Helpers (mailer and email layout, link and session tokens, simulated payment, stay pricing, zone hours, validation)
 │   ├── 📁 tests/             # Jest + Supertest tests (npm test)
 │   │   └── 📁 integration/   # Tests against a MySQL database (npm run test:integration)
+│   ├── 📁 scripts/           # CP-060 load test (prepare-cp060.js, load-cp060.js)
 │   ├── .env.example
 │   ├── .sequelizerc          # Paths used by sequelize-cli
 │   ├── API_REFERENCE.md      # Every endpoint with its rules and error codes
@@ -398,6 +399,29 @@ VITE_API_URL=http://localhost:3000/api
 | Lint | `npm run lint` | ESLint |
 | Tests | `npm test` | Jest + React Testing Library, no backend needed |
 
+### CP-060 local load test
+
+Run from `backend/` in Git Bash with Node.js and local MySQL. Create a dedicated database named `parkea_cp060`. In both terminals, use a `DATABASE_URL` that points to that local database. Keep credentials in your local environment.
+
+In the first terminal, install dependencies, migrate and seed the new database, then start the API:
+
+```bash
+npm ci
+npm run db:migrate
+SEED_DEMO_ADMIN=true npm run db:seed
+npm start
+```
+
+In the second terminal, prepare the 50 test accounts and their vehicles, then run the load test. Run these commands in the same shell so both scripts use the same temporary password:
+
+```bash
+export CP060_PASSWORD="$(node -p "require('node:crypto').randomBytes(24).toString('hex')")"
+node --env-file=.env scripts/prepare-cp060.js
+node --env-file=.env scripts/load-cp060.js
+```
+
+The script starts user journeys for 30 seconds and lets ongoing journeys finish. It reports the request count, errors, p95, maximum response time and requests taking 3 seconds or more for each route. Run it only against the local API. See the [recorded CP-060 results](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing#cp-060-local-load-test).
+
 ---
 
 ## API Endpoints
@@ -620,7 +644,7 @@ The work is managed with Scrum on the **PARKEA - Sprint Board** (Projects tab of
 | Integrate `backend` and `frontend` into `develop` | High | Done at the end of every sprint: `v0.1` (Sprint 1) and `v0.2` (Sprint 2) |
 | Automated testing (unit + integration) | High | In progress: Jest + Supertest in the backend since Sprint 1 and Jest + React Testing Library in the frontend since Sprint 2. At the end of Sprint 2: 105 backend tests and 77 frontend tests. Since #373 the backend also has integration tests against MySQL (`npm run test:integration`) |
 | Server/cloud deployment | Low | Done: published on Azure (App Service + Azure Database for MySQL), see [docs/deployment.md](docs/deployment.md). It runs `integration/sprint-3` |
-| Performance measurement | Medium | SRS requires < 3s with 50 concurrent users. Not against the published site: its free plan has 60 CPU minutes a day |
+| Performance measurement | Medium | Done: the SRS load test CP-060 (under 3 seconds with 50 concurrent users) passed on December 2, 2026, against the local API (#384). See [CP-060 local load test](#cp-060-local-load-test). Not against the published site: its free plan has 60 CPU minutes a day |
 | API documentation (Swagger/OpenAPI) | Medium | Today the reference is the endpoint table above and [backend/API_REFERENCE.md](backend/API_REFERENCE.md) |
 
 ---
