@@ -39,7 +39,9 @@ A route that does not exist answers 404 `ROUTE_NOT_FOUND`.
 
 An unexpected error answers 500 `INTERNAL_ERROR` ("Internal server error"),
 the same on every route. The server log gets its method, its path and the
-stack, never the query string or the body (#378).
+stack, never the query string or the body (#378). The 503 of the health check
+and the 500 `ROLE_NOT_CONFIGURED` of the sign-up keep their answers, and are
+logged with their method and path too.
 
 ---
 

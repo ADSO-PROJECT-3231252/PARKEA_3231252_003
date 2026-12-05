@@ -5,6 +5,7 @@ const ErrorCodes = require('../constants/errorCodes');
 const { crearEnlaceVerificacion, enviarEnlaceVerificacion } = require('./emailVerification.controller');
 const { createSessionToken } = require('../utils/sessionToken');
 const { TERMS_VERSION } = require('../constants/terms');
+const { logServerError } = require('../utils/logServerError');
 
 const SALT_ROUNDS = 10;
 
@@ -75,6 +76,9 @@ async function register(req, res, next) {
 
         const defaultRole = await Rol.findOne({ where: { name: 'user' } });
         if (!defaultRole) {
+            // #378: a 500 with its own code, which the web app explains, but
+            // logged like every 5xx
+            logServerError(req, 'The role "user" does not exist: run the seeders (npm run db:seed)');
             return res.status(500).json({ code: ErrorCodes.ROLE_NOT_CONFIGURED, message: 'Default role not configured. Run the roles seed.' });
         }
 

@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 const request = require('supertest');
-const { Usuario, Reserva, sequelize } = require('../src/models');
+const { Usuario, Rol, Reserva, sequelize } = require('../src/models');
 const app = require('../src/app');
 const { TERMS_VERSION } = require('../src/constants/terms');
 
@@ -94,5 +94,21 @@ describe('An unexpected error goes to the central handler (#378)', () => {
         // Assert
         expect(logged[0].split('\n')[0]).toBe('POST /api/auth/login');
         expect(logged.join('\n')).not.toMatch(/secret-of-the-link|laura@correo\.test|Clave123/);
+    });
+});
+
+describe('A 5xx with its own answer is logged too (#378)', () => {
+    test('the sign-up without the role "user" keeps its 500 ROLE_NOT_CONFIGURED and logs where it happened', async () => {
+        // Arrange: no account has the email or the document, and the seeders did not run
+        jest.spyOn(Usuario, 'findOne').mockResolvedValue(null);
+        jest.spyOn(Rol, 'findOne').mockResolvedValue(null);
+
+        // Act
+        const res = await from(request(app).post('/api/auth/register?ref=private-text')).send(SIGN_UP);
+
+        // Assert
+        expect(res.status).toBe(500);
+        expect(res.body).toEqual({ code: 'ROLE_NOT_CONFIGURED', message: 'Default role not configured. Run the roles seed.' });
+        expect(logged).toEqual(['POST /api/auth/register\nThe role "user" does not exist: run the seeders (npm run db:seed)']);
     });
 });

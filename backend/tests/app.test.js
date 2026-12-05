@@ -37,7 +37,7 @@ describe('GET /api/health', () => {
         // Assert
         expect(res.status).toBe(503);
         expect(res.body).toEqual({ status: 'error', service: 'PARKEA API' });
-        expect(log).toHaveBeenCalledWith('Health check: the database did not answer: connect ECONNREFUSED 127.0.0.1:3306');
+        expect(log.mock.calls).toEqual([['GET /api/health\nHealth check: the database did not answer: connect ECONNREFUSED 127.0.0.1:3306']]);
     });
 });
 

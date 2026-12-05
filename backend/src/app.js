@@ -4,6 +4,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const ErrorCodes = require('./constants/errorCodes');
 const { sequelize } = require('./models');
+const { logServerError } = require('./utils/logServerError');
 
 const app = express();
 
@@ -52,7 +53,7 @@ app.get('/api/health', async (req, res) => {
         await sequelize.query('SELECT 1');
         res.status(200).json({ status: 'ok', service: 'PARKEA API' });
     } catch (error) {
-        console.error(`Health check: the database did not answer: ${error.message}`);
+        logServerError(req, `Health check: the database did not answer: ${error.message}`);
         res.status(503).json({ status: 'error', service: 'PARKEA API' });
     }
 });
@@ -106,10 +107,8 @@ app.use((err, req, res, next) => {
         // line is built as Node builds it, so it is not written twice.
         const stack = String(err.stack);
         const header = err.message ? `${err.name}: ${err.message}` : String(err.name);
-        // #378: the first line says where it happened. Only the
-        // method and the path: the query string and the body are never
-        // logged, as they can carry tokens or personal data.
-        console.error(`${req.method} ${req.path}\n${stack.startsWith(header) ? stack : `${header}\n${stack}`}`);
+        // #378: with the method and the path first (see logServerError)
+        logServerError(req, stack.startsWith(header) ? stack : `${header}\n${stack}`);
         return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Internal server error' });
     }
 
