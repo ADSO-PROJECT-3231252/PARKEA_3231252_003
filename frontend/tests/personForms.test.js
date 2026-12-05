@@ -55,6 +55,21 @@ describe('Registration: full name and phone (#312)', () => {
         expect(field('fullName')).toHaveAttribute('aria-invalid', 'true');
     });
 
+    test('shows the regular name format error returned for Ana 1 (#281)', async () => {
+        const fullName = 'Ana 1';
+        register.mockRejectedValueOnce({
+            response: { status: 400, data: { code: 'VALIDATION_ERROR', errors: [{ path: 'fullName' }] } },
+        });
+        const user = userEvent.setup({ delay: null });
+        await fillForm(user, { fullName });
+
+        await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+        expect(register).toHaveBeenCalledWith(expect.objectContaining({ fullName }));
+        expect(errorOf('fullName')).toHaveTextContent(NAME_RULE_MESSAGE);
+        expect(field('fullName')).toHaveAccessibleDescription(NAME_RULE_MESSAGE);
+    });
+
     test('sends the example of the card, with the phone written with spaces', async () => {
         // Arrange
         const user = userEvent.setup({ delay: null });
@@ -165,6 +180,21 @@ describe('Mi perfil: full name and phone (#312)', () => {
         expect(updateProfile).toHaveBeenCalledWith(expect.objectContaining({ fullName }));
         expect(field('fullName')).toHaveAccessibleDescription('El nombre tiene palabras no permitidas.');
         expect(field('fullName')).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    test('shows the regular name format error returned for Ana 1 (#281)', async () => {
+        const fullName = 'Ana 1';
+        updateProfile.mockRejectedValueOnce({
+            response: { status: 400, data: { code: 'VALIDATION_ERROR', errors: [{ path: 'fullName' }] } },
+        });
+        const user = await openProfile(userEvent.setup({ delay: null }));
+        await replace(user, 'fullName', fullName);
+
+        await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+        expect(updateProfile).toHaveBeenCalledWith(expect.objectContaining({ fullName }));
+        expect(errorOf('fullName')).toHaveTextContent(NAME_RULE_MESSAGE);
+        expect(field('fullName')).toHaveAccessibleDescription(NAME_RULE_MESSAGE);
     });
 
     test('the profile name field accepts 70 Unicode code points when pasted', async () => {

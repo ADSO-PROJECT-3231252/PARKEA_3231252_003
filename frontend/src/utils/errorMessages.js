@@ -27,6 +27,7 @@ const errorMessages = {
     TERMS_VERSION_OUTDATED: 'Los términos cambiaron. Recarga la página para leer la versión nueva y aceptarla',
 
     // Users / profile
+    NAME_NOT_ALLOWED: 'El nombre tiene palabras no permitidas.',
     USER_NOT_FOUND: 'Usuario no encontrado',
     CURRENT_PASSWORD_INCORRECT: 'La contraseña actual es incorrecta',
     PASSWORD_UNCHANGED: 'La nueva contraseña debe ser diferente a la actual',
@@ -98,7 +99,6 @@ const errorMessages = {
     NO_PENDING_BALANCE: 'Esta reserva no tiene saldo pendiente',
 
     // Generic
-    NAME_NOT_ALLOWED: 'El nombre tiene palabras no permitidas.',
     VALIDATION_ERROR: 'Revisa los campos marcados',
     INVALID_JSON: 'No pudimos leer los datos enviados. Intenta de nuevo',
     PAYLOAD_TOO_LARGE: 'Los datos enviados son demasiado grandes',
