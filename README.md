@@ -273,6 +273,7 @@ npm run dev
 
 # Server running at: http://localhost:3000
 # Health check:      http://localhost:3000/api/health → {"status":"ok","service":"PARKEA API"}
+#                    (503 {"status":"error","service":"PARKEA API"} while MySQL does not answer)
 ```
 
 > If the server stops with `ECONNREFUSED`, the MySQL service is not running. If it stops with `PARKEA cannot start:`, fix the variable it names in `backend/.env` (#378).

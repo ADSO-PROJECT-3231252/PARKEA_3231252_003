@@ -141,7 +141,7 @@ From the repository root, on the branch you deploy from:
    az webapp deploy --resource-group parkea-rg --name parkea-api-sena --src-path ../parkea-backend.zip --type zip
    ```
 
-4. Open the health check URL. It must answer `{"status":"ok","service":"PARKEA API"}`.
+4. Open the health check URL. It must answer `{"status":"ok","service":"PARKEA API"}`. It asks the database too (#378): a 503 with `"status":"error"` means the API is running but the database does not answer (see Troubleshooting).
 
 ## Deploy the frontend
 
@@ -354,5 +354,6 @@ To stop or start an app: web app, **Overview**, **Stop** or **Start**.
 | The recovery email does not arrive | Check the spam folder, then Resend > Emails. If it is not there, read the API log (row below) and look for `Could not send the recovery email`. If Resend is down or the domain expired, switch back to Mailtrap (see Email (Resend)). |
 | The website shows "Application Error" or does not open | The startup command is not `pm2 start /home/site/wwwroot/server.cjs --no-daemon`, or the zip has no `server.cjs` (it was built before #302). Check the startup command, build again and deploy. |
 | Login shows "El servidor no respondió. Intenta de nuevo en unos segundos" and the browser console has a "Content Security Policy" error about `connect-src` | `API_URL` of the web app is different from the API address of the build. Fix it in Environment variables and click Apply twice. |
+| The health check answers 503 `{"status":"error","service":"PARKEA API"}` | The API is running, but the database does not answer. Check `DATABASE_URL`, and that the server `parkea-db-sena` is running in the Azure portal. The API log has `GET /api/health` and `Health check: the database did not answer`, with the error. |
 | The API does not start, and its log says `PARKEA cannot start:` | A variable of the API is missing or wrong, and the message names it: `JWT_SECRET` (at least 32 characters, not the example value) or `DATABASE_URL`. Fix it in Environment variables and click Apply twice. |
 | The API does not start | Read the live log: `az webapp log tail --resource-group parkea-rg --name parkea-api-sena` (stop with Ctrl + C). |
