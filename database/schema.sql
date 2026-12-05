@@ -1,11 +1,11 @@
 -- PARKEA (SIGMUI) — Official database schema
 -- Written from a database built with the Sequelize migrations in
--- backend/src/migrations (38 migrations, up to
--- 20261202100000-add-terms-acceptance-to-users), with SHOW CREATE TABLE, so it
--- has the same tables, columns, defaults, indexes, foreign keys and CHECK
--- constraints. The application's database is created with those migrations
--- and seeders (see README); this file is the readable reference of the same
--- design, and the comments explain each table.
+-- backend/src/migrations (40 migrations, up to
+-- 20261203100100-allow-vehicles-without-plate-and-add-frame-serial), with
+-- SHOW CREATE TABLE, so it has the same tables, columns, defaults, indexes,
+-- foreign keys and CHECK constraints. The application's database is created
+-- with those migrations and seeders (see README); this file is the readable
+-- reference of the same design, and the comments explain each table.
 
 CREATE DATABASE IF NOT EXISTS parkea_db;
 USE parkea_db;
@@ -74,23 +74,34 @@ CREATE TABLE `users` (
 -- plate_active is NULL for deleted vehicles and MySQL allows several NULLs in
 -- a unique index, so a plate is unique only among vehicles that are not
 -- deleted: the plate of a deleted vehicle can be registered again (HU-10, AC-04)
+-- vehicle_type has bicycle and tricycle (the motocarro) since #428. A bicycle
+-- has no plate, and every other type has one (CHECK
+-- vehicles_plate_unless_bicycle). frame_serial, the serial number of
+-- the frame, is optional and only for bicycles (CHECK
+-- vehicles_frame_serial_only_bicycle), and it is unique among the vehicles
+-- that are not deleted through frame_serial_active, like the plate
 CREATE TABLE `vehicles` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-    `plate` varchar(20) NOT NULL,
+    `plate` varchar(20) DEFAULT NULL,
+    `frame_serial` varchar(30) DEFAULT NULL,
     `brand` varchar(50) NOT NULL,
     `model` varchar(50) NOT NULL,
     `color` varchar(30) NOT NULL,
     `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-    `vehicle_type` enum('car','motorcycle','truck') NOT NULL DEFAULT 'car',
+    `vehicle_type` enum('car','motorcycle','bicycle','tricycle','truck') NOT NULL DEFAULT 'car',
     `visual_description` varchar(255) DEFAULT NULL,
     `is_default` tinyint(1) NOT NULL DEFAULT '0',
     `deleted_at` datetime DEFAULT NULL,
     `created_at` datetime NOT NULL,
     `plate_active` varchar(20) GENERATED ALWAYS AS (if((`deleted_at` is null),`plate`,NULL)) STORED,
+    `frame_serial_active` varchar(30) GENERATED ALWAYS AS (if((`deleted_at` is null),`frame_serial`,NULL)) STORED,
     PRIMARY KEY (`id`),
     UNIQUE KEY `vehicles_plate_active_unique` (`plate_active`),
+    UNIQUE KEY `vehicles_frame_serial_active_unique` (`frame_serial_active`),
     KEY `user_id` (`user_id`),
-    CONSTRAINT `vehicles_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+    CONSTRAINT `vehicles_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `vehicles_frame_serial_only_bicycle` CHECK (((`frame_serial` is null) or (`vehicle_type` = _utf8mb4'bicycle'))),
+    CONSTRAINT `vehicles_plate_unless_bicycle` CHECK ((((`vehicle_type` = _utf8mb4'bicycle') and (`plate` is null)) or ((`vehicle_type` <> _utf8mb4'bicycle') and (`plate` is not null))))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 4. Table: zones
@@ -152,7 +163,7 @@ CREATE TABLE `zone_schedules` (
 CREATE TABLE `zone_vehicle_types` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `zone_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-    `vehicle_type` enum('car','motorcycle','truck') NOT NULL,
+    `vehicle_type` enum('car','motorcycle','bicycle','tricycle','truck') NOT NULL,
     `total_slots` int NOT NULL,
     `hourly_rate` decimal(10,2) NOT NULL,
     `is_accepting` tinyint(1) NOT NULL DEFAULT '1',
@@ -177,7 +188,7 @@ CREATE TABLE `zone_vehicle_types` (
 CREATE TABLE `parking_spots` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `zone_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-    `vehicle_type` enum('car','motorcycle','truck') NOT NULL,
+    `vehicle_type` enum('car','motorcycle','bicycle','tricycle','truck') NOT NULL,
     `spot_number` int NOT NULL,
     `status` enum('Available','Disabled') NOT NULL DEFAULT 'Available',
     PRIMARY KEY (`id`),
