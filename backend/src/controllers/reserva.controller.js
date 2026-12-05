@@ -726,11 +726,21 @@ async function ampliar(req, res, next) {
     }
 }
 
+// #378: the filters of the history. Another status answered 200 with an
+// empty list, as if the user had no reservations with it
+const STATUS_FILTERS = ['All', ...Reserva.getAttributes().status.values];
+
 // HU-18: View Booking History
 async function misReservas(req, res, next) {
     try {
         const userId = req.usuario.id;
         const { status } = req.query;
+        if (status !== undefined && !STATUS_FILTERS.includes(status)) {
+            return res.status(400).json({
+                code: ErrorCodes.VALIDATION_ERROR,
+                errors: [{ path: 'status', msg: `status must be one of: ${STATUS_FILTERS.join(', ')}` }],
+            });
+        }
 
         const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
         const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100);

@@ -210,7 +210,8 @@ describe('The log of an unexpected error (#371)', () => {
 
         // Assert
         expect(res.status).toBe(500);
-        expect(logged).toEqual(['Error\n    at fakeQuery (query.js:1:1)']);
+        // #378: the first line is the method and the path
+        expect(logged).toEqual(['POST /api/zones\nError\n    at fakeQuery (query.js:1:1)']);
     });
 });
 

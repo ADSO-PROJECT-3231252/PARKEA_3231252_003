@@ -7,7 +7,7 @@ const { firstPaymentAmount } = require('../utils/stayPricing');
 const { safeRollback } = require('../utils/transaction');
 
 // POST /api/payments/:reservationId
-const crearPago = async (req, res) => {
+const crearPago = async (req, res, next) => {
   const { reservationId } = req.params;
   const { paymentMethod, cardLastFour } = req.body; // 'card' | 'pse', last 4 if card
   const usuarioId = req.usuario.id;
@@ -41,14 +41,13 @@ const crearPago = async (req, res) => {
       return res.status(403).json({ code: ErrorCodes.FORBIDDEN_ROLE, message: 'You do not have permission for this action' });
     }
 
+    // #378: the reservation of another user gets the same 404 as
+    // one that does not exist, like in reservations and vehicles, so the
+    // answer never confirms that an id exists
     const reserva = await Reserva.findByPk(reservationId, { transaction: t, lock: t.LOCK.UPDATE });
-    if (!reserva) {
+    if (!reserva || reserva.userId !== usuarioId) {
       await t.rollback();
       return res.status(404).json({ code: ErrorCodes.RESERVATION_NOT_FOUND, message: 'Reservation not found' });
-    }
-    if (reserva.userId !== usuarioId) {
-      await t.rollback();
-      return res.status(403).json({ code: ErrorCodes.RESERVATION_NOT_OWNED, message: 'This reservation does not belong to you' });
     }
     // #373: the zone is locked after the reservation, like in ampliar, so a
     // new reservation or a lower capacity of the zone waits until this payment
@@ -103,13 +102,13 @@ const crearPago = async (req, res) => {
     return res.status(201).json({ message: 'Payment approved', payment: pago });
   } catch (error) {
     await safeRollback(t);
-    console.error('Error creating payment:', error);
-    return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Internal error processing the payment' });
+    // #378: the central handler logs it with the method and the path
+    return next(error);
   }
 };
 
 // POST /api/payments/:reservationId/balance — pay what an open stay still owes (HU-27, AC-07, AC-11)
-const pagarSaldo = async (req, res) => {
+const pagarSaldo = async (req, res, next) => {
   const { reservationId } = req.params;
   const { paymentMethod, cardLastFour } = req.body;
   const usuarioId = req.usuario.id;
@@ -123,14 +122,13 @@ const pagarSaldo = async (req, res) => {
   try {
     // Locked so that two payments of the same balance at the same time
     // cannot both be approved
+    // #378: the reservation of another user gets the same 404 as
+    // one that does not exist, like in reservations and vehicles, so the
+    // answer never confirms that an id exists
     const reserva = await Reserva.findByPk(reservationId, { transaction: t, lock: t.LOCK.UPDATE });
-    if (!reserva) {
+    if (!reserva || reserva.userId !== usuarioId) {
       await t.rollback();
       return res.status(404).json({ code: ErrorCodes.RESERVATION_NOT_FOUND, message: 'Reservation not found' });
-    }
-    if (reserva.userId !== usuarioId) {
-      await t.rollback();
-      return res.status(403).json({ code: ErrorCodes.RESERVATION_NOT_OWNED, message: 'This reservation does not belong to you' });
     }
 
     const saldo = await Pago.findOne({
@@ -159,8 +157,7 @@ const pagarSaldo = async (req, res) => {
     return res.status(200).json({ message: 'Balance paid', payment: saldo });
   } catch (error) {
     await safeRollback(t);
-    console.error('Error paying the balance:', error);
-    return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Internal error processing the payment' });
+    return next(error);
   }
 };
 

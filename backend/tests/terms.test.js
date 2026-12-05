@@ -309,6 +309,7 @@ describe('An account without the current terms can only read its profile and acc
         const res = await withSession(request(app).get('/api/vehicles'), { pv: 0 });
 
         // Assert
+        expect(res.status).toBe(401);
         expect(res.body.code).toBe('INVALID_TOKEN');
     });
 

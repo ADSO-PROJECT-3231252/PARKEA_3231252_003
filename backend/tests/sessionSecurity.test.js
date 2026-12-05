@@ -57,7 +57,7 @@ describe('A session token stops working when the password changes (#199)', () =>
         expect(res.status).toBe(200);
     });
 
-    test('a token issued before the password changed answers 403 INVALID_TOKEN', async () => {
+    test('a token issued before the password changed answers 401 INVALID_TOKEN', async () => {
         // Arrange
         accountAtVersion(3);
 
@@ -65,7 +65,7 @@ describe('A session token stops working when the password changes (#199)', () =>
         const res = await profile(sessionToken({ pv: 2 }));
 
         // Assert
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(401);
         expect(res.body.code).toBe('INVALID_TOKEN');
     });
 
@@ -88,7 +88,7 @@ describe('A session token stops working when the password changes (#199)', () =>
         const res = await profile(sessionToken({}));
 
         // Assert
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(401);
         expect(res.body.code).toBe('INVALID_TOKEN');
     });
 
