@@ -431,7 +431,7 @@ describe('The full-zone alerts by type of vehicle (HU-31 AC-14)', () => {
         // Assert
         const moto = await screen.findByText('La zona "Centro" no tiene cupos libres para motos.');
         expect(moto.closest('[role="alert"]')).toHaveTextContent('Ver zonas');
-        expect(screen.getByText('La zona "Centro" no tiene cupos libres para camiones.')).toBeInTheDocument();
+        expect(screen.getByText('La zona "Centro" no tiene cupos libres para vehículos pesados.')).toBeInTheDocument();
         expect(screen.queryByText(/ha alcanzado su capacidad máxima/)).not.toBeInTheDocument();
     });
 

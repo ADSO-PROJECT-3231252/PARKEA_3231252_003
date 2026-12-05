@@ -96,7 +96,8 @@ function ZoneCard({ zone, type, onReserve }) {
     );
 }
 
-// HU-31 AC-09: "Todos · Carro · Moto · Camión". Radio buttons, so the arrows
+// HU-31 AC-09: "Todos · Carro · Moto · Bicicleta · Motocarro · Vehículo
+// pesado" (#428). Radio buttons, so the arrows
 // of the keyboard move between them and a screen reader hears which one is
 // chosen, drawn as a row of buttons.
 function TypeFilter({ type, onChange, allRef }) {

@@ -119,7 +119,7 @@ describe('buildPinHtml: text for screen readers (AC-02)', () => {
 describe('buildPinHtml: the pin of a type', () => {
     test.each([
         ['motorcycle', 0, 4, ', Llena, 0 de 4 cupos de motos'],
-        ['truck', 3, 3, ', Disponible, 3 de 3 cupos de camiones'],
+        ['truck', 3, 3, ', Disponible, 3 de 3 cupos de vehículos pesados'],
     ])('of %s says the type to screen readers', (type, available, total, text) => {
         const pin = render(buildPinHtml('Zona Centro', available, total, type));
         expect(pin.querySelector('.sr-only').textContent).toBe(text);

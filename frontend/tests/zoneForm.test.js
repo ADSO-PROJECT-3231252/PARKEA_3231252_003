@@ -217,6 +217,8 @@ describe('The vehicle types of the zone form (HU-31)', () => {
         expect(form.vehicleTypes).toEqual({
             car: { checked: true, totalSlots: '30', hourlyRate: '2000' },
             motorcycle: { checked: false, totalSlots: '', hourlyRate: '' },
+            bicycle: { checked: false, totalSlots: '', hourlyRate: '' },
+            tricycle: { checked: false, totalSlots: '', hourlyRate: '' },
             truck: { checked: false, totalSlots: '4', hourlyRate: '5000.5' },
         });
     });
@@ -261,7 +263,7 @@ describe('The vehicle types of the zone form (HU-31)', () => {
 
         test('CAPACITY_BELOW_IN_USE goes next to the spots of its type, with the spots in use', () => {
             const result = mapZoneApiError(apiError({ code: 'CAPACITY_BELOW_IN_USE', vehicleType: 'truck', spotsInUse: 1 }), sent);
-            expect(result.fields).toEqual({ 'truck.totalSlots': 'Mínimo 1: hay 1 cupo de camiones con reservas pendientes o activas.' });
+            expect(result.fields).toEqual({ 'truck.totalSlots': 'Mínimo 1: hay 1 cupo de vehículos pesados con reservas pendientes o activas.' });
         });
 
         test('INSUFFICIENT_AVAILABLE_SPOTS goes next to the spots of its type', () => {

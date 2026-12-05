@@ -489,7 +489,7 @@ describe('The spot of each reservation (HU-31 AC-03)', () => {
         renderList();
 
         // Assert
-        expect((await screen.findAllByText('Cupo 4 · Camión')).length).toBeGreaterThan(0);
+        expect((await screen.findAllByText('Cupo 4 · Vehículo pesado')).length).toBeGreaterThan(0);
         expect(screen.getAllByText('Cupo 2 · Carro').length).toBeGreaterThan(0);
     });
 

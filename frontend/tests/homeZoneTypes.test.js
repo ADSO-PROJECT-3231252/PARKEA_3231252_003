@@ -66,7 +66,7 @@ describe('The zones of the home show their types (AC-08)', () => {
         // Assert
         expect(within(await zoneBox('Centro')).getByText('Disponible')).toBeInTheDocument();
         expect(within(await zoneBox('Estadio')).getByText('Llena')).toBeInTheDocument();
-        expect(within(await zoneBox('Estadio')).getByRole('listitem')).toHaveTextContent('Camión, 0 libres, $ 6.000/h por hora');
+        expect(within(await zoneBox('Estadio')).getByRole('listitem')).toHaveTextContent('Vehículo pesado, 0 libres, $ 6.000/h por hora');
     });
 
     test('the types use the small text of the card', async () => {

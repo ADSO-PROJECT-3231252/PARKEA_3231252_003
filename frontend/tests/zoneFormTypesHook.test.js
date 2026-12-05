@@ -12,6 +12,8 @@ describe('The vehicle types in the state of the zone form (HU-31)', () => {
         expect(types(result)).toEqual({
             car: { checked: false, totalSlots: '', hourlyRate: '' },
             motorcycle: { checked: false, totalSlots: '', hourlyRate: '' },
+            bicycle: { checked: false, totalSlots: '', hourlyRate: '' },
+            tricycle: { checked: false, totalSlots: '', hourlyRate: '' },
             truck: { checked: false, totalSlots: '', hourlyRate: '' },
         });
     });

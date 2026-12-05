@@ -26,7 +26,7 @@ describe('The section of the vehicle types (HU-31)', () => {
         // Assert
         const group = screen.getByRole('group', { name: /Tipos de vehículo/ });
         expect(group).toHaveAccessibleDescription('Marca los vehículos que recibe la zona, con sus cupos y su tarifa por hora.');
-        expect(screen.getAllByRole('checkbox').map((box) => box.labels[0].textContent)).toEqual(['Carro', 'Moto', 'Camión']);
+        expect(screen.getAllByRole('checkbox').map((box) => box.labels[0].textContent)).toEqual(['Carro', 'Moto', 'Bicicleta', 'Motocarro', 'Vehículo pesado']);
     });
 
     test('a checked type has its spots and its rate, named with the type for screen readers', async () => {
@@ -35,11 +35,11 @@ describe('The section of the vehicle types (HU-31)', () => {
         render(<Section />);
 
         // Act
-        await user.click(screen.getByRole('checkbox', { name: 'Camión' }));
+        await user.click(screen.getByRole('checkbox', { name: 'Vehículo pesado' }));
 
         // Assert
-        expect(screen.getByRole('textbox', { name: 'Cupos de camiones' })).toBeInTheDocument();
-        expect(screen.getByRole('textbox', { name: 'Tarifa por hora de camiones (COP)' })).toBeInTheDocument();
+        expect(screen.getByRole('textbox', { name: 'Cupos de vehículos pesados' })).toBeInTheDocument();
+        expect(screen.getByRole('textbox', { name: 'Tarifa por hora de vehículos pesados (COP)' })).toBeInTheDocument();
     });
 
     test('the spots and the rate take digits only', async () => {
@@ -95,14 +95,14 @@ describe('The section of the vehicle types (HU-31)', () => {
         render(
             <Section
                 initialForm={withCars()}
-                hints={{ car: { totalSlots: 'Mínimo 4.', hourlyRate: 'Tarifa.' }, truck: { off: 'No recibe camiones.' } }}
+                hints={{ car: { totalSlots: 'Mínimo 4.', hourlyRate: 'Tarifa.' }, truck: { off: 'No recibe vehículos pesados.' } }}
             />,
         );
 
         // Assert
         expect(screen.getByLabelText(/^Cupos de carros/)).toHaveAccessibleDescription('Mínimo 4.');
         expect(screen.getByLabelText(/^Tarifa por hora de carros/)).toHaveAccessibleDescription('Tarifa.');
-        expect(screen.getByText('No recibe camiones.')).toBeInTheDocument();
+        expect(screen.getByText('No recibe vehículos pesados.')).toBeInTheDocument();
     });
 
     test('without keepOneChecked, the last type can be unchecked (a new zone)', async () => {

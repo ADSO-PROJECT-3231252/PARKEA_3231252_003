@@ -130,13 +130,13 @@ describe('The zone list shows the types of each zone (AC-08)', () => {
 });
 
 describe('The filter by type of vehicle (AC-09)', () => {
-    test('has "Todos", "Carro", "Moto" and "Camión", with "Todos" chosen', async () => {
+    test('has "Todos" and the five types in their order, with "Todos" chosen (#428)', async () => {
         // Act
         renderZones();
         await screen.findByText('Parqueadero Centro');
 
         // Assert: a group with a visible name, and every zone listed
-        expect(within(filter()).getAllByRole('radio').map((radio) => radio.labels[0].textContent)).toEqual(['Todos', 'Carro', 'Moto', 'Camión']);
+        expect(within(filter()).getAllByRole('radio').map((radio) => radio.labels[0].textContent)).toEqual(['Todos', 'Carro', 'Moto', 'Bicicleta', 'Motocarro', 'Vehículo pesado']);
         expect(option('Todos')).toBeChecked();
         expect(screen.getByText('Tipo de vehículo').tagName).toBe('LEGEND');
         expect(listed()).toEqual(['Parqueadero Centro', 'Av. Simón Bolívar', 'Estadio']);
@@ -250,7 +250,7 @@ describe('The filter by type of vehicle (AC-09)', () => {
         const user = renderZones(['/', '/zones']);
         await screen.findByText('Parqueadero Centro');
         await user.click(option('Moto'));
-        await user.click(option('Camión'));
+        await user.click(option('Vehículo pesado'));
 
         // Act
         await user.click(screen.getByRole('button', { name: 'Atrás' }));
@@ -354,8 +354,8 @@ describe('No zone for the filter (AC-09)', () => {
         // Arrange
         const user = renderZones(['/zones?type=truck']);
         await screen.findByRole('button', { name: 'Ver todos los tipos' });
-        expect(shownText('Ninguna zona recibe camiones en este momento.')).toBeInTheDocument();
-        expect(searchStatus()).toHaveTextContent('Ninguna zona recibe camiones en este momento.');
+        expect(shownText('Ninguna zona recibe vehículos pesados en este momento.')).toBeInTheDocument();
+        expect(searchStatus()).toHaveTextContent('Ninguna zona recibe vehículos pesados en este momento.');
         expect(screen.queryByText('Limpiar búsqueda', { selector: 'button' })).not.toBeInTheDocument();
 
         // Act

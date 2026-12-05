@@ -26,7 +26,7 @@ describe('The types of a zone with their free spots and rates (AC-08)', () => {
         expect(rows().map((row) => row.textContent)).toEqual([
             'Carro, 0 libres, $\u00a03.001/h por hora',
             'Moto, 5 libres, $\u00a01.500/h por hora',
-            'Camión, 1 libre, $\u00a06.000/h por hora',
+            'Vehículo pesado, 1 libre, $\u00a06.000/h por hora',
         ]);
     });
 
