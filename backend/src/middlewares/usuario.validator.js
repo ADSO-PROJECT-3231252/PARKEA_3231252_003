@@ -1,9 +1,11 @@
 const { body, validationResult } = require('express-validator');
+const { requireAllowedName } = require('./allowedName');
 const ErrorCodes = require('../constants/errorCodes');
 const { isTextOrMissing } = require('../utils/validation');
 const { normalizeName, isValidName, isValidPhone } = require('../utils/personRules');
 
 const validarEditarPerfil = [
+    requireAllowedName,
     // Both fields are optional here because the frontend only sends the one
     // that changed (name or phone). .optional() only skips the chain when the
     // key is missing from the request; an explicit empty string still fails
