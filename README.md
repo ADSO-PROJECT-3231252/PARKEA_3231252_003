@@ -634,9 +634,10 @@ The work is managed with Scrum on the **PARKEA - Sprint Board** (Projects tab of
 |--------|-------|-------|
 | Sprint 1 | Oct 13 – Oct 26, 2026 | Sprint review on Oct 27, version `v0.1` |
 | Sprint 2 | Oct 27 – Nov 9, 2026 | Audit 2 on Nov 10, version `v0.2` |
-| Sprint 3 | Nov 10 – Nov 23, 2026 | |
+| Sprint 3 | Nov 10 – Nov 23, 2026 | Version `v0.3`, deployed on Nov 23 |
+| Sprint 4 | Nov 24 – Dec 7, 2026 | Version `v0.4` |
 | Feature freeze | Nov 24, 2026 | From this date only fixes: no new views or features |
-| Final demo | Dec 1, 2026 | Demo and individual presentation |
+| Final demo | To be confirmed | Demo and individual presentation. It was planned for Dec 1, 2026 |
 
 **Sprint 1 goal:** finish the reservation confirmation, the simulated payment, zone management and creation, user management and the zones map, and close the pending fixes of the stories already delivered.
 
