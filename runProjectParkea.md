@@ -4,7 +4,7 @@ The steps to run PARKEA on your computer, in order. For the rest of the project 
 
 ## 1. Requirements
 
-- Node.js 22 or newer: check it with `node -v`.
+- Node.js 22.13 or a later 22, or Node.js 24 or newer (not 23): check it with `node -v`. The team uses 24.15.0.
 - MySQL 8, with the service running.
 - Git. Run the commands below in Git Bash.
 

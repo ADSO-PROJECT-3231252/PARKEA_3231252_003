@@ -92,7 +92,7 @@ Versions are the ranges declared in each `package.json`.
 ### Backend
 | Technology | Version | Purpose |
 |------------|---------|---------|
-| Node.js | 24.15.0 | JavaScript runtime (version used by the team) |
+| Node.js | 24.15.0 | JavaScript runtime (version used by the team). Both `package.json` accept 22.13 or a later 22, or 24 and newer (#380) |
 | Express | ^5.2.1 | Web framework |
 | Sequelize | ^6.37.8 | MySQL ORM |
 | sequelize-cli | ^6.6.5 | Migrations and seeders (dev dependency) |
@@ -229,7 +229,7 @@ The short version, step by step: [runProjectParkea.md](runProjectParkea.md).
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org) — the team uses 24.15.0
+- [Node.js](https://nodejs.org) 22.13 or a later 22, or 24 and newer: the versions of `engines` in both `package.json` (#380). The team uses 24.15.0
 - [MySQL](https://mysql.com) ≥ 8.0 (the service must be running)
 - [Git](https://git-scm.com)
 

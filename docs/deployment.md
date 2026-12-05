@@ -36,7 +36,7 @@ Notes:
 ## Prerequisites
 
 1. Access to the Azure subscription that owns `parkea-rg`.
-2. Node 22 and the repository cloned, with `npm ci` run in `backend` and `frontend`.
+2. Node 22.13 or a later 22, or Node 24 or newer, and the repository cloned, with `npm ci` run in `backend` and `frontend`.
 3. Azure CLI. Install it from PowerShell:
 
    ```
