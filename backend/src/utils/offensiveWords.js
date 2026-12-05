@@ -1,5 +1,8 @@
 // Compare complete words. Keep the original name for storage and display.
-const words = ['puta', 'puto', 'hijueputa', 'hijodeputa', 'mierda', 'verga', 'maricon', 'cabron', 'pendejo', 'pendeja', 'gonorrea'];
+const words = [
+    'puta', 'puto', 'hijueputa', 'hijodeputa', 'mierda', 'verga', 'maricon', 'cabron',
+    'cabrona', 'pendejo', 'pendeja', 'gonorrea', 'malparido', 'malparida', 'hp',
+];
 const letters = { 4: 'a', 3: 'e', 1: 'i', 0: 'o' };
 
 function comparisonForm(word) {
@@ -13,7 +16,11 @@ function hasOffensiveWord(text) {
     const normalized = text.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '')
         .replace(/[4310]/g, digit => letters[digit]);
     const tokens = normalized.match(/[\p{L}\p{N}]+/gu) || [];
-    return tokens.some(word => blocked.has(comparisonForm(word)));
+    // A plural ("putas", "maricones") is the same word
+    return tokens.some((word) => {
+        const form = comparisonForm(word);
+        return blocked.has(form) || blocked.has(form.replace(/e?s$/, ''));
+    });
 }
 
 module.exports = { hasOffensiveWord };
