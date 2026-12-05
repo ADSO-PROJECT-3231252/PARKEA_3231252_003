@@ -200,15 +200,16 @@ PARKEA_3231252_003/
 
 | Branch | Purpose |
 |--------|---------|
-| `main` | Stable releases |
+| `main` | Stable releases: `develop` is merged into it with a pull request, and the tag of the version goes here (#380) |
 | `develop` | Integration of backend and frontend; README and `database/schema.sql` go here directly |
 | `backend` | Integrated backend work |
 | `frontend` | Integrated frontend work |
+| `integration/sprint-N` | The integration of each sprint: `backend` and `frontend` merged on a branch created from `develop`. It is deployed to Azure and then merged into `develop` |
 | `{name}_backend` / `{name}_frontend` | Each member's personal work (see the team table) |
 | `leon_sql` | Original database design |
 | Short-lived branches (e.g. `readme-update`) | Changes that go straight to `develop` |
 
-**Workflow:** Simplified Git Flow. Each member works on their personal branch and opens a PR to their area branch (`backend` or `frontend`), which needs one approval from another member. The area branches are integrated into `develop` at the end of each sprint. Files not tied to one area (README, `database/schema.sql`) go to `develop` through their own PR. `develop` merges to `main` only for stable releases.
+**Workflow:** Simplified Git Flow. Each member works on their personal branch and opens a PR to their area branch (`backend` or `frontend`), which needs one approval from another member. The area branches are integrated into `develop` at the end of each sprint. Files not tied to one area (README, `database/schema.sql`) go to `develop` through their own PR. At each release, `develop` is merged into `main` through a pull request and the tag of the version goes on `main`; the tags `v0.1`, `v0.2` and `v0.3` are on `develop`, from before this rule (#380). A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint, so the next integration does not undo it (#380).
 
 ### Pull request checks
 
@@ -646,7 +647,7 @@ The work is managed with Scrum on the **PARKEA - Sprint Board** (Projects tab of
 
 | Task | Priority | Status |
 |------|----------|--------|
-| Integrate `backend` and `frontend` into `develop` | High | Done at the end of every sprint: `v0.1` (Sprint 1) and `v0.2` (Sprint 2) |
+| Integrate `backend` and `frontend` into `develop` | High | Done at the end of every sprint: `v0.1` (Sprint 1), `v0.2` (Sprint 2) and `v0.3` (Sprint 3) |
 | Automated testing (unit + integration) | High | In progress: Jest + Supertest in the backend since Sprint 1 and Jest + React Testing Library in the frontend since Sprint 2. At the end of Sprint 2: 105 backend tests and 77 frontend tests. Since #373 the backend also has integration tests against MySQL (`npm run test:integration`) |
 | Server/cloud deployment | Low | Done: published on Azure (App Service + Azure Database for MySQL), see [docs/deployment.md](docs/deployment.md). It runs `integration/sprint-3` |
 | Performance measurement | Medium | Done: the SRS load test CP-060 (under 3 seconds with 50 concurrent users) passed on December 2, 2026, against the local API (#384). See [CP-060 local load test](#cp-060-local-load-test). Not against the published site: its free plan has 60 CPU minutes a day |
