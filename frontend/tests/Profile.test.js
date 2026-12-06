@@ -96,3 +96,27 @@ describe('Changing the password in the profile (#199)', () => {
         expect(localStorage.getItem('token')).toBe('old-token');
     });
 });
+
+// #465: with a bigger text from 1024 px the panel keeps whole words, and a
+// column of 1fr grew to a long email: its box went up to 302 px out of the card
+describe('A long email in the profile (#465)', () => {
+    const LONG_EMAIL = 'maria.fernanda.restrepo.villegas@correoinstitucional.edu.co';
+
+    beforeEach(() => {
+        localStorage.clear();
+        localStorage.setItem('token', 'old-token');
+        localStorage.setItem('user', JSON.stringify(LAURA));
+        getProfile.mockReset().mockResolvedValue({ data: { user: { ...LAURA, email: LONG_EMAIL } } });
+    });
+
+    test('the columns of the card never grow with their content, and the email breaks inside its box', async () => {
+        // Act
+        renderProfile();
+
+        // Assert
+        const email = await screen.findByText(LONG_EMAIL);
+        expect(email.closest('.grid')).toHaveClass('grid-cols-1', 'md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]');
+        expect(email.closest('.grid')).not.toHaveClass('md:grid-cols-[auto_1fr_1fr]');
+        expect(email).toHaveClass('wrap-anywhere');
+    });
+});
