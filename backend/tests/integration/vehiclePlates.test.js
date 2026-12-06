@@ -20,7 +20,7 @@ describe('Old motorcycle plates (#427)', () => {
         // Act
         const first = await register(owner.token, { plate: `${letters} 95` });
         const again = await register(other.token, { plate: `${letters.toUpperCase()}-95` });
-        const asCar = await register(other.token, { plate, vehicleType: 'car' });
+        const asCar = await register(other.token, { plate, vehicleType: 'car', brand: 'Mazda' });
 
         // Assert
         expect(first.status).toBe(201);

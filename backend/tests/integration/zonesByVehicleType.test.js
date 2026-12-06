@@ -206,29 +206,32 @@ describe('Editing the vehicle types of a zone (HU-31, AC-04 and AC-05)', () => {
     });
 });
 
+// HU-31 AC-13: a reservation has a spot of the type of its vehicle. #429: the
+// type of a vehicle never changes on an edit, so AC-13 always holds, with or
+// without reservations
 describe('The type of a vehicle with a reservation (HU-31, AC-13)', () => {
-    const changeType = (cuenta, vehicleType) => request(app)
+    const editVehicle = (cuenta, body) => request(app)
         .put(`/api/vehicles/${cuenta.vehiculo.id}`)
         .set('Authorization', `Bearer ${cuenta.token}`)
-        .send({ vehicleType, brand: 'Mazda', model: '3', color: 'Rojo' });
+        .send({ vehicleType: 'car', brand: 'Mazda', model: '3', color: 'Rojo', ...body });
+    const savedType = async (cuenta) => (await run('SELECT vehicle_type AS vehicleType FROM vehicles WHERE id = :id', { id: cuenta.vehiculo.id }))[0][0].vehicleType;
 
-    test('cannot change while it has a Pending reservation, and can after it is cancelled', async () => {
+    test('cannot change with a Pending reservation, nor after it is cancelled (#429)', async () => {
         // Arrange
         const [cuenta, zona] = await Promise.all([createUser(), createZone(1)]);
         const reserved = await reserve(cuenta, zona, inMinutes(60).toISOString(), inMinutes(120).toISOString());
 
         // Act
-        const refused = await changeType(cuenta, 'truck');
+        const withReservation = await editVehicle(cuenta, { vehicleType: 'truck' });
         await request(app).patch(`/api/reservations/${reserved.body.reservation.id}/cancel`).set('Authorization', `Bearer ${cuenta.token}`);
-        const changed = await changeType(cuenta, 'truck');
+        const withoutReservation = await editVehicle(cuenta, { vehicleType: 'truck' });
 
         // Assert
-        expect(refused.status).toBe(409);
-        expect(refused.body.code).toBe('VEHICLE_HAS_ACTIVE_RESERVATION');
-        expect(changed.status).toBe(200);
-        expect(changed.body.vehicle.vehicleType).toBe('truck');
-        const [[saved]] = await run('SELECT vehicle_type AS vehicleType FROM vehicles WHERE id = :id', { id: cuenta.vehiculo.id });
-        expect(saved.vehicleType).toBe('truck');
+        for (const res of [withReservation, withoutReservation]) {
+            expect(res.status).toBe(400);
+            expect(res.body).toMatchObject({ code: 'VEHICLE_FIELD_LOCKED', fields: ['vehicleType'] });
+        }
+        expect(await savedType(cuenta)).toBe('car');
     });
 
     test('its other data can still change while it has the reservation', async () => {
@@ -237,13 +240,10 @@ describe('The type of a vehicle with a reservation (HU-31, AC-13)', () => {
         await reserve(cuenta, zona, inMinutes(60).toISOString(), inMinutes(120).toISOString());
 
         // Act
-        const res = await request(app)
-            .put(`/api/vehicles/${cuenta.vehiculo.id}`)
-            .set('Authorization', `Bearer ${cuenta.token}`)
-            .send({ vehicleType: 'car', brand: 'Mazda', model: 'CX-30', color: 'Gris' });
+        const res = await editVehicle(cuenta, { model: 'CX-30', color: 'Gris' });
 
         // Assert
         expect(res.status).toBe(200);
-        expect(res.body.vehicle).toMatchObject({ vehicleType: 'car', model: 'CX-30', color: 'Gris' });
+        expect(res.body.vehicle).toMatchObject({ vehicleType: 'car', brand: 'Mazda', model: 'CX-30', color: 'Gris' });
     });
 });
