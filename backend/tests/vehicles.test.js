@@ -312,16 +312,15 @@ describe('Registering a vehicle (HU-10)', () => {
         expect(createVehicle).not.toHaveBeenCalled();
     });
 
-    // #234: the brand, the model and the color only have letters, numbers,
-    // spaces, hyphens and periods
+    // #234: the model and the color only have letters, numbers, spaces,
+    // hyphens and periods. #429: the brand is one of a list (below)
     test.each([
-        ['brand', 'Mazda <b>', 'angle brackets'],
         ['model', '3@', 'an @'],
         ['color', 'Rojo #1', 'a #'],
-        ['brand', 'Mazda 🚗', 'an emoji'],
+        ['model', 'CX-30 🚗', 'an emoji'],
         ['model', '...', 'only periods, without any letter or number'],
-        ['brand', '\u3164', 'only the Hangul filler, which is drawn as nothing'],
-        ['brand', 'Mazda\u3164', 'a Hangul filler after the brand'],
+        ['color', '\u3164', 'only the Hangul filler, which is drawn as nothing'],
+        ['model', 'CX-30\u3164', 'a Hangul filler after the model'],
         ['model', 'Ⓜ', 'a circled letter, which NFKC would write as M'],
         ['color', 'Gris™', 'a trade mark sign, which NFKC would write as TM'],
     ])('the %s "%s" (%s) answers 400 VALIDATION_ERROR on that field and saves nothing', async (field, value) => {
@@ -340,6 +339,8 @@ describe('Registering a vehicle (HU-10)', () => {
         ['Mazda', '3', 'Rojo'],
         ['Mercedes-Benz', 'Clase A 2.0', 'Azul'],
         ['Citroën', 'C4', 'Blanco'],
+        // #429: the model stays free text, and the year alone is a model
+        ['Kia', '2022', 'Negro'],
     ])('real values are still accepted: %s, %s, %s', async (brand, model, color) => {
         // Act
         const res = await send('post', '/api/vehicles', { ...NEW_CAR, brand, model, color });
@@ -350,10 +351,9 @@ describe('Registering a vehicle (HU-10)', () => {
     });
 
     // #234: a symbol that normalization would turn into a letter is rejected in
-    // the three fields, because the rule checks the text as it was typed
+    // the model and the color, because the rule checks the text as it was typed
     test.each([
-        ['brand', 'an enclosed letter', '\u24C2azda'],
-        ['brand', 'a trademark sign', 'Mazda\u2122'],
+        ['model', 'an enclosed letter', '\u24C2azda'],
         ['model', 'a trademark sign', 'Spark\u2122'],
         ['color', 'an enclosed letter', 'Gris \u24C2'],
     ])('the %s with %s answers 400 VALIDATION_ERROR on that field and saves nothing (typed text)', async (field, description, value) => {
@@ -369,7 +369,6 @@ describe('Registering a vehicle (HU-10)', () => {
 
     // #234: the length is measured after the text is normalized
     test.each([
-        ['brand', 50],
         ['model', 50],
         ['color', 30],
     ])('the %s of exactly %i characters is accepted', async (field, max) => {
@@ -382,7 +381,6 @@ describe('Registering a vehicle (HU-10)', () => {
     });
 
     test.each([
-        ['brand', 51],
         ['model', 51],
         ['color', 31],
     ])('the %s of %i characters answers 400 VALIDATION_ERROR on that field and saves nothing', async (field, length) => {
@@ -396,25 +394,25 @@ describe('Registering a vehicle (HU-10)', () => {
         expect(createVehicle).not.toHaveBeenCalled();
     });
 
-    test('a brand of 50 letters with extra spaces at the ends is accepted and saved without them', async () => {
+    test('a model of 50 letters with extra spaces at the ends is accepted and saved without them', async () => {
         // Act
-        const res = await send('post', '/api/vehicles', { ...NEW_CAR, brand: `  ${'A'.repeat(50)}  ` });
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, model: `  ${'A'.repeat(50)}  ` });
 
         // Assert
         expect(res.status).toBe(201);
-        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ brand: 'A'.repeat(50) }), { transaction });
+        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ model: 'A'.repeat(50) }), { transaction });
     });
 
     test('several spaces between the words count as one: 50 characters after the text is normalized are accepted', async () => {
         // Arrange: 24 + 4 spaces + 25 letters is 53 written, 50 once the spaces are joined
-        const brand = `${'A'.repeat(24)}    ${'A'.repeat(25)}`;
+        const model = `${'A'.repeat(24)}    ${'A'.repeat(25)}`;
 
         // Act
-        const res = await send('post', '/api/vehicles', { ...NEW_CAR, brand });
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, model });
 
         // Assert
         expect(res.status).toBe(201);
-        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ brand: `${'A'.repeat(24)} ${'A'.repeat(25)}` }), { transaction });
+        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ model: `${'A'.repeat(24)} ${'A'.repeat(25)}` }), { transaction });
     });
 
     test('a letter that normalization makes longer counts with its normalized length', async () => {
@@ -423,15 +421,15 @@ describe('Registering a vehicle (HU-10)', () => {
         const tooLong = '\uFB03'.repeat(17);
 
         // Act
-        const okRes = await send('post', '/api/vehicles', { ...NEW_CAR, brand: accepted });
-        const longRes = await send('post', '/api/vehicles', { ...NEW_CAR, brand: tooLong });
+        const okRes = await send('post', '/api/vehicles', { ...NEW_CAR, model: accepted });
+        const longRes = await send('post', '/api/vehicles', { ...NEW_CAR, model: tooLong });
 
         // Assert: 16 become 48 characters (accepted, saved normalized), 17 become 51 (rejected)
         expect(okRes.status).toBe(201);
         expect(createVehicle).toHaveBeenCalledTimes(1);
-        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ brand: 'ffi'.repeat(16) }), { transaction });
+        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ model: 'ffi'.repeat(16) }), { transaction });
         expect(longRes.status).toBe(400);
-        expect(longRes.body.errors.map((error) => error.path)).toEqual(['brand']);
+        expect(longRes.body.errors.map((error) => error.path)).toEqual(['model']);
     });
 
     test('the text is saved without the spaces at the ends and with one space between the words', async () => {
@@ -456,6 +454,78 @@ describe('Registering a vehicle (HU-10)', () => {
             expect.objectContaining({ brand: 'Mazda', model: 'Citroën', color: 'Gris plata' }),
             { transaction }
         );
+    });
+
+    // #429: the brand is exactly one name of the list of its type
+    test.each([
+        ['car', 'Mercedes-Benz', 'ABC123'],
+        ['motorcycle', 'Royal Enfield', 'ABC12D'],
+        ['bicycle', 'Ensamblada (sin marca)', undefined],
+        ['tricycle', 'Piaggio', '123ABC'],
+        ['truck', 'Kenworth', 'ABC123'],
+    ])('a %s with the brand %s of its list is registered with that brand (#429)', async (vehicleType, brand, plate) => {
+        // Act
+        const res = await send('post', '/api/vehicles', { vehicleType, brand, plate, model: 'X', color: 'Rojo', visualDescription: 'Canasta' });
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(createVehicle).toHaveBeenCalledWith(expect.objectContaining({ vehicleType, brand }), { transaction });
+    });
+
+    test.each([
+        ['written in small letters', 'car', 'mazda', 'Did you mean Mazda?'],
+        ['written with a space instead of the hyphen', 'car', 'Mercedes Benz', 'Did you mean Mercedes-Benz?'],
+        ['written without its accent', 'car', 'Citroen', 'Did you mean Citroën?'],
+        ['written with an alias', 'car', 'VW', 'Did you mean Volkswagen?'],
+        ['misspelled', 'car', 'Suzuqui', 'Did you mean Suzuki?'],
+        ['of the list of another type', 'motorcycle', 'Mazda', ''],
+        ['that is not in any list', 'car', 'Batimovil', ''],
+    ])('a brand %s answers 400 VALIDATION_ERROR on brand, with the closest names when there are, and saves nothing (#429)', async (_case, vehicleType, brand, hint) => {
+        // Act
+        const res = await send('post', '/api/vehicles', newOfType(vehicleType, { brand, plate: vehicleType === 'car' ? 'ABC123' : 'ABC12D' }));
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('VALIDATION_ERROR');
+        expect(res.body.errors).toEqual([expect.objectContaining({
+            path: 'brand',
+            msg: `Brand must be one of the list of this vehicle type (GET /api/vehicles/brands?type=${vehicleType}).${hint ? ` ${hint}` : ''}`,
+        })]);
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('a brand in full width letters or with extra spaces is the name of the list, and is saved as the list writes it (#429)', async () => {
+        // Act
+        const wide = await send('post', '/api/vehicles', { ...NEW_CAR, brand: 'Ｍａｚｄａ' });
+        const spaced = await send('post', '/api/vehicles', { ...NEW_CAR, plate: 'XYZ987', brand: '  Land   Rover ' });
+
+        // Assert
+        expect(wide.status).toBe(201);
+        expect(spaced.status).toBe(201);
+        expect(createVehicle.mock.calls.map(([values]) => values.brand)).toEqual(['Mazda', 'Land Rover']);
+    });
+
+    test.each([
+        ['missing', undefined, 'Brand is required'],
+        ['empty', '   ', 'Brand is required'],
+        ['not text', ['Mazda'], 'Brand must be text'],
+    ])('a brand %s answers 400 VALIDATION_ERROR on brand (#429)', async (_case, brand, msg) => {
+        // Act
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, brand });
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.errors).toEqual([expect.objectContaining({ path: 'brand', msg })]);
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('with a vehicle type that does not exist only the type is reported, not the brand (#429)', async () => {
+        // Act
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'boat', brand: 'Batimovil' });
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.errors.map((error) => error.path)).toEqual(['vehicleType']);
     });
 });
 

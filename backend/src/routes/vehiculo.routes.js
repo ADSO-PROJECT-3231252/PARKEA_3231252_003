@@ -7,22 +7,15 @@ const { normalizeVehicleText, isValidVehicleText } = require('../utils/vehicleRu
 const { normalizePlate } = require('../utils/plateRules');
 const { VEHICLE_TYPES } = require('../constants/vehicleTypes');
 const { normalizeFrameSerial, isValidFrameSerial } = require('../utils/frameSerialRules');
+const { brandsOf } = require('../constants/vehicleBrands');
+const { findBrand, suggestBrands } = require('../utils/brandRules');
 
 // #316: vehicles belong to user accounts; an administrator gets 403 FORBIDDEN_ROLE
 const soloUsuarios = [verificarToken, verificarRol('user')];
 
-const validarCamposVehiculo = [
-    body('vehicleType')
-        .custom(isTextOrMissing).withMessage('Vehicle type must be text').bail()
-        .notEmpty().withMessage('Vehicle type is required')
-        .isIn(VEHICLE_TYPES).withMessage('Invalid vehicle type'),
-    body('brand')
-        .custom(isTextOrMissing).withMessage('Brand must be text').bail()
-        .trim()
-        .notEmpty().withMessage('Brand is required').bail()
-        .custom(isValidVehicleText).withMessage('Brand can only have letters, numbers, spaces, hyphens and periods, with at least one letter or number').bail()
-        .customSanitizer(normalizeVehicleText)
-        .isLength({ max: 50 }).withMessage('Brand must be at most 50 characters'),
+// The model, the color and the visual description, which a vehicle can
+// change when it is edited (HU-12)
+const validarDatosEditables = [
     body('model')
         .custom(isTextOrMissing).withMessage('Model must be text').bail()
         .trim()
@@ -42,22 +35,42 @@ const validarCamposVehiculo = [
         .custom(isTextOrMissing).withMessage('Visual description must be text').bail()
         .trim()
         .isLength({ max: 255 }).withMessage('Visual description must be at most 255 characters'),
-    // #428: without a plate, the visual description is how the attendant
-    // recognises a bicycle. It runs after the trim above, so only spaces count
-    // as empty.
-    body('visualDescription')
-        .custom((description, { req }) => req.body.vehicleType !== 'bicycle' || !(description === undefined || description === null || description === ''))
-        .withMessage('A bicycle needs a visual description'),
-    // #428: the optional serial of the frame of a bicycle. Empty or null is no
-    // serial: on an edit it removes the one saved, and when it is not sent the
-    // one saved is kept.
-    body('frameSerial')
-        .custom(isTextOrMissing).withMessage('Frame serial must be text').bail()
-        .customSanitizer(normalizeFrameSerial)
-        .custom((serial, { req }) => !serial || req.body.vehicleType === 'bicycle').withMessage('Only a bicycle has a frame serial').bail()
-        .custom((serial) => !serial || isValidFrameSerial(serial))
-        .withMessage('Frame serial can only have letters, numbers and hyphens, with at least one letter or number, and at most 30 characters'),
 ];
+
+// #428: the optional serial of the frame of a bicycle. Empty or null is no
+// serial: on an edit it removes the one saved, and when it is not sent the
+// one saved is kept.
+const validarSerial = body('frameSerial')
+    .custom(isTextOrMissing).withMessage('Frame serial must be text').bail()
+    .customSanitizer(normalizeFrameSerial)
+    .custom((serial, { req }) => !serial || req.body.vehicleType === 'bicycle').withMessage('Only a bicycle has a frame serial').bail()
+    .custom((serial) => !serial || isValidFrameSerial(serial))
+    .withMessage('Frame serial can only have letters, numbers and hyphens, with at least one letter or number, and at most 30 characters');
+
+// The type of a vehicle
+const validarTipo = body('vehicleType')
+    .custom(isTextOrMissing).withMessage('Vehicle type must be text').bail()
+    .notEmpty().withMessage('Vehicle type is required')
+    .isIn(VEHICLE_TYPES).withMessage('Invalid vehicle type');
+
+// #428: without a plate, the visual description is how the attendant
+// recognises a bicycle. It runs after the trim, so only spaces count as
+// empty.
+const validarDescripcionBicicleta = body('visualDescription')
+    .custom((description, { req }) => req.body.vehicleType !== 'bicycle' || !(description === undefined || description === null || description === ''))
+    .withMessage('A bicycle needs a visual description');
+
+// #429: the brand of a new vehicle is exactly one name of the list of its
+// type. Another one gets the closest names of that list in the message. With
+// a type that does not exist there is no list, and vehicleType reports it.
+function brandOfType(brand, { req }) {
+    const brands = brandsOf(req.body.vehicleType);
+    if (brands.length === 0 || findBrand(brands, brand)) return true;
+
+    const suggestions = suggestBrands(brands, brand);
+    const hint = suggestions.length > 0 ? ` Did you mean ${suggestions.join(', ')}?` : '';
+    throw new Error(`Brand must be one of the list of this vehicle type (GET /api/vehicles/brands?type=${req.body.vehicleType}).${hint}`);
+}
 
 // #428: a bicycle has no plate, and every other type must have one. Empty or
 // null is no plate.
@@ -81,7 +94,17 @@ router.post(
             // duplicate check and the saved value all use the same plate
             .customSanitizer(normalizePlate)
             .custom(plateOfType),
-        ...validarCamposVehiculo,
+        validarTipo,
+        // #429: like the other texts, "Ｍａｚｄａ" written in full width or with
+        // extra spaces is "Mazda"
+        body('brand')
+            .custom(isTextOrMissing).withMessage('Brand must be text').bail()
+            .customSanitizer(normalizeVehicleText)
+            .notEmpty().withMessage('Brand is required').bail()
+            .custom(brandOfType),
+        ...validarDatosEditables,
+        validarDescripcionBicicleta,
+        validarSerial,
     ],
     vehiculoController.registrar
 );
@@ -92,8 +115,26 @@ router.get('/', soloUsuarios, vehiculoController.misVehiculos);
 // GET /api/vehicles/:id — single vehicle detail (prefills the edit form)
 router.get('/:id', soloUsuarios, vehiculoController.obtenerVehiculo);
 
-// PUT /api/vehicles/:id — edit vehicle info (type, brand, model, color, visual description)
-router.put('/:id', soloUsuarios, validarCamposVehiculo, vehiculoController.editar);
+// PUT /api/vehicles/:id — edit vehicle info (type, brand, model, color, visual
+// description and frame serial)
+router.put(
+    '/:id',
+    soloUsuarios,
+    [
+        validarTipo,
+        body('brand')
+            .custom(isTextOrMissing).withMessage('Brand must be text').bail()
+            .trim()
+            .notEmpty().withMessage('Brand is required').bail()
+            .custom(isValidVehicleText).withMessage('Brand can only have letters, numbers, spaces, hyphens and periods, with at least one letter or number').bail()
+            .customSanitizer(normalizeVehicleText)
+            .isLength({ max: 50 }).withMessage('Brand must be at most 50 characters'),
+        ...validarDatosEditables,
+        validarDescripcionBicicleta,
+        validarSerial,
+    ],
+    vehiculoController.editar
+);
 
 // PATCH /api/vehicles/:id/default — set this vehicle as the default one
 router.patch('/:id/default', soloUsuarios, vehiculoController.marcarPredeterminado);
