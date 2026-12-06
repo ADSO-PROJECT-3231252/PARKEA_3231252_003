@@ -233,3 +233,22 @@ test('a long brand, model and color break inside their columns (#395)', async ()
         expect((await screen.findByText(text)).parentElement).toHaveClass('min-w-0', 'wrap-anywhere');
     }
 });
+
+test('below 360 px the brand, the model, the color and the type go one under the other, so a brand of the lists is not cut (#429)', async () => {
+    // Arrange: at 320 px two columns had 82 px, less than "Specialized"
+    getVehicles.mockReset().mockResolvedValue({
+        data: { vehicles: [{ ...vehicle, brand: 'Specialized', visualDescription: 'Canasta delantera' }] },
+    });
+
+    // Act
+    renderVehicleList();
+
+    // Assert: one column, two from 360 px (22.5rem), and the description
+    // takes the two columns only when there are two
+    const grid = (await screen.findByText('Specialized')).parentElement.parentElement;
+    expect(grid).toHaveClass('grid-cols-1', 'min-[22.5rem]:grid-cols-2');
+    expect(grid).not.toHaveClass('grid-cols-2');
+    const description = screen.getByText('Canasta delantera').parentElement;
+    expect(description).toHaveClass('min-[22.5rem]:col-span-2');
+    expect(description).not.toHaveClass('col-span-2');
+});
