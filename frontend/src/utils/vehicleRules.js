@@ -56,3 +56,7 @@ export const VEHICLE_TEXT_RULE_MESSAGE = {
     model: 'El modelo solo puede tener letras, números, espacios, guiones (-) y puntos (.), con al menos una letra o un número.',
     color: 'El color solo puede tener letras, números, espacios, guiones (-) y puntos (.), con al menos una letra o un número.',
 };
+
+// #429: under the model, where it is read whole even on a phone (an example
+// inside the field is cut at 320 px)
+export const MODEL_HINT = 'Ejemplo: CX-30 o V-Strom 650. Puedes agregar el año.';

@@ -1,4 +1,4 @@
-import { normalizeVehicleText, isValidVehicleText, VEHICLE_TEXT_RULE_MESSAGE } from '../src/utils/vehicleRules';
+import { normalizeVehicleText, isValidVehicleText, VEHICLE_TEXT_RULE_MESSAGE, MODEL_HINT } from '../src/utils/vehicleRules';
 
 // The rules of the brand, the model and the color of a vehicle (#234). The
 // backend has a copy of this file with the same cases, because both sides must
@@ -133,5 +133,12 @@ describe('VEHICLE_TEXT_RULE_MESSAGE', () => {
             model: `El modelo ${rule}`,
             color: `El color ${rule}`,
         });
+    });
+});
+
+describe('MODEL_HINT (#429)', () => {
+    test('gives an example of a car and of a motorcycle, and says the year may go too', () => {
+        // Assert
+        expect(MODEL_HINT).toBe('Ejemplo: CX-30 o V-Strom 650. Puedes agregar el año.');
     });
 });
