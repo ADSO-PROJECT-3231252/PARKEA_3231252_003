@@ -31,6 +31,10 @@ const vehicle = (values = {}) => ({
 });
 
 const NEW_CAR = { plate: 'ABC123', vehicleType: 'car', brand: 'Mazda', model: '3', color: 'Rojo' };
+// #429: a brand of the list of each type (constants/vehicleBrands.js)
+const BRAND_OF = { car: 'Mazda', motorcycle: 'Yamaha', bicycle: 'GW', tricycle: 'Bajaj', truck: 'Chevrolet' };
+// A new vehicle of a type, with a brand of its list
+const newOfType = (vehicleType, values = {}) => ({ ...NEW_CAR, vehicleType, brand: BRAND_OF[vehicleType], ...values });
 
 const send = (method, path, body) => request(app)[method](path).set('Authorization', `Bearer ${token}`).send(body);
 
@@ -171,7 +175,7 @@ describe('Registering a vehicle (HU-10)', () => {
         ['a car with the Turkish dotless i', 'car', 'ıBC123'],
     ])('%s answers 400 INVALID_PLATE_FORMAT', async (name, vehicleType, plate) => {
         // Act
-        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType, plate });
+        const res = await send('post', '/api/vehicles', newOfType(vehicleType, { plate }));
 
         // Assert
         expect(res.status).toBe(400);
@@ -181,7 +185,7 @@ describe('Registering a vehicle (HU-10)', () => {
 
     test('a motorcycle with its own plate format is accepted', async () => {
         // Act
-        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'motorcycle', plate: 'ABC12D' });
+        const res = await send('post', '/api/vehicles', newOfType('motorcycle', { plate: 'ABC12D' }));
 
         // Assert
         expect(res.status).toBe(201);
@@ -199,7 +203,7 @@ describe('Registering a vehicle (HU-10)', () => {
         ['ght 42d', 'GHT42D'],
     ])('the motorcycle plate "%s" is accepted and saved as %s', async (typed, saved) => {
         // Act
-        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'motorcycle', plate: typed });
+        const res = await send('post', '/api/vehicles', newOfType('motorcycle', { plate: typed }));
 
         // Assert: the duplicate check and the saved vehicle use the clean plate
         expect(res.status).toBe(201);
@@ -245,7 +249,7 @@ describe('Registering a vehicle (HU-10)', () => {
         findPlate.mockImplementation(async ({ where }) => (where.plate === 'NRJ95' ? vehicle({ plate: 'NRJ95' }) : null));
 
         // Act
-        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'motorcycle', plate: 'nrj 95' });
+        const res = await send('post', '/api/vehicles', newOfType('motorcycle', { plate: 'nrj 95' }));
 
         // Assert
         expect(res.status).toBe(409);
@@ -277,7 +281,7 @@ describe('Registering a vehicle (HU-10)', () => {
 
     test('a motocarro is registered with a plate of three digits and three letters, saved clean (#428)', async () => {
         // Act
-        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'tricycle', plate: '123 abc' });
+        const res = await send('post', '/api/vehicles', newOfType('tricycle', { plate: '123 abc' }));
 
         // Assert
         expect(res.status).toBe(201);
@@ -290,7 +294,7 @@ describe('Registering a vehicle (HU-10)', () => {
         ['ABC12', 'an old motorcycle plate'],
     ])('a motocarro with %s (%s) answers 400 INVALID_PLATE_FORMAT (#428)', async (plate) => {
         // Act
-        const res = await send('post', '/api/vehicles', { ...NEW_CAR, vehicleType: 'tricycle', plate });
+        const res = await send('post', '/api/vehicles', newOfType('tricycle', { plate }));
 
         // Assert
         expect(res.status).toBe(400);

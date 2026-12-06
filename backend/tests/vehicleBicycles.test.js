@@ -20,6 +20,13 @@ const transaction = { LOCK: { UPDATE: 'UPDATE' } };
 const NEW_BICYCLE = { vehicleType: 'bicycle', brand: 'GW', model: 'Zeus', color: 'Negro', visualDescription: 'Canasta delantera y sillín café' };
 const EDIT_BICYCLE = { vehicleType: 'bicycle', brand: 'GW', model: 'Zeus', color: 'Negro', visualDescription: 'Sin canasta' };
 const EDIT_CAR = { vehicleType: 'car', brand: 'Mazda', model: '3', color: 'Rojo' };
+// #429: a brand of the list of each type, with a plate of its format
+const OF_TYPE = {
+    car: { brand: 'Mazda', plate: 'ABC123' },
+    motorcycle: { brand: 'Yamaha', plate: 'ABC12D' },
+    tricycle: { brand: 'Bajaj', plate: '123ABC' },
+    truck: { brand: 'Chevrolet', plate: 'ABC123' },
+};
 
 // A vehicle of the user, with its own update spy
 const vehicle = (values = {}) => ({
@@ -203,11 +210,8 @@ describe('Registering a bicycle (#428)', () => {
     });
 
     test.each(['car', 'motorcycle', 'tricycle', 'truck'])('a %s sent with a frame serial answers 400 VALIDATION_ERROR on frameSerial', async (vehicleType) => {
-        // Arrange: a plate of the format of each type
-        const plates = { car: 'ABC123', motorcycle: 'ABC12D', tricycle: '123ABC', truck: 'ABC123' };
-
-        // Act
-        const res = await send('post', '/api/vehicles', { ...EDIT_CAR, vehicleType, plate: plates[vehicleType], frameSerial: 'WTU123' });
+        // Act: a brand of its list and a plate of its format
+        const res = await send('post', '/api/vehicles', { ...EDIT_CAR, vehicleType, ...OF_TYPE[vehicleType], frameSerial: 'WTU123' });
 
         // Assert
         expect(res.status).toBe(400);
