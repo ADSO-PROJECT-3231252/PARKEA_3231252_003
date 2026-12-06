@@ -166,6 +166,15 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
         expect(errno).toBe(NO_DEFAULT_VALUE);
     });
 
+    // The plan of a query in the traditional format of EXPLAIN, whose columns
+    // (type, possible_keys, key) these tests read. The format is asked for:
+    // a MySQL whose explain_format is TREE or JSON (MySQL 9.7 can have it)
+    // answers with the whole plan in one column instead.
+    async function planOf(sql) {
+        const [[plan]] = await run(`EXPLAIN FORMAT=TRADITIONAL ${sql}`);
+        return plan;
+    }
+
     // The SELECT of each job, as the job sends it
     async function selectOf(job) {
         const sqls = [];
@@ -184,7 +193,7 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
         ['finalizar-reservas', finalizarReservasVencidas, 'reservations_status_end_time_idx'],
     ])('the query of the job %s does not read the whole table', async (_job, job, index) => {
         // Act
-        const [[plan]] = await run(`EXPLAIN ${await selectOf(job)}`);
+        const plan = await planOf(await selectOf(job));
 
         // Assert: with little data MySQL may pick either index of the status,
         // but its own index is there for it
@@ -199,7 +208,7 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
             where: { tokenHash: 'a'.repeat(64) },
             logging: (sql) => sqls.push(sql.replace(/^Executing \([^)]*\): /, '')),
         });
-        const [[plan]] = await run(`EXPLAIN ${sqls[0]}`);
+        const plan = await planOf(sqls[0]);
 
         // Assert
         expect(plan.key).toBe('password_reset_tokens_token_hash_idx');
