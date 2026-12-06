@@ -389,3 +389,24 @@ describe('The vehicle of the confirmation with a bigger text (#465)', () => {
         expect(document.querySelectorAll('[data-whole-words]')).toHaveLength(1);
     });
 });
+
+// #465: with a bigger text, the boxes of the confirmation stay inside the card
+describe('The boxes of the confirmation with a bigger text (#465)', () => {
+    test('the spot and the small buttons are never wider than the card, and the total goes under its label when they do not fit', async () => {
+        // Arrange
+        answer();
+
+        // Act
+        renderScreen();
+
+        // Assert
+        const spot = (await screen.findAllByText('Cupo asignado'))[0].closest('.flex');
+        expect(spot).toHaveClass('flex', 'max-w-full', 'shrink-0');
+        expect(screen.getByRole('link', { name: /Ver en el mapa/ })).toHaveClass('max-w-full', 'shrink-0');
+        expect(screen.getByRole('button', { name: /Copiar/ })).toHaveClass('max-w-full', 'shrink-0');
+        const total = screen.getByText('Total a pagar').parentElement;
+        expect(total).toHaveTextContent(/^Total a pagar\$\s4\.000$/);
+        expect(total).toHaveClass('flex-col', 'sm:flex-row', 'sm:flex-wrap', 'sm:gap-x-3');
+        expect(total).not.toHaveClass('sm:gap-3');
+    });
+});
