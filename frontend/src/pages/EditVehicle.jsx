@@ -14,6 +14,7 @@ import { isNoResponse, loadErrorText, translateError } from '../utils/errorMessa
 import { MAX_LENGTH } from '../utils/vehicleFieldLimits';
 import { isValidVehicleText, normalizeVehicleText, VEHICLE_TEXT_RULE_MESSAGE } from '../utils/vehicleRules';
 import { VEHICLE_TYPE_OPTIONS, vehicleTypeLabel } from '../utils/vehicleTypes';
+import { NO_PLATE } from '../utils/vehicleIdentity';
 import FieldRow from '../components/FieldRow';
 import usePendingFocus from '../hooks/usePendingFocus';
 
@@ -338,7 +339,7 @@ focus:ring-2 focus:ring-parkea-600 ${errors.vehicleType ? 'border-danger' : 'bor
                             id="plate"
                             name="plate"
                             type="text"
-                            value={isBicycle ? 'Sin placa' : plate}
+                            value={isBicycle ? NO_PLATE : plate}
                             disabled
                             aria-describedby={isBicycle ? undefined : 'plate-note'}
                             className={`mt-1 w-full cursor-not-allowed rounded-md border
