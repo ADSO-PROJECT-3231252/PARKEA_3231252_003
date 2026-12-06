@@ -125,11 +125,10 @@ describe('normalizeVehicleText', () => {
 });
 
 describe('VEHICLE_TEXT_RULE_MESSAGE', () => {
-    test('there is one message for the brand, the model and the color, each one names its field and says what is accepted', () => {
-        // Assert
+    test('there is one message for the model and the color, each one names its field and says what is accepted', () => {
+        // Assert: #429, the brand is chosen from a list and has no rule message
         const rule = 'solo puede tener letras, números, espacios, guiones (-) y puntos (.), con al menos una letra o un número.';
         expect(VEHICLE_TEXT_RULE_MESSAGE).toEqual({
-            brand: `La marca ${rule}`,
             model: `El modelo ${rule}`,
             color: `El color ${rule}`,
         });
