@@ -14,6 +14,8 @@ export default function ResendEmailButton({ email }) {
     const [error, setError] = useState('');
 
     const handleClick = async () => {
+        // #412: the button is aria-disabled while it waits, so a second click still arrives here
+        if (sending) return;
         setSending(true);
         setSent(false);
         setError('');
@@ -42,10 +44,10 @@ export default function ResendEmailButton({ email }) {
             <button
                 type="button"
                 onClick={handleClick}
-                disabled={sending}
+                aria-disabled={sending || undefined}
                 className="rounded-md border border-parkea-600 px-4 py-2 font-sans text-label text-parkea-700
 hover:bg-parkea-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition
-disabled:opacity-60"
+aria-disabled:opacity-60 aria-disabled:hover:bg-transparent"
             >
                 {sending ? 'Enviando...' : 'Reenviar correo'}
             </button>
