@@ -54,15 +54,15 @@ describe('The type and the brand in "Editar vehículo" (#429)', () => {
         }
     });
 
-    test('the type and the brand each say how to fix them, with the text of the card', async () => {
+    test('the text of the card, which says how to fix the type or the brand, goes once, under the brand', async () => {
         // Act
         await openEdit();
 
         // Assert
-        expect(document.getElementById('vehicleType-note')).toHaveTextContent(NOTE);
-        expect(document.getElementById('brand-note')).toHaveTextContent(NOTE);
-        expect(valueOf('Tipo de vehículo').closest('dl').nextElementSibling).toBe(document.getElementById('vehicleType-note'));
+        expect(screen.getAllByText(NOTE)).toHaveLength(1);
+        expect(document.getElementById('vehicleType-note')).toBeNull();
         expect(valueOf('Marca').closest('dl').nextElementSibling).toBe(document.getElementById('brand-note'));
+        expect(document.getElementById('brand-note')).toHaveTextContent(NOTE);
     });
 
     test('a long value goes on to the next line instead of being cut', async () => {

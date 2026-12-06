@@ -26,6 +26,7 @@ const FIELD_ORDER = ['frameSerial', 'model', 'visualDescription', 'color'];
 // for a bicycle, its frame serial and its description) says it is the same
 // vehicle. A wrong type or brand is fixed by deleting the vehicle and
 // registering it again.
+// The note goes once, under the brand, since it names the type too.
 const LOCKED_NOTE = 'Si te equivocaste en el tipo o la marca, elimina el vehículo y regístralo de nuevo.';
 
 // The texts this screen edits, with the rules of #234
@@ -294,7 +295,7 @@ text-caption text-danger focus:outline-none`}
                         they are shown as data and not as fields: a disabled field
                         cut "Vehículo pesado" or "Ensamblada (sin marca)" at 320 px,
                         and these go on to the next line */}
-                    <LockedValue icon={Car} id="vehicleType" label="Tipo de vehículo" note={LOCKED_NOTE}>
+                    <LockedValue icon={Car} id="vehicleType" label="Tipo de vehículo">
                         {vehicleTypeLabel(savedType)}
                     </LockedValue>
                     {/* #428: a bicycle has no plate: "Sin placa" in normal text, not
