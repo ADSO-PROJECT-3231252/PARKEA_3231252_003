@@ -3,6 +3,7 @@ const { Op, UniqueConstraintError } = require('sequelize');
 const { Vehiculo, Reserva, Usuario, sequelize } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
 const { plateMatchesType } = require('../utils/plateRules');
+const { brandsOf } = require('../constants/vehicleBrands');
 
 // A user can have at most this many active vehicles at the same time
 const MAX_ACTIVE_VEHICLES = 5;
@@ -409,6 +410,18 @@ async function eliminar(req, res, next) {
     }
 }
 
+// GET /api/vehicles/brands?type= — #429: the brands of a vehicle type, in
+// alphabetical order, each with its aliases
+function listarMarcas(req, res) {
+    const errores = validationResult(req);
+    if (!errores.isEmpty()) {
+        return res.status(400).json({ code: ErrorCodes.VALIDATION_ERROR, errors: errores.array() });
+    }
+
+    const vehicleType = req.query.type;
+    return res.status(200).json({ vehicleType, brands: brandsOf(vehicleType) });
+}
+
 // GET /api/vehicles/:id — single vehicle detail (needed to prefill the edit form)
 async function obtenerVehiculo(req, res, next) {
     try {
@@ -426,4 +439,4 @@ async function obtenerVehiculo(req, res, next) {
     }
 }
 
-module.exports = { registrar, misVehiculos, obtenerVehiculo, editar, marcarPredeterminado, eliminar };
+module.exports = { registrar, misVehiculos, obtenerVehiculo, editar, marcarPredeterminado, eliminar, listarMarcas };
