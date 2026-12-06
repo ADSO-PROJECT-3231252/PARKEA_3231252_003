@@ -108,6 +108,10 @@ router.post(
             .custom(isTextOrMissing).withMessage('Brand must be text').bail()
             .customSanitizer(normalizeVehicleText)
             .notEmpty().withMessage('Brand is required').bail()
+            // Every name of the lists has 50 characters or less (the column is
+            // VARCHAR(50)). The limit goes first, so a very long text never
+            // reaches the search of close names, whose cost grows with it.
+            .isLength({ max: 50 }).withMessage('Brand must be at most 50 characters').bail()
             .custom(brandOfType),
         ...validarDatosEditables,
         validarDescripcionBicicleta,

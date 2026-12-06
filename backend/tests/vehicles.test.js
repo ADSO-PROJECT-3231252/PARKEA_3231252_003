@@ -494,6 +494,26 @@ describe('Registering a vehicle (HU-10)', () => {
         expect(createVehicle).not.toHaveBeenCalled();
     });
 
+    test('a brand of more than 50 characters answers 400 before looking for close names (#429)', async () => {
+        // Act
+        const res = await send('post', '/api/vehicles', { ...NEW_CAR, brand: `Suzuqui${'x'.repeat(90000)}` });
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.errors).toEqual([expect.objectContaining({ path: 'brand', msg: 'Brand must be at most 50 characters' })]);
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('a brand of 50 characters is still looked for in the list, and one of 51 is not (#429)', async () => {
+        // Act
+        const fifty = await send('post', '/api/vehicles', { ...NEW_CAR, brand: 'Suzuqui'.padEnd(50, 'x') });
+        const fiftyOne = await send('post', '/api/vehicles', { ...NEW_CAR, brand: 'Suzuqui'.padEnd(51, 'x') });
+
+        // Assert
+        expect(fifty.body.errors).toEqual([expect.objectContaining({ path: 'brand', msg: expect.stringMatching(/^Brand must be one of the list/) })]);
+        expect(fiftyOne.body.errors).toEqual([expect.objectContaining({ path: 'brand', msg: 'Brand must be at most 50 characters' })]);
+    });
+
     test('a brand in full width letters or with extra spaces is the name of the list, and is saved as the list writes it (#429)', async () => {
         // Act
         const wide = await send('post', '/api/vehicles', { ...NEW_CAR, brand: 'Ｍａｚｄａ' });
