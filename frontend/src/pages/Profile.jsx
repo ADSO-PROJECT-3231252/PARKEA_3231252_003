@@ -135,6 +135,9 @@ export default function Profile() {
 
     const handleSaveAll = async (e) => {
         e.preventDefault();
+        // #412: the button is aria-disabled while it waits and while nothing changed,
+        // so it keeps the focus after saving, and Enter or a click still arrives here
+        if (saving || !hasChanges) return;
         setProfileServerError('');
         setProfileSuccess('');
         setPwServerError('');
@@ -526,10 +529,10 @@ export default function Profile() {
                     <div className="flex justify-center mt-6">
                         <button
                             type="submit"
-                            disabled={saving || !hasChanges}
+                            aria-disabled={saving || !hasChanges || undefined}
                             className="inline-flex items-center justify-center gap-2 w-full max-w-md rounded-md
                                 bg-parkea-600 text-white text-label font-medium px-6 py-2.5 hover:bg-parkea-700
-                                disabled:opacity-60 disabled:cursor-not-allowed"
+                                aria-disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-parkea-600"
                         >
                             <Save className="h-4 w-4" aria-hidden="true" />
                             {saving ? 'Guardando...' : 'Guardar cambios'}
