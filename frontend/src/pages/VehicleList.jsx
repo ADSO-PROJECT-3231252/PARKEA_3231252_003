@@ -124,25 +124,34 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
                     broke in the middle of the word. From 360 px two columns
                     fit them (a name with a hyphen, like Harley-Davidson, breaks
                     at its hyphen). */}
-                <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-2 min-[22.5rem]:grid-cols-2 lg:grid-cols-[130px_140px_minmax(0,1fr)]">
-                    <div className="min-w-0 wrap-anywhere lg:col-start-1 lg:row-start-1">
+                {/* #465: with the options of the accessibility panel, index.css
+                    gives these data and the buttons more room (data-vehicle-*),
+                    and does not split their words with a hyphen (data-whole-words) */}
+                <div
+                    data-vehicle-details
+                    className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-2 min-[22.5rem]:grid-cols-2 lg:grid-cols-[130px_140px_minmax(0,1fr)]"
+                >
+                    <div data-whole-words className="min-w-0 wrap-anywhere lg:col-start-1 lg:row-start-1">
                         <p className="text-caption text-neutral-600">Marca</p>
                         <p className="text-body font-medium text-neutral-900">{vehicle.brand}</p>
                     </div>
-                    <div className="min-w-0 wrap-anywhere lg:col-start-2 lg:row-start-1">
+                    <div data-whole-words className="min-w-0 wrap-anywhere lg:col-start-2 lg:row-start-1">
                         <p className="text-caption text-neutral-600">Modelo</p>
                         <p className="text-body font-medium text-neutral-900">{vehicle.model}</p>
                     </div>
-                    <div className="min-w-0 wrap-anywhere lg:col-start-1 lg:row-start-2">
+                    <div data-whole-words className="min-w-0 wrap-anywhere lg:col-start-1 lg:row-start-2">
                         <p className="text-caption text-neutral-600">Color</p>
                         <p className="text-body font-medium text-neutral-900">{vehicle.color}</p>
                     </div>
-                    <div className="min-w-0 wrap-anywhere lg:col-start-2 lg:row-start-2">
+                    <div data-whole-words className="min-w-0 wrap-anywhere lg:col-start-2 lg:row-start-2">
                         <p className="text-caption text-neutral-600">Tipo</p>
                         <p className="text-body font-medium text-neutral-900">{typeLabel}</p>
                     </div>
                     {vehicle.visualDescription && (
-                        <div className="min-w-0 min-[22.5rem]:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-span-2 lg:row-start-1">
+                        <div
+                            data-vehicle-description
+                            className="min-w-0 min-[22.5rem]:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-span-2 lg:row-start-1"
+                        >
                             <p className="text-caption text-neutral-600">Descripción visual</p>
                             <p className="text-body font-medium break-words text-neutral-900">
                                 {vehicle.visualDescription}
@@ -151,7 +160,7 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
                     )}
                 </div>
 
-                <div className="flex shrink-0 gap-2 lg:flex-col">
+                <div data-vehicle-actions className="flex shrink-0 gap-2 lg:flex-col">
                     <button
                         type="button"
                         onClick={() => onEdit(vehicle.id)}
@@ -489,12 +498,14 @@ export default function VehicleList() {
                 variant="danger"
                 title="Eliminar vehículo"
                 message={
-                    deleteTarget
-                        ? `¿Estás seguro de que deseas eliminar tu ` +
-                        `${deleteTarget.brand} ${deleteTarget.model} ` +
-                        `(${vehicleIdText(deleteTarget)})? Esta acción no ` +
-                        `se puede deshacer.`
-                        : ''
+                    deleteTarget ? (
+                        <>
+                            ¿Estás seguro de que deseas eliminar tu{' '}
+                            {/* #465: the panel does not split the brand or the model with a hyphen */}
+                            <span data-whole-words>{`${deleteTarget.brand} ${deleteTarget.model}`}</span>{' '}
+                            ({vehicleIdText(deleteTarget)})? Esta acción no se puede deshacer.
+                        </>
+                    ) : ''
                 }
                 confirmLabel="Confirmar"
                 cancelLabel="Cancelar"

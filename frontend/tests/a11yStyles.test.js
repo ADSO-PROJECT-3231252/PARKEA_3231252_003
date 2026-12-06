@@ -101,6 +101,25 @@ test('with a bigger text or more spacing, the rate of a vehicle type goes under 
     expect(rule(`${BIGGER} [data-type-rate]`, narrow)).toEqual({ 'grid-column': 'span 2 / span 2', 'padding-left': '1.25rem', 'text-align': 'left' });
 });
 
+test('with a bigger text or more spacing, the data of a vehicle card take columns of 10em, and the description the whole row (#465)', () => {
+    expect(rule(`${BIGGER} [data-vehicle-details]`)).toEqual({ 'grid-template-columns': 'repeat(auto-fit, minmax(min(100%, 10em), 1fr))' });
+    expect(rule(`${BIGGER} [data-vehicle-details] > *`)).toEqual({ 'grid-column': 'auto', 'grid-row': 'auto' });
+    expect(rule(`${BIGGER} [data-vehicle-details] > [data-vehicle-description]`)).toEqual({ 'grid-column': '1 / -1' });
+});
+
+test('with a bigger text or more spacing, the data of a vehicle are not split with a hyphen on any screen (#465)', () => {
+    expect(rule(`${BIGGER} :is([data-whole-words], [data-whole-words] *)`)).toEqual({ hyphens: 'manual' });
+});
+
+test('below 1024 px the buttons of a vehicle card go one under the other before a word breaks (#465)', () => {
+    // Arrange
+    const narrow = '(width < 64rem)';
+
+    // Assert
+    expect(rule(`${BIGGER} [data-vehicle-actions]`, narrow)).toEqual({ 'flex-wrap': 'wrap' });
+    expect(rule(`${BIGGER} [data-vehicle-actions] > *`, narrow)).toEqual({ 'overflow-wrap': 'break-word', hyphens: 'manual' });
+});
+
 test('the high contrast darkens the secondary text, the borders and the dividers', () => {
     expect(rule('html.a11y-contrast')).toEqual({
         '--color-neutral-400': '#545B58',

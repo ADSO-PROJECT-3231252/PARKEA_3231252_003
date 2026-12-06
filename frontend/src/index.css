@@ -215,6 +215,49 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) .whitespa
     }
 }
 
+/* #465: with a bigger text or more spacing, the data of a vehicle card in
+   "Mis vehículos" (VehicleList) take columns of at least 10em, which grow with
+   the text, as many as fit, and the visual description takes the whole row.
+   10em fits the longest words of the brand lists (Diamondback, International)
+   at 150 % with more spacing, so a common brand or model is not split inside
+   the word. With the normal size the card keeps its columns */
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-details] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr));
+}
+
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-details] > * {
+    grid-column: auto;
+    grid-row: auto;
+}
+
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-details] > [data-vehicle-description] {
+    grid-column: 1 / -1;
+}
+
+/* A brand or a model is a name: below 1024 px it is not split with a hyphen
+   to fill the line ("Ex-pert"); it goes whole to the next line, and breaks
+   only if it does not fit on a line of its own. data-whole-words marks the
+   brand, the model and the other data of a vehicle on every screen that shows
+   them. The other texts, as the visual description, keep the hyphens of the
+   rule above */
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) :is([data-whole-words], [data-whole-words] *) {
+    hyphens: manual;
+}
+
+/* Below 1024 px "Editar" and "Eliminar" of the card share a row; when they
+   no longer fit side by side, they go one under the other instead of breaking
+   their words (from 1024 px they are already one under the other) */
+@media (width < 64rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-actions] {
+        flex-wrap: wrap;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-actions] > * {
+        overflow-wrap: break-word;
+        hyphens: manual;
+    }
+}
+
 /* From 1024 px there is room: a word breaks only when it does not fit on a
    line of its own, and without a hyphen, so the tables keep whole words. The
    titles (h1, h2) keep breaking anywhere with a hyphen. Below 1024 px the rule
