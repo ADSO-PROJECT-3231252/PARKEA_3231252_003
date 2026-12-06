@@ -13,10 +13,13 @@ import {
 import { createVehicle } from '../services/vehicleService';
 import { translateError } from '../utils/errorMessages';
 import { MAX_LENGTH } from '../utils/vehicleFieldLimits';
-import { isValidVehicleText, normalizeVehicleText, VEHICLE_TEXT_RULE_MESSAGE } from '../utils/vehicleRules';
+import { isValidVehicleText, normalizeVehicleText, VEHICLE_TEXT_RULE_MESSAGE, MODEL_HINT } from '../utils/vehicleRules';
 import { VEHICLE_TYPE_OPTIONS } from '../utils/vehicleTypes';
 import FieldRow from '../components/FieldRow';
+import BrandCombobox from '../components/BrandCombobox';
 import usePendingFocus from '../hooks/usePendingFocus';
+import { useVehicleBrands } from '../hooks/useVehicleBrands';
+import { BRAND_NOT_IN_LIST, checkBrand } from '../utils/brandMessages';
 
 const PLATE_PLACEHOLDER = {
     car: 'Ejemplo: GHT421',
@@ -46,6 +49,9 @@ const BICYCLE = 'bicycle';
 // (#428: the frame serial of a bicycle goes where the plate goes)
 const FIELD_ORDER = ['vehicleType', 'plate', 'frameSerial', 'brand', 'model', 'visualDescription', 'color'];
 
+// The texts with the rules of #234. #429: the brand is chosen from a list.
+const TEXT_FIELDS = ['model', 'color'];
+
 // #217: Reserve a spot sends the user here when they have no vehicles (or,
 // HU-31 AC-11, none of a type the zone accepts), and passes where to come
 // back. Only "/reserve/" plus a zone id is accepted, so the state can't
@@ -73,6 +79,8 @@ export default function RegisterVehicle() {
     const isBicycle = form.vehicleType === BICYCLE;
     const [serverError, setServerError] = useState('');
     const [loading, setLoading] = useState(false);
+    // #429: the brands of the chosen type, for the combobox of the brand
+    const brandList = useVehicleBrands(form.vehicleType);
 
     // #390: after a failed save, the focus goes to the message or to the field
     const serverErrorRef = useRef(null);
@@ -94,9 +102,25 @@ export default function RegisterVehicle() {
         }
     };
 
+    // #429: the text of the brand. Choosing a brand of the list fixes the
+    // error of the field, so it goes away.
+    const handleBrandChange = (brand, { chosen }) => {
+        setForm((prev) => ({ ...prev, brand }));
+        if (chosen) {
+            setErrors((prev) => {
+                const next = { ...prev };
+                delete next.brand;
+                return next;
+            });
+        }
+    };
+
     const handleTypeChange = (e) => {
         const vehicleType = e.target.value;
         const toBicycle = vehicleType === BICYCLE;
+        // #429: each type has its own list of brands, so another type empties
+        // the brand, with its error
+        const otherType = vehicleType !== form.vehicleType;
         // #428: a bicycle has no plate, and only a bicycle has a frame serial,
         // so changing to a bicycle clears the plate, and changing away from it
         // clears the serial, with their errors
@@ -105,12 +129,14 @@ export default function RegisterVehicle() {
             vehicleType,
             plate: toBicycle ? '' : prev.plate,
             frameSerial: toBicycle ? prev.frameSerial : '',
+            brand: otherType ? '' : prev.brand,
         }));
 
         setErrors((prev) => {
             const next = { ...prev };
             if (toBicycle) delete next.plate;
             else delete next.frameSerial;
+            if (otherType) delete next.brand;
             // A plate format error from a previously selected type shouldn't
             // linger if the new type actually accepts what's already typed.
             if (!toBicycle && next.plate && form.plate && isValidPlate(form.plate, vehicleType)) delete next.plate;
@@ -136,10 +162,14 @@ export default function RegisterVehicle() {
             newErrors.plate = translateError('INVALID_PLATE_FORMAT');
         }
 
+        // #429: a brand of the list of the type
+        const brand = checkBrand(brandList, form.brand, form.vehicleType);
+        if (brand.error) newErrors.brand = brand.error;
+
         // #234: the same rules as the backend (utils/vehicleRules.js). Like the
         // backend, the spaces at the ends go first, also the invisible U+FEFF
         // that some pasted texts bring.
-        for (const field of ['brand', 'model', 'color']) {
+        for (const field of TEXT_FIELDS) {
             const value = form[field].trim();
             if (!isNotEmpty(value)) {
                 newErrors[field] = REQUIRED_MESSAGE;
@@ -181,7 +211,8 @@ export default function RegisterVehicle() {
         try {
             const payload = {
                 vehicleType: form.vehicleType,
-                brand: normalizeVehicleText(form.brand),
+                // #429: the name as the list writes it ("mazda" is "Mazda")
+                brand: checkBrand(brandList, form.brand, form.vehicleType).name,
                 model: normalizeVehicleText(form.model),
                 color: normalizeVehicleText(form.color),
             };
@@ -216,7 +247,10 @@ export default function RegisterVehicle() {
                 // #234: mark the brand, the model or the color that the server rejects
                 const fieldErrors = {};
                 for (const { path } of err.response.data.errors ?? []) {
-                    if (VEHICLE_TEXT_RULE_MESSAGE[path]) fieldErrors[path] = VEHICLE_TEXT_RULE_MESSAGE[path];
+                    if (TEXT_FIELDS.includes(path)) fieldErrors[path] = VEHICLE_TEXT_RULE_MESSAGE[path];
+                    // #429: a brand that is not in the list of the type (it
+                    // changed after the list was loaded)
+                    if (path === 'brand') fieldErrors.brand = BRAND_NOT_IN_LIST;
                     // #428: the serial has the same rules on both sides
                     if (path === 'frameSerial') fieldErrors.frameSerial = FRAME_SERIAL_MESSAGE;
                 }
@@ -355,26 +389,13 @@ export default function RegisterVehicle() {
                     )}
 
                     <FieldRow icon={Tag}>
-                        <label htmlFor="brand" className="block text-label text-neutral-700">
-                            Marca <span className="text-danger">*</span>
-                        </label>
-                        <input
-                            id="brand"
-                            name="brand"
-                            type="text"
+                        <BrandCombobox
                             value={form.brand}
-                            onChange={handleChange}
-                            placeholder="Ejemplo: Mazda"
-                            aria-invalid={Boolean(errors.brand)}
-                            aria-describedby={errors.brand ? 'brand-error' : undefined}
-                            className={`mt-1 w-full rounded-md border px-3 py-2.5 text-body text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-parkea-600 ${errors.brand ? 'border-danger' : 'border-neutral-200'
-                                }`}
+                            onChange={handleBrandChange}
+                            vehicleType={form.vehicleType}
+                            list={brandList}
+                            error={errors.brand}
                         />
-                        {errors.brand && (
-                            <p id="brand-error" role="alert" className="mt-1 text-caption text-danger">
-                                {errors.brand}
-                            </p>
-                        )}
                     </FieldRow>
 
                     <FieldRow icon={Layers}>
@@ -387,15 +408,18 @@ export default function RegisterVehicle() {
                             type="text"
                             value={form.model}
                             onChange={handleChange}
-                            placeholder="Ejemplo: CX-30 2.0"
                             aria-invalid={Boolean(errors.model)}
-                            aria-describedby={errors.model ? 'model-error' : undefined}
+                            aria-describedby={errors.model ? 'model-error' : 'model-hint'}
                             className={`mt-1 w-full rounded-md border px-3 py-2.5 text-body text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-parkea-600 ${errors.model ? 'border-danger' : 'border-neutral-200'
                                 }`}
                         />
-                        {errors.model && (
+                        {errors.model ? (
                             <p id="model-error" role="alert" className="mt-1 text-caption text-danger">
                                 {errors.model}
+                            </p>
+                        ) : (
+                            <p id="model-hint" className="mt-1 text-caption text-neutral-600">
+                                {MODEL_HINT}
                             </p>
                         )}
                     </FieldRow>

@@ -116,7 +116,7 @@ describe('Register a vehicle: brand, model and color (#234)', () => {
         // Act
         await submitWith({ brand: '\uFF2D\uFF41\uFF5A\uFF44\uFF41', model: '  Spark   GT ', color: 'Citroe\u0308n' });
 
-        // Assert
+        // Assert: the brand is the name of the list (#429)
         expect(createVehicle).toHaveBeenCalledTimes(1);
         expect(createVehicle.mock.calls[0][0]).toMatchObject({ brand: 'Mazda', model: 'Spark GT', color: 'Citro\u00EBn' });
     });
@@ -159,7 +159,10 @@ describe('Register a vehicle: brand, model and color (#234)', () => {
         expect(createVehicle.mock.calls[0][0]).toMatchObject({ [id]: sent });
     });
 
+    // #429: the brand, which the server rejects when it is not in the list of
+    // the type (the list changed after the page loaded it)
     test.each([
+        ['brand', 'Elige una marca de la lista.'],
         ['model', VEHICLE_TEXT_RULE_MESSAGE.model],
         ['color', VEHICLE_TEXT_RULE_MESSAGE.color],
     ])('if the server rejects the %s, only that field is marked and the banner says to check the marked fields', async (name, message) => {
@@ -189,6 +192,227 @@ describe('Register a vehicle: brand, model and color (#234)', () => {
         expect(screen.getByText('Ocurrió un error inesperado. Intenta de nuevo')).toBeInTheDocument();
         expect(screen.queryByText('Revisa los campos marcados')).toBeNull();
         expect(errorOf('brand')).toBeNull();
+    });
+});
+
+describe('Register a vehicle: the brand of the list (#429)', () => {
+    const LICENCIA = 'No encontramos esa marca. Revísala en tu licencia de tránsito, donde aparece tal como debe ir.';
+
+    function renderForm() {
+        render(<MemoryRouter initialEntries={['/vehicles/new']}>
+            <Routes>
+                <Route path="/vehicles/new" element={<RegisterVehicle />} />
+                <Route path="/vehicles" element={<p>Mis vehículos</p>} />
+            </Routes>
+        </MemoryRouter>);
+    }
+
+    const submit = () => userEvent.setup().click(screen.getByRole('button', { name: 'Registrar vehículo' }));
+
+    beforeEach(() => {
+        createVehicle.mockReset().mockResolvedValue({ data: {} });
+    });
+
+    async function submitWith(vehicleType, brand) {
+        renderForm();
+        await chooseType(vehicleType);
+        if (vehicleType !== 'bicycle') fill('plate', vehicleType === 'tricycle' ? '123ABC' : 'ABC123');
+        else fill('visualDescription', 'Canasta delantera');
+        fill('brand', brand);
+        fill('model', 'Uno');
+        fill('color', 'Rojo');
+        await submit();
+    }
+
+    test.each([
+        ['car', 'Mazda', 'Mazda'],
+        ['car', 'mazda', 'Mazda'],
+        ['car', 'CITROEN', 'Citroën'],
+        ['car', '  mercedes   benz ', 'Mercedes-Benz'],
+        ['bicycle', 'ensamblada (sin marca)', 'Ensamblada (sin marca)'],
+        ['tricycle', 'Bajaj', 'Bajaj'],
+    ])('a %s with the brand "%s" is sent as %p, the name as the list writes it', async (vehicleType, typed, sent) => {
+        // Act
+        await submitWith(vehicleType, typed);
+
+        // Assert
+        expect(createVehicle).toHaveBeenCalledTimes(1);
+        expect(createVehicle.mock.calls[0][0]).toMatchObject({ vehicleType, brand: sent });
+    });
+
+    test('a text typed and not chosen is marked with the closest names, and nothing is sent', async () => {
+        // Act
+        await submitWith('car', 'Suzuqui');
+
+        // Assert
+        expect(errorOf('brand')).toHaveTextContent('Elige una marca de la lista. ¿Quisiste decir Suzuki?');
+        expect(field('brand')).toHaveAttribute('aria-invalid', 'true');
+        expect(field('brand')).toHaveAccessibleDescription('Elige una marca de la lista. ¿Quisiste decir Suzuki?');
+        expect(field('brand')).toHaveFocus();
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('an alias typed and not chosen is marked with its brand: "VW" is Volkswagen', async () => {
+        // Act
+        await submitWith('car', 'VW');
+
+        // Assert
+        expect(errorOf('brand')).toHaveTextContent('Elige una marca de la lista. ¿Quisiste decir Volkswagen?');
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('several close names are joined with "o", or "u" before a name that starts with "o"', async () => {
+        // Arrange: "Opex" is one letter from Apex and from Opel
+        getVehicleBrands.mockImplementation((vehicleType) => Promise.resolve({
+            data: { vehicleType, brands: [{ name: 'Apex', aliases: [] }, { name: 'Opel', aliases: [] }] },
+        }));
+
+        // Act
+        await submitWith('car', 'Opex');
+
+        // Assert
+        expect(errorOf('brand')).toHaveTextContent('Elige una marca de la lista. ¿Quisiste decir Apex u Opel?');
+    });
+
+    test('a text close to no brand says that it was not found and where to check it', async () => {
+        // Act
+        await submitWith('car', 'Batimovil');
+
+        // Assert
+        expect(errorOf('brand')).toHaveTextContent(LICENCIA);
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('a brand of another type is not in the list of this one', async () => {
+        // Act: Yamaha is a motorcycle
+        await submitWith('car', 'Yamaha');
+
+        // Assert
+        expect(errorOf('brand')).toHaveTextContent(LICENCIA);
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('choosing a brand of the list takes the error away', async () => {
+        // Arrange
+        await submitWith('car', 'Suzuqui');
+
+        // Act
+        fireEvent.keyDown(field('brand'), { key: 'ArrowDown' });
+        fireEvent.keyDown(field('brand'), { key: 'Enter' });
+
+        // Assert
+        expect(errorOf('brand')).toBeNull();
+        expect(field('brand')).toHaveAttribute('aria-invalid', 'false');
+        expect(field('brand')).toHaveAccessibleDescription('Escríbela y elígela de la lista. Aparece en tu licencia de tránsito.');
+    });
+
+    test('typing the name of a brand and leaving the field takes the error away too, as choosing it', async () => {
+        // Arrange
+        await submitWith('car', 'Suzuqui');
+
+        // Act
+        fill('brand', 'suzuki');
+        fireEvent.blur(field('brand'));
+
+        // Assert
+        expect(field('brand')).toHaveValue('Suzuki');
+        expect(errorOf('brand')).toBeNull();
+    });
+
+    test('a text that is not a brand keeps its error on leaving the field', async () => {
+        // Arrange
+        await submitWith('car', 'Suzuqui');
+
+        // Act
+        fill('brand', 'Suzuk');
+        fireEvent.blur(field('brand'));
+
+        // Assert
+        expect(errorOf('brand')).toHaveTextContent('Elige una marca de la lista. ¿Quisiste decir Suzuki?');
+    });
+
+    test('a brand left empty says that the field is required', async () => {
+        // Act
+        await submitWith('car', '   ');
+
+        // Assert
+        expect(errorOf('brand')).toHaveTextContent('Este campo es obligatorio.');
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('while the list is coming, the form asks to wait for it', async () => {
+        // Arrange
+        getVehicleBrands.mockImplementation(() => new Promise(() => {}));
+
+        // Act
+        await submitWith('car', 'Mazda');
+
+        // Assert
+        expect(errorOf('brand')).toHaveTextContent('Espera a que carguen las marcas y elige una.');
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('when the list did not arrive, the form says to load it with the button, which stays next to the error', async () => {
+        // Arrange
+        getVehicleBrands.mockRejectedValue({ response: { data: { code: 'INTERNAL_ERROR' } } });
+
+        // Act
+        await submitWith('car', 'Mazda');
+
+        // Assert
+        expect(errorOf('brand')).toHaveTextContent('Para elegir la marca, primero carga la lista con el botón Reintentar.');
+        expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+        expect(field('brand')).toHaveAccessibleDescription(
+            'Para elegir la marca, primero carga la lista con el botón Reintentar. No pudimos cargar las marcas. Intenta de nuevo. Reintentar',
+        );
+        expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('another type takes the error of the brand away with the brand', async () => {
+        // Arrange
+        await submitWith('car', 'Suzuqui');
+
+        // Act
+        await chooseType('motorcycle');
+
+        // Assert
+        expect(field('brand')).toHaveValue('');
+        expect(errorOf('brand')).toBeNull();
+    });
+
+    test('another type empties the brand, so a brand of a car is not sent as a truck', async () => {
+        // Arrange
+        renderForm();
+        await chooseType('car');
+        fill('brand', 'Mazda');
+
+        // Act
+        await chooseType('truck');
+
+        // Assert
+        expect(field('brand')).toHaveValue('');
+        expect(field('brand')).toHaveAttribute('placeholder', 'Ejemplo: Hino');
+    });
+
+    test('with the keyboard alone, a brand is chosen and the vehicle is registered with it', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        renderForm();
+        await chooseType('car');
+        await user.type(field('plate'), 'ABC123');
+
+        // Act: brand, model, description and color, and Enter sends
+        await user.tab();
+        await user.keyboard('benz{ArrowDown}{Enter}');
+        await user.tab();
+        await user.keyboard('C 200');
+        await user.tab();
+        await user.tab();
+        await user.keyboard('Negro{Enter}');
+
+        // Assert
+        expect(createVehicle).toHaveBeenCalledTimes(1);
+        expect(createVehicle.mock.calls[0][0]).toMatchObject({ vehicleType: 'car', brand: 'Mercedes-Benz', model: 'C 200', color: 'Negro' });
     });
 });
 
@@ -473,6 +697,15 @@ describe('Edit a vehicle: model and color (#234)', () => {
 describe('The example of the model (#429)', () => {
     const MODEL_HINT = 'Ejemplo: CX-30 o V-Strom 650. Puedes agregar el año.';
 
+    test('Agregar vehículo says it under the model, as its description, and not inside the field', () => {
+        // Act
+        render(<MemoryRouter><RegisterVehicle /></MemoryRouter>);
+
+        // Assert
+        expect(field('model')).toHaveAccessibleDescription(MODEL_HINT);
+        expect(field('model')).not.toHaveAttribute('placeholder');
+    });
+
     test('Editar vehículo says it under the model, as its description', async () => {
         // Arrange
         getVehicle.mockResolvedValue({ data: { vehicle: { id: 'veh-1', plate: 'ABC123', vehicleType: 'car', brand: 'Mazda', model: '3', color: 'Rojo' } } });
@@ -486,5 +719,17 @@ describe('The example of the model (#429)', () => {
 
         // Assert
         expect(await screen.findByLabelText(/Modelo/)).toHaveAccessibleDescription(MODEL_HINT);
+    });
+
+    test('when the model is wrong, the error is read instead of the example', async () => {
+        // Arrange
+        render(<MemoryRouter><RegisterVehicle /></MemoryRouter>);
+
+        // Act
+        await userEvent.setup().click(screen.getByRole('button', { name: 'Registrar vehículo' }));
+
+        // Assert
+        expect(field('model')).toHaveAccessibleDescription(REQUIRED);
+        expect(document.getElementById('model-hint')).toBeNull();
     });
 });
