@@ -19,7 +19,7 @@ import FieldRow from '../components/FieldRow';
 import BrandCombobox from '../components/BrandCombobox';
 import usePendingFocus from '../hooks/usePendingFocus';
 import { useVehicleBrands } from '../hooks/useVehicleBrands';
-import { BRAND_NOT_IN_LIST, checkBrand } from '../utils/brandMessages';
+import { BRAND_LIST_FAILED, BRAND_LIST_LOADING, BRAND_NOT_IN_LIST, checkBrand } from '../utils/brandMessages';
 
 const PLATE_PLACEHOLDER = {
     car: 'Ejemplo: GHT421',
@@ -81,6 +81,14 @@ export default function RegisterVehicle() {
     const [loading, setLoading] = useState(false);
     // #429: the brands of the chosen type, for the combobox of the brand
     const brandList = useVehicleBrands(form.vehicleType);
+    // An error about the list follows the list after the form is sent: it
+    // says to wait while the list comes, to use Reintentar when it failed, and
+    // it goes away once the list arrived
+    let brandError = errors.brand;
+    if (brandError === BRAND_LIST_FAILED || brandError === BRAND_LIST_LOADING) {
+        if (brandList.state === 'done') brandError = undefined;
+        else brandError = brandList.state === 'error' ? BRAND_LIST_FAILED : BRAND_LIST_LOADING;
+    }
 
     // #390: after a failed save, the focus goes to the message or to the field
     const serverErrorRef = useRef(null);
@@ -394,7 +402,7 @@ export default function RegisterVehicle() {
                             onChange={handleBrandChange}
                             vehicleType={form.vehicleType}
                             list={brandList}
-                            error={errors.brand}
+                            error={brandError}
                         />
                     </FieldRow>
 

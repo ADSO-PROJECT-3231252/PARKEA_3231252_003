@@ -1,11 +1,11 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import RegisterVehicle from '../src/pages/RegisterVehicle';
 import EditVehicle from '../src/pages/EditVehicle';
 import { createVehicle, getVehicle, getVehicleBrands, updateVehicle } from '../src/services/vehicleService';
 import { VEHICLE_TEXT_RULE_MESSAGE } from '../src/utils/vehicleRules';
-import { answerBrands, chooseType } from './helpers/vehicleBrands';
+import { answerBrands, chooseType, TEST_BRANDS } from './helpers/vehicleBrands';
 
 // The screens do not call the real API
 jest.mock('../src/services/vehicleService', () => ({
@@ -366,6 +366,76 @@ describe('Register a vehicle: the brand of the list (#429)', () => {
             'Para elegir la marca, primero carga la lista con el botón Reintentar. No pudimos cargar las marcas. Intenta de nuevo. Reintentar',
         );
         expect(createVehicle).not.toHaveBeenCalled();
+    });
+
+    test('when Reintentar brings the list, its error goes away and the focus goes to the brand', async () => {
+        // Arrange
+        getVehicleBrands.mockRejectedValueOnce({ response: { data: { code: 'INTERNAL_ERROR' } } });
+        await submitWith('car', 'Mazda');
+
+        // Act: with a click, which takes the focus to the button
+        await userEvent.setup().click(screen.getByRole('button', { name: 'Reintentar' }));
+        await act(async () => {});
+
+        // Assert
+        expect(screen.queryByText('Para elegir la marca, primero carga la lista con el botón Reintentar.')).toBeNull();
+        expect(field('brand')).toHaveAttribute('aria-invalid', 'false');
+        expect(field('brand')).toHaveFocus();
+    });
+
+    test('while Reintentar brings the list, the error says to wait for it instead of pointing at a button that is gone', async () => {
+        // Arrange: the second request does not arrive until the test says so
+        let arrive;
+        getVehicleBrands
+            .mockRejectedValueOnce({ response: { data: { code: 'INTERNAL_ERROR' } } })
+            .mockImplementationOnce((vehicleType) => new Promise((resolve) => {
+                arrive = () => resolve({ data: { vehicleType, brands: TEST_BRANDS[vehicleType] } });
+            }));
+        await submitWith('car', 'Mazda');
+
+        // Act
+        fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+        // Assert
+        expect(errorOf('brand')).toHaveTextContent('Espera a que carguen las marcas y elige una.');
+
+        // Act
+        await act(async () => arrive());
+
+        // Assert
+        expect(errorOf('brand')).toBeNull();
+    });
+
+    test('the error of a list that was still loading goes away when it arrives', async () => {
+        // Arrange
+        let arrive;
+        getVehicleBrands.mockImplementation((vehicleType) => new Promise((resolve) => {
+            arrive = () => resolve({ data: { vehicleType, brands: TEST_BRANDS[vehicleType] } });
+        }));
+        await submitWith('car', 'Mazda');
+
+        // Act
+        await act(async () => arrive());
+
+        // Assert
+        expect(screen.queryByText('Espera a que carguen las marcas y elige una.')).toBeNull();
+        expect(field('brand')).toHaveAttribute('aria-invalid', 'false');
+    });
+
+    test('the error of a list that was still loading and then failed says to use Reintentar, which is there', async () => {
+        // Arrange
+        let fail;
+        getVehicleBrands.mockImplementation(() => new Promise((_, reject) => {
+            fail = () => reject({ response: { data: { code: 'INTERNAL_ERROR' } } });
+        }));
+        await submitWith('car', 'Mazda');
+
+        // Act
+        await act(async () => fail());
+
+        // Assert
+        expect(errorOf('brand')).toHaveTextContent('Para elegir la marca, primero carga la lista con el botón Reintentar.');
+        expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
     });
 
     test('another type takes the error of the brand away with the brand', async () => {
