@@ -362,6 +362,20 @@ describe('Editing a bicycle, and the type of a bicycle (#428)', () => {
         expect(actual.update).toHaveBeenCalledWith({ ...SAVED_BICYCLE, frameSerial: 'WTU123' });
     });
 
+    test('the serial of a bicycle is changed without sending the type, since the type saved counts (#429)', async () => {
+        // Arrange: the edit without vehicleType or brand
+        const actual = vehicle();
+        findVehicle.mockResolvedValueOnce(actual).mockResolvedValueOnce(null);
+        const { model, color, visualDescription } = EDIT_BICYCLE;
+
+        // Act
+        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { model, color, visualDescription, frameSerial: 'wtu-9' });
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(actual.update).toHaveBeenCalledWith({ ...SAVED_BICYCLE, frameSerial: 'WTU-9' });
+    });
+
     test('a serial of another vehicle answers 409 FRAME_SERIAL_ALREADY_REGISTERED and saves nothing', async () => {
         // Arrange
         const actual = vehicle();
