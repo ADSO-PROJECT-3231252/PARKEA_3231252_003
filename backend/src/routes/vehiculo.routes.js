@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const { body } = require('express-validator');
+const { body, query } = require('express-validator');
 const { verificarToken, verificarRol } = require('../middlewares/auth.middleware');
 const vehiculoController = require('../controllers/vehiculo.controller');
 const { isTextOrMissing } = require('../utils/validation');
@@ -107,6 +107,19 @@ router.post(
         validarSerial,
     ],
     vehiculoController.registrar
+);
+
+// GET /api/vehicles/brands?type= — #429: the brands of a vehicle type, with
+// their aliases, for the combobox of the brand. Before /:id, which would take
+// "brands" as an id.
+router.get(
+    '/brands',
+    verificarToken,
+    query('type')
+        .custom(isTextOrMissing).withMessage('Vehicle type must be text').bail()
+        .notEmpty().withMessage('Vehicle type is required').bail()
+        .isIn(VEHICLE_TYPES).withMessage('Invalid vehicle type'),
+    vehiculoController.listarMarcas
 );
 
 // GET /api/vehicles — list the authenticated user's vehicles
