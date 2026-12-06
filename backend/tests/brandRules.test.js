@@ -145,6 +145,15 @@ describe('suggestBrands', () => {
         expect(suggestBrands(brands, 'rove')).toEqual(['Land Rover', 'Love']);
     });
 
+    test('a brand whose name starts with the text comes before one whose alias does: "moto" is Moto Guzzi before BMW', () => {
+        // Arrange: BMW and UM start "moto" only by their aliases, and their
+        // names are closer in letters
+        const brands = [brand('BMW', 'BMW Motorrad'), brand('Moto Guzzi', 'Guzzi'), brand('UM', 'United Motors')];
+
+        // Act + Assert
+        expect(suggestBrands(brands, 'moto')).toEqual(['Moto Guzzi', 'BMW', 'UM']);
+    });
+
     test('at most `limit` names, in order of closeness and then alphabetical', () => {
         // Arrange: three brands one letter away from "Maza"
         const brands = [brand('Mazb'), brand('Mazc'), brand('Mazd'), brand('Zzzz')];

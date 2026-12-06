@@ -64,8 +64,10 @@ const wordKeys = (text) => text.split(/[\s.-]+/u).map(brandKey).filter(Boolean);
 // capitals, accents or spaces ("mercedes benz"), then an alias ("VW"); if not,
 // the brands one of whose words starts with the text ("rover" gives "Land
 // Rover"), or whose whole name starts the text, as when the model is written
-// too ("Chevrolet Spark" gives "Chevrolet"), and then the ones a few letters
-// away ("suzuqui" gives "Suzuki"). An empty list when nothing is close.
+// too ("Chevrolet Spark" gives "Chevrolet"), with the ones whose name does it
+// before the ones whose alias does ("moto" gives Moto Guzzi before BMW, whose
+// alias is "BMW Motorrad"), and then the ones a few letters away ("suzuqui"
+// gives "Suzuki"). An empty list when nothing is close.
 function suggestBrands(brands, text, limit = 3) {
     const key = brandKey(text);
     if (!key) return [];
@@ -80,15 +82,19 @@ function suggestBrands(brands, text, limit = 3) {
     const found = [];
     for (const brand of brands) {
         const texts = [brand.name, ...(brand.aliases ?? [])];
-        const startsAWord = key.length >= 3 && texts.some((written) => wordKeys(written).some((word) => word.startsWith(key)));
-        // A name of one or two letters ("MG") would start too many texts
-        const startsTheText = texts.some((written) => brandKey(written).length >= 3 && key.startsWith(brandKey(written)));
+        // A word of the name or alias starts with what was typed, or the name
+        // or alias (of three letters or more: "MG" would start too many)
+        // starts what was typed
+        const starts = (written) => (key.length >= 3 && wordKeys(written).some((word) => word.startsWith(key)))
+            || (brandKey(written).length >= 3 && key.startsWith(brandKey(written)));
+        // 2 when the name does it, 1 when only an alias does, 0 when neither
+        const rank = starts(brand.name) ? 2 : (brand.aliases ?? []).some(starts) ? 1 : 0;
         const distance = Math.min(...texts.map((written) => editDistance(key, brandKey(written))));
-        if (startsAWord || startsTheText || distance <= allowed) {
-            found.push({ name: brand.name, starts: startsAWord || startsTheText, distance });
+        if (rank > 0 || distance <= allowed) {
+            found.push({ name: brand.name, rank, distance });
         }
     }
-    found.sort((a, b) => Number(b.starts) - Number(a.starts) || a.distance - b.distance || a.name.localeCompare(b.name, 'es'));
+    found.sort((a, b) => b.rank - a.rank || a.distance - b.distance || a.name.localeCompare(b.name, 'es'));
     return found.slice(0, limit).map((brand) => brand.name);
 }
 
