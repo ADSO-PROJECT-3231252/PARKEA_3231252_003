@@ -199,10 +199,12 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) .whitespa
     white-space: normal;
 }
 
-/* The rows of the vehicle types (ZoneTypeSpots) use three columns from 15rem,
-   measured at the normal size. A bigger text or more spacing needs up to 25rem
-   (150 % with more spacing), so below 26rem the rate goes under the name, as on
-   a phone, instead of spilling out of the card or breaking letter by letter */
+/* The rows of the vehicle types (ZoneTypeSpots, and the cards of "Gestión de
+   zonas") use three columns from 15rem, and from 17.5rem in the list of
+   "Zonas", whose text is bigger, measured at the normal size. A bigger text or
+   more spacing needs up to 25.5rem (150 % with more spacing), so below 26rem
+   the rate goes under the name, as on a phone, instead of spilling out of the
+   card or breaking letter by letter */
 @container (width < 26rem) {
     html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-type-spots] {
         grid-template-columns: auto 1fr;
@@ -210,6 +212,22 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) .whitespa
 
     html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-type-rate] {
         grid-column: span 2 / span 2;
+        padding-left: 1.25rem;
+        text-align: left;
+    }
+}
+
+/* #465: below 15rem not even the name and the spots fit side by side: at 150 %
+   with more spacing, "Motocarro" and "libres" went 2 px out of the list of
+   zones of "Inicio" at 1024 px (13.2rem). There each datum goes on its own
+   line, under the name */
+@container (width < 15rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-type-spots] {
+        grid-template-columns: 1fr;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-type-spots] > li > :not(:first-child) {
+        grid-column: auto;
         padding-left: 1.25rem;
         text-align: left;
     }

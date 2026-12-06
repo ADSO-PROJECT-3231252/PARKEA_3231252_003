@@ -3,9 +3,20 @@ import { vehicleTypeLabel } from '../utils/vehicleTypes';
 import { acceptedTypesOf, zoneTypeOf } from '../utils/zones';
 import VehicleTypeIcon from './VehicleTypeIcon';
 
+// #465: the width from which the three columns fit, for each size (see below)
 const SIZES = {
-    md: { text: 'text-body', icon: 'h-4 w-4' },
-    sm: { text: 'text-caption', icon: 'h-3.5 w-3.5' },
+    md: {
+        text: 'text-body',
+        icon: 'h-4 w-4',
+        columns: '@[17.5rem]:grid-cols-[auto_auto_auto] @[17.5rem]:justify-start',
+        rate: '@[17.5rem]:col-span-1 @[17.5rem]:pl-0 @[17.5rem]:text-right',
+    },
+    sm: {
+        text: 'text-caption',
+        icon: 'h-3.5 w-3.5',
+        columns: '@[15rem]:grid-cols-[auto_auto_auto] @[15rem]:justify-start',
+        rate: '@[15rem]:col-span-1 @[15rem]:pl-0 @[15rem]:text-right',
+    },
 };
 
 // HU-31 AC-08: the vehicle types a zone accepts, each one with its free spots
@@ -16,17 +27,22 @@ const SIZES = {
 // Where there is no room for the three columns (the summary of a pin on a
 // phone), the rate goes under the name. The API only sends the types that
 // take reservations, so a type that is off is not here. A screen reader
-// hears "Moto, 5 libres, $ 1.500 por hora". #431: with a bigger text or more
-// spacing the three columns need more room than 15rem, so index.css puts the
-// rate under the name until 26rem (the attributes data-type-*).
+// hears "Moto, 5 libres, $ 1.500 por hora". #465: with the longest names
+// ("Vehículo pesado", "Motocarro"), 500 libres and $ 20.000/h the three
+// columns need up to 17rem in the medium size, so it uses them from 17.5rem
+// (from 15rem they went 8 px out of the cards of "Zonas" at 360 px), and up
+// to 14.5rem in the small one, which keeps 15rem. #431: with a bigger text or
+// more spacing they need more room, so index.css puts the rate under the name
+// until 26rem (the attributes data-type-*), and #465 each datum on its own
+// line below 15rem.
 export default function ZoneTypeSpots({ zone, size = 'md', className = '' }) {
-    const { text, icon } = SIZES[size];
+    const { text, icon, columns, rate } = SIZES[size];
     return (
         <div className={`@container ${className}`}>
             <ul
                 aria-label="Tipos de vehículo"
                 data-type-spots
-                className={`grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 @[15rem]:grid-cols-[auto_auto_auto] @[15rem]:justify-start ${text}`}
+                className={`grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 ${columns} ${text}`}
             >
                 {acceptedTypesOf(zone).map((type) => {
                     const { availableSlots, hourlyRate } = zoneTypeOf(zone, type);
@@ -43,7 +59,7 @@ export default function ZoneTypeSpots({ zone, size = 'md', className = '' }) {
                             </span>
                             <span
                                 data-type-rate
-                                className="col-span-2 whitespace-nowrap pl-5 font-mono @[15rem]:col-span-1 @[15rem]:pl-0 @[15rem]:text-right"
+                                className={`col-span-2 whitespace-nowrap pl-5 font-mono ${rate}`}
                             >
                                 {formatCurrency(hourlyRate)}
                                 <span aria-hidden="true">/h</span>

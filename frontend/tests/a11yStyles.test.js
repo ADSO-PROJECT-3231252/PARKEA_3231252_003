@@ -101,6 +101,17 @@ test('with a bigger text or more spacing, the rate of a vehicle type goes under 
     expect(rule(`${BIGGER} [data-type-rate]`, narrow)).toEqual({ 'grid-column': 'span 2 / span 2', 'padding-left': '1.25rem', 'text-align': 'left' });
 });
 
+test('with a bigger text or more spacing, below 15rem each datum of a vehicle type goes on its own line (#465)', () => {
+    // Arrange
+    const narrowest = '(width < 15rem)';
+    const containers = css.nodes.filter((node) => node.type === 'atrule' && node.name === 'container').map((node) => node.params);
+
+    // Assert: after the rule of 26rem, so the one column wins below 15rem
+    expect(rule(`${BIGGER} [data-type-spots]`, narrowest)).toEqual({ 'grid-template-columns': '1fr' });
+    expect(rule(`${BIGGER} [data-type-spots] > li > :not(:first-child)`, narrowest)).toEqual({ 'grid-column': 'auto', 'padding-left': '1.25rem', 'text-align': 'left' });
+    expect(containers).toEqual(['(width < 26rem)', narrowest]);
+});
+
 test('with a bigger text or more spacing, the data of a vehicle card take columns of 10em, and the description the whole row (#465)', () => {
     expect(rule(`${BIGGER} [data-vehicle-details]`)).toEqual({ 'grid-template-columns': 'repeat(auto-fit, minmax(min(100%, 10em), 1fr))' });
     expect(rule(`${BIGGER} [data-vehicle-details] > *`)).toEqual({ 'grid-column': 'auto', 'grid-row': 'auto' });

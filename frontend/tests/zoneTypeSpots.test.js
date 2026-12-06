@@ -81,4 +81,22 @@ describe('The types of a zone with their free spots and rates (AC-08)', () => {
         const rates = list.querySelectorAll('[data-type-rate]');
         expect([...rates].map((rate) => rate.textContent)).toEqual([3000.5, 1500, 6000].map((rate) => `${formatCurrency(rate)}/h por hora`));
     });
+
+    test.each([
+        ['md', '17.5rem', '15rem'],
+        ['sm', '15rem', '17.5rem'],
+    ])('the three columns of the size %s start at %s, where the longest names fit beside their spots and rates (#465)', (size, from, other) => {
+        // Act
+        render(<ZoneTypeSpots zone={ZONE} size={size} />);
+
+        // Assert: below it, the rate goes under the name
+        const list = screen.getByRole('list', { name: 'Tipos de vehículo' });
+        expect(list).toHaveClass('grid-cols-[auto_1fr]', `@[${from}]:grid-cols-[auto_auto_auto]`, `@[${from}]:justify-start`);
+        const rates = list.querySelectorAll('[data-type-rate]');
+        expect(rates).toHaveLength(3);
+        for (const rate of rates) {
+            expect(rate).toHaveClass('col-span-2', 'pl-5', `@[${from}]:col-span-1`, `@[${from}]:pl-0`, `@[${from}]:text-right`);
+        }
+        expect(list.outerHTML).not.toContain(`@[${other}]`);
+    });
 });
