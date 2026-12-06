@@ -441,7 +441,8 @@ export default function ReserveSpot() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (zone.isActive === false) return;
+        // #412: the button is aria-disabled while it waits, so a second Enter or click still arrives here
+        if (submitting || zone.isActive === false) return;
         setServerErrorCode('');
         if (!validate()) return;
 
@@ -943,10 +944,9 @@ export default function ReserveSpot() {
                     </button>
                     <button
                         type="submit"
-                        disabled={submitting}
-                        aria-disabled={zone.isActive === false || undefined}
+                        aria-disabled={submitting || zone.isActive === false || undefined}
                         aria-describedby={zone.isActive === false ? 'zone-inactive-notice' : undefined}
-                        className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2 text-label text-white transition-colors hover:bg-parkea-700 disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+                        className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                     >
                         <CalendarCheck className="h-4 w-4" aria-hidden="true" />
                         {submitting ? 'Reservando…' : 'Reservar cupo'}

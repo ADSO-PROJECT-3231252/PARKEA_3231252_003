@@ -113,22 +113,26 @@ describe('Paying a pending reservation (#382)', () => {
             cardLastFour: '0002',
         });
         expect(screen.getByText('Pago rechazado. Intenta con otro método de pago')).toBeInTheDocument();
-        expect(button).toBeEnabled();
+        expect(button).not.toHaveAttribute('aria-disabled');
     });
 
-    test('the payment button becomes disabled when the hold ends', async () => {
+    test('the payment button becomes disabled when the hold ends, and keeps the focus (#412)', async () => {
         // Arrange
         renderPayment({ holdExpiresAt: at(10_000) });
         const button = await screen.findByRole('button', { name: /Confirmar pago/i });
-        expect(button).toBeEnabled();
+        expect(button).not.toHaveAttribute('aria-disabled');
+        button.focus();
 
         // Act
         await act(async () => {
             await jest.advanceTimersByTimeAsync(10_000);
         });
 
-        // Assert
-        expect(button).toBeDisabled();
+        // Assert: aria-disabled and not disabled, because the browser takes the
+        // focus away from a disabled button
+        expect(button).toHaveAttribute('aria-disabled', 'true');
+        expect(button).not.toBeDisabled();
+        expect(button).toHaveFocus();
         expect(screen.getByText('Esta reserva expiró porque no se pagó a tiempo. Realiza una nueva reserva')).toBeInTheDocument();
         fireEvent.submit(button.closest('form'));
         expect(payReservation).not.toHaveBeenCalled();

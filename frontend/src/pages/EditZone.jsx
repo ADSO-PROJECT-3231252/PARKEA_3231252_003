@@ -161,6 +161,7 @@ function EditZoneForm({ initialZone, adminTypes, activeReservations }) {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        // #412: the button is aria-disabled while it waits, so a second Enter or click still arrives here
         if (saving || toggling) return;
         setServerError('');
 
@@ -219,6 +220,8 @@ function EditZoneForm({ initialZone, adminTypes, activeReservations }) {
     const handleCancel = () => navigate('/admin/zones');
 
     const openDialog = () => {
+        // #412: aria-disabled while the form is saved, so the click still arrives here
+        if (saving) return;
         setToggleError('');
         setDialogOpen(true);
     };
@@ -287,8 +290,8 @@ function EditZoneForm({ initialZone, adminTypes, activeReservations }) {
                         <button
                             type="button"
                             onClick={openDialog}
-                            disabled={saving}
-                            className={`flex items-center justify-center gap-2 rounded-md border bg-white px-5 py-2.5 text-label transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${zone.isActive ? 'border-danger text-danger hover:bg-danger-soft' : 'border-parkea-600 text-parkea-600 hover:bg-parkea-50'}`}
+                            aria-disabled={saving || undefined}
+                            className={`flex items-center justify-center gap-2 rounded-md border bg-white px-5 py-2.5 text-label transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-white ${zone.isActive ? 'border-danger text-danger hover:bg-danger-soft' : 'border-parkea-600 text-parkea-600 hover:bg-parkea-50'}`}
                         >
                             {zone.isActive ? (
                                 <PowerOff className="h-4 w-4" aria-hidden="true" />
@@ -299,8 +302,8 @@ function EditZoneForm({ initialZone, adminTypes, activeReservations }) {
                         </button>
                         <button
                             type="submit"
-                            disabled={saving || toggling}
-                            className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 disabled:cursor-not-allowed disabled:opacity-60"
+                            aria-disabled={saving || toggling || undefined}
+                            className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                         >
                             <Save className="h-4 w-4" aria-hidden="true" />
                             {saving ? 'Guardando…' : 'Guardar cambios'}

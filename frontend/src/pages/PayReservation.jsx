@@ -849,8 +849,10 @@ export default function PayReservation() {
                     <button
                         ref={payButtonRef}
                         type="submit"
-                        disabled={payDisabled}
-                        className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label text-white transition-colors hover:bg-parkea-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        // #412: aria-disabled, so the button keeps the focus when the time
+                        // runs out; handleSubmit returns at once while it is disabled
+                        aria-disabled={payDisabled || undefined}
+                        className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                     >
                         <CreditCard className="h-4 w-4" aria-hidden="true" />
                         Confirmar pago

@@ -147,6 +147,8 @@ export default function EditVehicle() {
     };
     const handleSubmit = async (e) => {
         e.preventDefault();
+        // #412: the button is aria-disabled while it waits, so a second Enter or click still arrives here
+        if (saving) return;
         setServerError('');
         const newErrors = validate();
         if (Object.keys(newErrors).length > 0) {
@@ -499,10 +501,10 @@ hover:text-parkea-600`}
                     </button>
                     <button
                         type="submit"
-                        disabled={saving}
+                        aria-disabled={saving || undefined}
                         className={`flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2
 text-label text-white transition-colors hover:bg-parkea-700
-disabled:cursor-not-allowed disabled:opacity-60`}
+aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600`}
                     >
                         <Car className="h-4 w-4" aria-hidden="true" />
                         {saving ? 'Guardando…' : 'Guardar cambios'}

@@ -43,6 +43,36 @@ describe('Registration: full name and phone (#312)', () => {
         register.mockReset().mockResolvedValue({ data: {} });
     });
 
+    test.each(['Ana Púta', 'Ana V3rg4'])('shows the blocked-name error under the field for %s (#281)', async (fullName) => {
+        register.mockRejectedValueOnce({ response: { status: 400, data: { code: 'NAME_NOT_ALLOWED' } } });
+        const user = userEvent.setup({ delay: null });
+        await fillForm(user, { fullName });
+
+        await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+        expect(register).toHaveBeenCalledWith(expect.objectContaining({ fullName }));
+        expect(field('fullName')).toHaveAccessibleDescription('El nombre tiene palabras no permitidas.');
+        expect(field('fullName')).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    test('shows the regular name format error returned for Ana 1 (#281)', async () => {
+        // Arrange
+        const fullName = 'Ana 1';
+        register.mockRejectedValueOnce({
+            response: { status: 400, data: { code: 'VALIDATION_ERROR', errors: [{ path: 'fullName' }] } },
+        });
+        const user = userEvent.setup({ delay: null });
+        await fillForm(user, { fullName });
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+        // Assert
+        expect(register).toHaveBeenCalledWith(expect.objectContaining({ fullName }));
+        expect(errorOf('fullName')).toHaveTextContent(NAME_RULE_MESSAGE);
+        expect(field('fullName')).toHaveAccessibleDescription(NAME_RULE_MESSAGE);
+    });
+
     test('sends the example of the card, with the phone written with spaces', async () => {
         // Arrange
         const user = userEvent.setup({ delay: null });
@@ -141,6 +171,36 @@ describe('Mi perfil: full name and phone (#312)', () => {
         getProfile.mockReset();
         updateProfile.mockReset().mockResolvedValue({ data: { user: LAURA } });
         changePassword.mockReset();
+    });
+
+    test.each(['Ana Púta', 'Ana V3rg4'])('shows the blocked-name error under the field for %s (#281)', async (fullName) => {
+        updateProfile.mockRejectedValueOnce({ response: { status: 400, data: { code: 'NAME_NOT_ALLOWED' } } });
+        const user = await openProfile(userEvent.setup({ delay: null }));
+        await replace(user, 'fullName', fullName);
+
+        await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+        expect(updateProfile).toHaveBeenCalledWith(expect.objectContaining({ fullName }));
+        expect(field('fullName')).toHaveAccessibleDescription('El nombre tiene palabras no permitidas.');
+        expect(field('fullName')).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    test('shows the regular name format error returned for Ana 1 (#281)', async () => {
+        // Arrange
+        const fullName = 'Ana 1';
+        updateProfile.mockRejectedValueOnce({
+            response: { status: 400, data: { code: 'VALIDATION_ERROR', errors: [{ path: 'fullName' }] } },
+        });
+        const user = await openProfile(userEvent.setup({ delay: null }));
+        await replace(user, 'fullName', fullName);
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+        // Assert
+        expect(updateProfile).toHaveBeenCalledWith(expect.objectContaining({ fullName }));
+        expect(errorOf('fullName')).toHaveTextContent(NAME_RULE_MESSAGE);
+        expect(field('fullName')).toHaveAccessibleDescription(NAME_RULE_MESSAGE);
     });
 
     test('the profile name field accepts 70 Unicode code points when pasted', async () => {

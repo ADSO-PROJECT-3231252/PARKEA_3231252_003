@@ -96,7 +96,7 @@ describe('Paying an extension that reaches the next reservation of the spot (#37
         expect(screen.getByRole('alert')).toHaveTextContent(
             `Tu cupo tiene otra reserva más tarde. Puedes ampliar hasta las ${time(FREE_UNTIL)}`,
         );
-        expect(payButton(12000)).toBeDisabled();
+        expect(payButton(12000)).toHaveAttribute('aria-disabled', 'true');
         expect(screen.getByRole('button', { name: 'Volver a la reserva' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: `Ampliar hasta las ${timeInName(FREE_UNTIL)}` })).toBeEnabled();
     });
@@ -114,7 +114,7 @@ describe('Paying an extension that reaches the next reservation of the spot (#37
 
         // Assert: the payment button stays disabled, so its reason and the
         // way on stay too
-        expect(payButton(12000)).toBeDisabled();
+        expect(payButton(12000)).toHaveAttribute('aria-disabled', 'true');
         expect(screen.getByRole('alert')).toHaveTextContent(
             `Tu cupo tiene otra reserva más tarde. Puedes ampliar hasta las ${time(FREE_UNTIL)}`,
         );
@@ -135,7 +135,7 @@ describe('Paying an extension that reaches the next reservation of the spot (#37
         // Assert: the new exit time and amount, ready to pay
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
         expect(screen.getByText(`${formatDate(FREE_UNTIL)}, ${formatTime(FREE_UNTIL)}`)).toBeInTheDocument();
-        expect(payButton(8000)).toBeEnabled();
+        expect(payButton(8000)).not.toHaveAttribute('aria-disabled');
         expect(payButton(8000)).toHaveFocus();
         expect(screen.getByRole('button', { name: 'Cancelar pago' })).toBeInTheDocument();
         expect(screen.getByTestId('where')).toHaveTextContent(`extendTo=${encodeURIComponent(FREE_UNTIL)}`);
@@ -162,7 +162,7 @@ describe('Paying an extension that reaches the next reservation of the spot (#37
         expect(screen.getByRole('alert')).toHaveTextContent(
             'Tu cupo tiene otra reserva poco después de tu salida, así que esta estadía no se puede ampliar',
         );
-        expect(payButton(4000)).toBeDisabled();
+        expect(payButton(4000)).toHaveAttribute('aria-disabled', 'true');
         expect(screen.queryByRole('button', { name: /^Ampliar hasta/ })).not.toBeInTheDocument();
     });
 
@@ -177,7 +177,7 @@ describe('Paying an extension that reaches the next reservation of the spot (#37
         expect(screen.getByRole('alert')).toHaveTextContent(
             'Tu cupo tiene otra reserva más tarde, así que no se puede ampliar hasta esa hora. Elige una hora de salida más temprana',
         );
-        expect(payButton(4000)).toBeDisabled();
+        expect(payButton(4000)).toHaveAttribute('aria-disabled', 'true');
         expect(screen.queryByRole('button', { name: /^Ampliar hasta/ })).not.toBeInTheDocument();
     });
 });
@@ -285,7 +285,7 @@ describe('Changing the payment method after the answer (#375)', () => {
         await user.click(screen.getByRole('radio', { name: /PSE/ }));
 
         // Assert
-        expect(payButton(4000)).toBeDisabled();
+        expect(payButton(4000)).toHaveAttribute('aria-disabled', 'true');
         expect(screen.getByRole('alert')).toHaveTextContent('Esta reserva cambió mientras la ampliabas');
         expect(screen.getByRole('button', { name: 'Volver a la reserva' })).toBeInTheDocument();
     });
@@ -304,7 +304,7 @@ describe('Changing the payment method after the answer (#375)', () => {
 
         // Assert
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-        expect(payButton(4000)).toBeEnabled();
+        expect(payButton(4000)).not.toHaveAttribute('aria-disabled');
     });
 
     test('after an approved payment, the message stays until the screen changes', async () => {
