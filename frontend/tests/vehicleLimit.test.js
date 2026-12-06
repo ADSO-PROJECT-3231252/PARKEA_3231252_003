@@ -2,10 +2,11 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import RegisterVehicle from '../src/pages/RegisterVehicle';
-import { createVehicle } from '../src/services/vehicleService';
+import { createVehicle, getVehicleBrands } from '../src/services/vehicleService';
+import { answerBrands, chooseType } from './helpers/vehicleBrands';
 
 // The screen does not call the real API
-jest.mock('../src/services/vehicleService', () => ({ createVehicle: jest.fn() }));
+jest.mock('../src/services/vehicleService', () => ({ createVehicle: jest.fn(), getVehicleBrands: jest.fn() }));
 
 const fill = (id, value) => fireEvent.change(document.getElementById(id), { target: { value } });
 
@@ -15,6 +16,7 @@ describe('The limit of active vehicles (#299)', () => {
         // Arrange
         const user = userEvent.setup();
         createVehicle.mockRejectedValue({ response: { status: 409, data: { code: 'VEHICLE_LIMIT_REACHED' } } });
+        getVehicleBrands.mockImplementation(answerBrands);
         render(
             <MemoryRouter initialEntries={['/vehicles/new']}>
                 <Routes>
@@ -23,7 +25,7 @@ describe('The limit of active vehicles (#299)', () => {
                 </Routes>
             </MemoryRouter>,
         );
-        fill('vehicleType', 'car');
+        await chooseType('car');
         fill('plate', 'ABC123');
         fill('brand', 'Mazda');
         fill('model', '3');

@@ -3,12 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import RegisterVehicle from '../src/pages/RegisterVehicle';
 import EditVehicle from '../src/pages/EditVehicle';
-import { createVehicle, getVehicle, updateVehicle } from '../src/services/vehicleService';
+import { createVehicle, getVehicle, getVehicleBrands, updateVehicle } from '../src/services/vehicleService';
+import { answerBrands, chooseType } from './helpers/vehicleBrands';
 
 // The screens do not call the real API
 jest.mock('../src/services/vehicleService', () => ({
     createVehicle: jest.fn(),
     getVehicle: jest.fn(),
+    getVehicleBrands: jest.fn(),
     updateVehicle: jest.fn(),
 }));
 
@@ -24,6 +26,7 @@ const LIMIT_MESSAGE = 'Alcanzaste el máximo de 5 vehículos activos. Elimina un
 
 beforeEach(() => {
     jest.clearAllMocks();
+    getVehicleBrands.mockImplementation(answerBrands);
 });
 
 // #390: on a phone the message of the server is far above the button, so after
@@ -39,8 +42,10 @@ describe('Register a vehicle: the focus goes to the error (#390)', () => {
         </MemoryRouter>);
     }
 
-    function fillValid(overrides = {}) {
-        const values = { vehicleType: 'car', plate: 'ABC123', brand: 'Mazda', model: '3', color: 'Rojo', ...overrides };
+    // #429: with the type chosen first, so the list of its brands arrives
+    async function fillValid(overrides = {}) {
+        await chooseType('car');
+        const values = { plate: 'ABC123', brand: 'Mazda', model: '3', color: 'Rojo', ...overrides };
         for (const [id, value] of Object.entries(values)) fill(id, value);
     }
 
@@ -51,7 +56,7 @@ describe('Register a vehicle: the focus goes to the error (#390)', () => {
         createVehicle.mockRejectedValue(apiError(409, { code: 'VEHICLE_LIMIT_REACHED' }));
         const user = userEvent.setup();
         renderForm();
-        fillValid();
+        await fillValid();
 
         // Act
         await submit(user);
@@ -66,7 +71,7 @@ describe('Register a vehicle: the focus goes to the error (#390)', () => {
         createVehicle.mockRejectedValue(apiError(500, { code: 'INTERNAL_ERROR' }));
         const user = userEvent.setup();
         renderForm();
-        fillValid();
+        await fillValid();
 
         // Act
         await submit(user);
@@ -81,7 +86,7 @@ describe('Register a vehicle: the focus goes to the error (#390)', () => {
         createVehicle.mockRejectedValue(serverRejects('brand'));
         const user = userEvent.setup();
         renderForm();
-        fillValid();
+        await fillValid();
 
         // Act
         await submit(user);
@@ -98,7 +103,7 @@ describe('Register a vehicle: the focus goes to the error (#390)', () => {
         createVehicle.mockRejectedValue(apiError(409, { code: 'VEHICLE_LIMIT_REACHED' }));
         const user = userEvent.setup();
         renderForm();
-        fillValid();
+        await fillValid();
         await submit(user);
         await screen.findByText(LIMIT_MESSAGE);
 
@@ -115,7 +120,7 @@ describe('Register a vehicle: the focus goes to the error (#390)', () => {
         createVehicle.mockRejectedValue(apiError(409, { code: 'PLATE_ALREADY_REGISTERED' }));
         const user = userEvent.setup();
         renderForm();
-        fillValid();
+        await fillValid();
 
         // Act
         await submit(user);
@@ -147,7 +152,7 @@ describe('Register a vehicle: the focus goes to the error (#390)', () => {
         // Arrange
         const user = userEvent.setup();
         renderForm();
-        fillValid(overrides);
+        await fillValid(overrides);
 
         // Act
         await submit(user);
@@ -161,7 +166,7 @@ describe('Register a vehicle: the focus goes to the error (#390)', () => {
         // Arrange
         const user = userEvent.setup();
         renderForm();
-        fillValid({ plate: 'AB', color: '' });
+        await fillValid({ plate: 'AB', color: '' });
 
         // Act
         await submit(user);
@@ -174,7 +179,7 @@ describe('Register a vehicle: the focus goes to the error (#390)', () => {
         // Arrange: every field fails except the type
         const user = userEvent.setup();
         renderForm();
-        fillValid({ plate: 'AB', brand: '', model: '', color: '' });
+        await fillValid({ plate: 'AB', brand: '', model: '', color: '' });
         const focused = [];
 
         // Act: each time, the field with the focus is corrected
@@ -193,7 +198,7 @@ describe('Register a vehicle: the focus goes to the error (#390)', () => {
         // Arrange
         const user = userEvent.setup();
         renderForm();
-        fillValid({ brand: '' });
+        await fillValid({ brand: '' });
         await submit(user);
 
         // Act
@@ -252,9 +257,11 @@ describe('Edit a vehicle: the focus goes to the error (#390)', () => {
         expect(banner).toHaveFocus();
     });
 
-    test('the server rejects the plate for the type: the type of vehicle gets the focus', async () => {
+    // #429: the type and the brand are not edited. If the API answers that
+    // they changed, the message gets the focus.
+    test('the API answers that the type or the brand changed: the message gets the focus', async () => {
         // Arrange
-        updateVehicle.mockRejectedValue(apiError(400, { code: 'INVALID_PLATE_FORMAT' }));
+        updateVehicle.mockRejectedValue(apiError(400, { code: 'VEHICLE_FIELD_LOCKED', fields: ['brand'] }));
         const user = userEvent.setup();
         await openEdit();
 
@@ -262,12 +269,11 @@ describe('Edit a vehicle: the focus goes to the error (#390)', () => {
         await save(user);
 
         // Assert
-        await screen.findByText((_, el) => el?.id === 'vehicleType-error');
-        expect(field('vehicleType')).toHaveFocus();
+        const message = await screen.findByText('El tipo y la marca de un vehículo no se pueden cambiar. Si te equivocaste, elimina el vehículo y regístralo de nuevo');
+        expect(message).toHaveFocus();
     });
 
     test.each([
-        ['brand', { brand: '' }],
         ['model', { model: 'Ⓜ' }],
         ['color', { color: 'Gris™' }],
     ])('only the %s fails: that field gets the focus and nothing is sent', async (id, overrides) => {
@@ -284,53 +290,38 @@ describe('Edit a vehicle: the focus goes to the error (#390)', () => {
         expect(updateVehicle).not.toHaveBeenCalled();
     });
 
-    test('the brand and the color fail: the brand, which comes first, gets the focus', async () => {
+    test('the model and the color fail: the model, which comes first, gets the focus', async () => {
         // Arrange
         const user = userEvent.setup();
         await openEdit();
-        fill('brand', '');
+        fill('model', '');
         fill('color', '');
 
         // Act
         await save(user);
 
         // Assert
-        expect(field('brand')).toHaveFocus();
-    });
-
-    test('the type and the brand fail: the type of vehicle, which comes first, gets the focus', async () => {
-        // Arrange: ABC123 is a plate of a car, so it does not fit a motorcycle
-        const user = userEvent.setup();
-        await openEdit();
-        fill('vehicleType', 'motorcycle');
-        fill('brand', '');
-
-        // Act
-        await save(user);
-
-        // Assert
-        expect(field('vehicleType')).toHaveFocus();
-        expect(updateVehicle).not.toHaveBeenCalled();
+        expect(field('model')).toHaveFocus();
     });
 
     test('the fields fail one after another: each save moves the focus to the next one, in the order of the form', async () => {
-        // Arrange
+        // Arrange: the description is shown between the model and the color
         const user = userEvent.setup();
         await openEdit();
-        fill('brand', '');
         fill('model', '');
+        fill('visualDescription', 'a'.repeat(256));
         fill('color', '');
         const focused = [];
 
         // Act: each time, the field with the focus is corrected
-        for (const [id, value] of [['brand', 'Mazda'], ['model', '3'], ['color', 'Rojo']]) {
+        for (const [id, value] of [['model', '3'], ['visualDescription', 'Con rayón'], ['color', 'Rojo']]) {
             await save(user);
             focused.push(document.activeElement.id);
             fill(id, value);
         }
 
         // Assert
-        expect(focused).toEqual(['brand', 'model', 'color']);
+        expect(focused).toEqual(['model', 'visualDescription', 'color']);
         expect(updateVehicle).not.toHaveBeenCalled();
     });
 
@@ -338,7 +329,7 @@ describe('Edit a vehicle: the focus goes to the error (#390)', () => {
         // Arrange
         const user = userEvent.setup();
         await openEdit();
-        fill('brand', '');
+        fill('model', '');
         await save(user);
 
         // Act

@@ -46,6 +46,8 @@ const errorMessages = {
     FRAME_SERIAL_ALREADY_REGISTERED: 'Este número de serie ya está registrado',
     VEHICLE_HAS_ACTIVE_RESERVATION: 'Este vehículo tiene una reserva activa. Cancélala antes de eliminarlo',
     INVALID_PLATE_FORMAT: 'El formato de la placa no corresponde al tipo de vehículo seleccionado',
+    // #429: the type and the brand of a vehicle are not edited
+    VEHICLE_FIELD_LOCKED: 'El tipo y la marca de un vehículo no se pueden cambiar. Si te equivocaste, elimina el vehículo y regístralo de nuevo',
     VEHICLE_LIMIT_REACHED: `Alcanzaste el máximo de ${MAX_ACTIVE_VEHICLES} vehículos activos. Elimina uno antes de registrar otro`,
 
     // Zones

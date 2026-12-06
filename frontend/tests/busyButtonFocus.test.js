@@ -14,6 +14,7 @@ import { AuthProvider } from '../src/context/AuthContext';
 import {
     createVehicle,
     getVehicle,
+    getVehicleBrands,
     getVehicles,
     setDefaultVehicle,
     updateVehicle,
@@ -22,11 +23,13 @@ import { createZone, getAllZones, getZone, updateZone } from '../src/services/zo
 import { createReservation, hasPendingBalance } from '../src/services/reservationService';
 import { getProfile, updateProfile } from '../src/services/userService';
 import { resendVerification } from '../src/services/authService';
+import { answerBrands, chooseType } from './helpers/vehicleBrands';
 
 // The screens do not call the real API
 jest.mock('../src/services/vehicleService', () => ({
     createVehicle: jest.fn(),
     getVehicle: jest.fn(),
+    getVehicleBrands: jest.fn(),
     getVehicles: jest.fn(),
     updateVehicle: jest.fn(),
     setDefaultVehicle: jest.fn(),
@@ -88,6 +91,7 @@ function expectWaiting(button) {
 beforeEach(() => {
     jest.clearAllMocks();
     localStorage.clear();
+    getVehicleBrands.mockImplementation(answerBrands);
 });
 
 describe('Vehicle forms (#412)', () => {
@@ -100,7 +104,8 @@ describe('Vehicle forms (#412)', () => {
                 <Route path="/vehicles/new" element={<RegisterVehicle />} />
             </Routes>
         </MemoryRouter>);
-        const values = { vehicleType: 'car', plate: 'ABC123', brand: 'Mazda', model: '3', color: 'Rojo' };
+        await chooseType('car');
+        const values = { plate: 'ABC123', brand: 'Mazda', model: '3', color: 'Rojo' };
         for (const [id, value] of Object.entries(values)) fireEvent.change(document.getElementById(id), { target: { value } });
         const button = screen.getByRole('button', { name: 'Registrar vehículo' });
 

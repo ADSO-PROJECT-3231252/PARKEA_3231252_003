@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Car, IdCard, Hash, Tag, Layers, Palette, Eye, ChevronDown, AlertCircle, RefreshCw } from 'lucide-react';
+import { Car, IdCard, Hash, Tag, Layers, Palette, Eye, AlertCircle, RefreshCw } from 'lucide-react';
 import {
     isNotEmpty,
-    isValidPlate,
     REQUIRED_MESSAGE,
     normalizeFrameSerial,
     isValidFrameSerial,
@@ -12,33 +11,65 @@ import {
 import { getVehicle, updateVehicle } from '../services/vehicleService';
 import { isNoResponse, loadErrorText, translateError } from '../utils/errorMessages';
 import { MAX_LENGTH } from '../utils/vehicleFieldLimits';
-import { isValidVehicleText, normalizeVehicleText, VEHICLE_TEXT_RULE_MESSAGE } from '../utils/vehicleRules';
-import { VEHICLE_TYPE_OPTIONS, vehicleTypeLabel } from '../utils/vehicleTypes';
+import { isValidVehicleText, normalizeVehicleText, VEHICLE_TEXT_RULE_MESSAGE, MODEL_HINT } from '../utils/vehicleRules';
+import { vehicleTypeLabel } from '../utils/vehicleTypes';
 import { NO_PLATE } from '../utils/vehicleIdentity';
 import FieldRow from '../components/FieldRow';
 import usePendingFocus from '../hooks/usePendingFocus';
 
-// #390: the fields in the order they are shown (the plate is not edited), to
-// send the focus to the first one that fails. #428: the frame serial of a
-// bicycle goes after its plate.
-const FIELD_ORDER = ['vehicleType', 'frameSerial', 'brand', 'model', 'visualDescription', 'color'];
+// #390: the fields in the order they are shown, to send the focus to the
+// first one that fails. #429: the type, the plate and the brand are not
+// edited. #428: the frame serial of a bicycle goes after its plate.
+const FIELD_ORDER = ['frameSerial', 'model', 'visualDescription', 'color'];
 
-// #428: a bicycle has no plate, and the plate can't be edited, so a vehicle
-// can't become a bicycle or stop being one (until #429 locks the type). Its
-// select only offers "Bicicleta", and the select of any other type doesn't
-// offer it. A bicycle may have the serial of its frame, and its visual
-// description is required.
+// #429: the type and the brand never change, like the plate: the plate (or,
+// for a bicycle, its frame serial and its description) says it is the same
+// vehicle. A wrong type or brand is fixed by deleting the vehicle and
+// registering it again.
+// The note goes once, under the brand, since it names the type too.
+const LOCKED_NOTE = 'Si te equivocaste en el tipo o la marca, elimina el vehículo y regístralo de nuevo.';
+
+// The texts this screen edits, with the rules of #234
+const TEXT_FIELDS = ['model', 'color'];
+
+// #428: a bicycle may have the serial of its frame, and its visual
+// description is required
 const BICYCLE = 'bicycle';
-const BICYCLE_OPTIONS = VEHICLE_TYPE_OPTIONS.filter(({ value }) => value === BICYCLE);
-const OTHER_OPTIONS = VEHICLE_TYPE_OPTIONS.filter(({ value }) => value !== BICYCLE);
+
+// #429: a value of the vehicle that is not edited (the type, the plate and
+// the brand), as a term and its value, in a box like the one of a field. Its
+// note says how to change it. The text goes on to the next line instead of
+// being cut, and the box is not reached with Tab, since there is nothing to do
+// in it.
+function LockedValue({ icon, id, label, mono = false, note, children }) {
+    return (
+        <FieldRow icon={icon}>
+            <dl>
+                <dt className="block text-label text-neutral-700">{label}</dt>
+                <dd
+                    id={id}
+                    className={`mt-1 w-full rounded-md border border-neutral-200 bg-neutral-100 px-3 py-2.5
+text-body text-neutral-600 wrap-anywhere ${mono ? 'font-mono' : ''}`}
+                >
+                    {children}
+                </dd>
+            </dl>
+            {note && (
+                <p id={`${id}-note`} className="mt-1 text-caption text-neutral-600">
+                    {note}
+                </p>
+            )}
+        </FieldRow>
+    );
+}
 
 export default function EditVehicle() {
     const navigate = useNavigate();
     const { id } = useParams();
     const [plate, setPlate] = useState('');
+    // #429: the brand, which is shown and not edited
+    const [brand, setBrand] = useState('');
     const [form, setForm] = useState({
-        vehicleType: '',
-        brand: '',
         model: '',
         color: '',
         visualDescription: '',
@@ -52,8 +83,7 @@ export default function EditVehicle() {
     // #390: after a failed save, the focus goes to the message or to the field
     const serverErrorRef = useRef(null);
     const pendingFocusRef = usePendingFocus(serverErrorRef);
-    // HU-31 AC-13: the type the vehicle has, which it keeps while it has a
-    // reservation that has not ended
+    // #429: the type the vehicle has, which is shown and not edited
     const [savedType, setSavedType] = useState('');
     const isBicycle = savedType === BICYCLE;
     const fetchVehicle = useCallback(() => {
@@ -62,9 +92,8 @@ export default function EditVehicle() {
                 const vehicle = data.vehicle;
                 setPlate(vehicle.plate);
                 setSavedType(vehicle.vehicleType);
+                setBrand(vehicle.brand ?? '');
                 setForm({
-                    vehicleType: vehicle.vehicleType,
-                    brand: vehicle.brand ?? '',
                     model: vehicle.model ?? '',
                     color: vehicle.color ?? '',
                     visualDescription: vehicle.visualDescription ?? '',
@@ -93,32 +122,12 @@ export default function EditVehicle() {
         // keeping its hyphens, like when it is registered
         setForm((prev) => ({ ...prev, [name]: name === 'frameSerial' ? normalizeFrameSerial(value) : value }));
     };
-    const handleTypeChange = (e) => {
-        const vehicleType = e.target.value;
-        setForm((prev) => ({ ...prev, vehicleType }));
-        // AC-05: the plate itself can't change here, so if the new type no longer
-        // matches it, warn immediately instead of waiting for the server round trip.
-        setErrors((prev) => {
-            const stillInvalid = plate && !isValidPlate(plate, vehicleType);
-            if (stillInvalid) {
-                return { ...prev, vehicleType: translateError('INVALID_PLATE_FORMAT') };
-            }
-            // eslint-disable-next-line no-unused-vars
-            const { vehicleType: _discard, ...rest } = prev;
-            return rest;
-        });
-    };
     const validate = () => {
         const newErrors = {};
-        if (!isNotEmpty(form.vehicleType)) {
-            newErrors.vehicleType = REQUIRED_MESSAGE;
-        } else if (plate && !isValidPlate(plate, form.vehicleType)) {
-            newErrors.vehicleType = translateError('INVALID_PLATE_FORMAT');
-        }
         // #234: the same rules as the backend (utils/vehicleRules.js). Like the
         // backend, the spaces at the ends go first, also the invisible U+FEFF
         // that some pasted texts bring.
-        for (const field of ['brand', 'model', 'color']) {
+        for (const field of TEXT_FIELDS) {
             const value = form[field].trim();
             if (!isNotEmpty(value)) {
                 newErrors[field] = REQUIRED_MESSAGE;
@@ -159,8 +168,10 @@ export default function EditVehicle() {
         setSaving(true);
         try {
             const payload = {
-                vehicleType: form.vehicleType,
-                brand: normalizeVehicleText(form.brand),
+                // #429: the type and the brand go as they are saved: the API
+                // keeps them, and answers VEHICLE_FIELD_LOCKED to other ones
+                vehicleType: savedType,
+                brand,
                 model: normalizeVehicleText(form.model),
                 color: normalizeVehicleText(form.color),
                 // Unlike Register, this is ALWAYS sent, even when empty: Sequelize
@@ -177,27 +188,16 @@ export default function EditVehicle() {
             navigate('/vehicles', { state: { vehicleUpdated: true } });
         } catch (err) {
             const code = err.response?.data?.code;
-            if (code === 'INVALID_PLATE_FORMAT') {
-                pendingFocusRef.current = 'vehicleType';
-                setErrors((prev) => ({ ...prev, vehicleType: translateError(code) }));
-            } else if (code === 'FRAME_SERIAL_ALREADY_REGISTERED') {
+            if (code === 'FRAME_SERIAL_ALREADY_REGISTERED') {
                 // #428: on the serial, with the focus there
                 pendingFocusRef.current = 'frameSerial';
                 setErrors((prev) => ({ ...prev, frameSerial: translateError(code) }));
-            } else if (code === 'VEHICLE_HAS_ACTIVE_RESERVATION') {
-                // HU-31 AC-13: nothing was saved. The message is on the type,
-                // with the way to save the other changes, and the focus goes there.
-                pendingFocusRef.current = 'vehicleType';
-                setErrors((prev) => ({
-                    ...prev,
-                    vehicleType: `Este vehículo tiene una reserva pendiente o activa, así que no puedes cambiar su tipo. Deja "${vehicleTypeLabel(savedType)}" para guardar los demás cambios.`,
-                }));
             } else if (code === 'VALIDATION_ERROR') {
                 pendingFocusRef.current = 'server';
-                // #234: mark the brand, the model or the color that the server rejects
+                // #234: mark the model or the color that the server rejects
                 const fieldErrors = {};
                 for (const { path } of err.response.data.errors ?? []) {
-                    if (VEHICLE_TEXT_RULE_MESSAGE[path]) fieldErrors[path] = VEHICLE_TEXT_RULE_MESSAGE[path];
+                    if (TEXT_FIELDS.includes(path)) fieldErrors[path] = VEHICLE_TEXT_RULE_MESSAGE[path];
                     // #428: the serial has the same rules on both sides
                     if (path === 'frameSerial') fieldErrors.frameSerial = FRAME_SERIAL_MESSAGE;
                 }
@@ -291,68 +291,24 @@ text-caption text-danger focus:outline-none`}
                     </p>
                 )}
                 <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-2">
-                    <FieldRow icon={Car}>
-                        <label htmlFor="vehicleType" className="block text-label text-neutral-700">
-                            Tipo de vehículo <span className="text-danger">*</span>
-                        </label>
-                        <div className="relative mt-1">
-                            <select
-                                id="vehicleType"
-                                name="vehicleType"
-                                value={form.vehicleType}
-                                onChange={handleTypeChange}
-                                aria-invalid={Boolean(errors.vehicleType)}
-                                aria-describedby={errors.vehicleType ? 'vehicleType-error' : undefined}
-                                className={`w-full appearance-none rounded-md border bg-white
-px-3 py-2.5 text-body text-neutral-900 focus:outline-none
-focus:ring-2 focus:ring-parkea-600 ${errors.vehicleType ? 'border-danger' : 'border-neutral-200'}`}
-                            >
-                                {(isBicycle ? BICYCLE_OPTIONS : OTHER_OPTIONS).map((opt) => (
-                                    <option key={opt.value} value={opt.value}>
-                                        {opt.label}
-                                    </option>
-                                ))}
-                            </select>
-                            <ChevronDown
-                                className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4
--translate-y-1/2 text-neutral-500`}
-                                aria-hidden="true"
-                            />
-                        </div>
-                        {errors.vehicleType ? (
-                            <p id="vehicleType-error" role="alert" className="mt-1 text-caption text-danger">
-                                {errors.vehicleType}
-                            </p>
-                        ) : (
-                            <p className="mt-1 text-caption text-neutral-600">
-                                Elige el tipo que corresponde a tu vehículo.
-                            </p>
-                        )}
-                    </FieldRow>
-                    <FieldRow icon={IdCard}>
-                        <label htmlFor="plate" className="block text-label text-neutral-700">
-                            Placa
-                        </label>
-                        {/* #428: a bicycle has no plate: "Sin placa" in normal text, not
-                            in the font of the plates, and without the note to change it */}
-                        <input
-                            id="plate"
-                            name="plate"
-                            type="text"
-                            value={isBicycle ? NO_PLATE : plate}
-                            disabled
-                            aria-describedby={isBicycle ? undefined : 'plate-note'}
-                            className={`mt-1 w-full cursor-not-allowed rounded-md border
-border-neutral-200 bg-neutral-100 px-3 py-2.5 ${isBicycle ? '' : 'font-mono'}
-text-body text-neutral-600`}
-                        />
-                        {!isBicycle && (
-                            <p id="plate-note" className="mt-1 text-caption text-neutral-600">
-                                La placa no se puede editar. Para cambiarla, elimina este vehículo y regístralo de
-                                nuevo.
-                            </p>
-                        )}
-                    </FieldRow>
+                    {/* #429: the type, the plate and the brand are not edited, so
+                        they are shown as data and not as fields: a disabled field
+                        cut "Vehículo pesado" or "Ensamblada (sin marca)" at 320 px,
+                        and these go on to the next line */}
+                    <LockedValue icon={Car} id="vehicleType" label="Tipo de vehículo">
+                        {vehicleTypeLabel(savedType)}
+                    </LockedValue>
+                    {/* #428: a bicycle has no plate: "Sin placa" in normal text, not
+                        in the font of the plates, and without the note to change it */}
+                    <LockedValue
+                        icon={IdCard}
+                        id="plate"
+                        label="Placa"
+                        mono={!isBicycle}
+                        note={isBicycle ? null : 'La placa no se puede editar. Para cambiarla, elimina este vehículo y regístralo de nuevo.'}
+                    >
+                        {isBicycle ? NO_PLATE : plate}
+                    </LockedValue>
                     {isBicycle && (
                         <FieldRow icon={Hash}>
                             <label htmlFor="frameSerial" className="block text-label text-neutral-700">
@@ -381,29 +337,9 @@ focus:ring-2 focus:ring-parkea-600 ${errors.frameSerial ? 'border-danger' : 'bor
                             </p>
                         </FieldRow>
                     )}
-                    <FieldRow icon={Tag}>
-                        <label htmlFor="brand" className="block text-label text-neutral-700">
-                            Marca <span className="text-danger">*</span>
-                        </label>
-                        <input
-                            id="brand"
-                            name="brand"
-                            type="text"
-                            value={form.brand}
-                            onChange={handleChange}
-                            placeholder="Ejemplo: Mazda"
-                            aria-invalid={Boolean(errors.brand)}
-                            aria-describedby={errors.brand ? 'brand-error' : undefined}
-                            className={`mt-1 w-full rounded-md border px-3 py-2.5 text-body
-text-neutral-900 placeholder:text-neutral-500 focus:outline-none
-focus:ring-2 focus:ring-parkea-600 ${errors.brand ? 'border-danger' : 'border-neutral-200'}`}
-                        />
-                        {errors.brand && (
-                            <p id="brand-error" role="alert" className="mt-1 text-caption text-danger">
-                                {errors.brand}
-                            </p>
-                        )}
-                    </FieldRow>
+                    <LockedValue icon={Tag} id="brand" label="Marca" note={LOCKED_NOTE}>
+                        {brand}
+                    </LockedValue>
                     <FieldRow icon={Layers}>
                         <label htmlFor="model" className="block text-label text-neutral-700">
                             Modelo <span className="text-danger">*</span>
@@ -414,16 +350,19 @@ focus:ring-2 focus:ring-parkea-600 ${errors.brand ? 'border-danger' : 'border-ne
                             type="text"
                             value={form.model}
                             onChange={handleChange}
-                            placeholder="Ejemplo: CX-30 2.0"
                             aria-invalid={Boolean(errors.model)}
-                            aria-describedby={errors.model ? 'model-error' : undefined}
+                            aria-describedby={errors.model ? 'model-error' : 'model-hint'}
                             className={`mt-1 w-full rounded-md border px-3 py-2.5 text-body
 text-neutral-900 placeholder:text-neutral-500 focus:outline-none
 focus:ring-2 focus:ring-parkea-600 ${errors.model ? 'border-danger' : 'border-neutral-200'}`}
                         />
-                        {errors.model && (
+                        {errors.model ? (
                             <p id="model-error" role="alert" className="mt-1 text-caption text-danger">
                                 {errors.model}
+                            </p>
+                        ) : (
+                            <p id="model-hint" className="mt-1 text-caption text-neutral-600">
+                                {MODEL_HINT}
                             </p>
                         )}
                     </FieldRow>

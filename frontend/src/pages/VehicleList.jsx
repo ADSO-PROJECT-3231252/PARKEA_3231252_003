@@ -114,7 +114,13 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
                     </span>
                 </div>
 
-                <div className="grid min-w-0 grid-cols-2 gap-x-8 gap-y-2 lg:grid-cols-[130px_140px_minmax(0,1fr)]">
+                {/* #429: below 360 px the four data go one under the other. In
+                    two columns each one had 82 px at 320 px, and brands of the
+                    lists such as Specialized, Diamondback or International
+                    broke in the middle of the word. From 360 px two columns
+                    fit them (a name with a hyphen, like Harley-Davidson, breaks
+                    at its hyphen). */}
+                <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-2 min-[22.5rem]:grid-cols-2 lg:grid-cols-[130px_140px_minmax(0,1fr)]">
                     <div className="min-w-0 wrap-anywhere lg:col-start-1 lg:row-start-1">
                         <p className="text-caption text-neutral-600">Marca</p>
                         <p className="text-body font-medium text-neutral-900">{vehicle.brand}</p>
@@ -132,7 +138,7 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
                         <p className="text-body font-medium text-neutral-900">{typeLabel}</p>
                     </div>
                     {vehicle.visualDescription && (
-                        <div className="col-span-2 min-w-0 lg:col-span-1 lg:col-start-3 lg:row-span-2 lg:row-start-1">
+                        <div className="min-w-0 min-[22.5rem]:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-span-2 lg:row-start-1">
                             <p className="text-caption text-neutral-600">Descripción visual</p>
                             <p className="text-body font-medium break-words text-neutral-900">
                                 {vehicle.visualDescription}
