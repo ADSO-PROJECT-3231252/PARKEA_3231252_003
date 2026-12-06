@@ -208,6 +208,9 @@ describe('The list of the chosen type', () => {
 
         // Assert
         expect(popup().getByText('Cargando las marcas…')).toBeVisible();
+        // Only a message is shown: the listbox is not
+        expect(brandField()).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.getByRole('button', { name: 'Mostrar las marcas' })).toHaveAttribute('aria-expanded', 'false');
         expect(status()).toHaveTextContent('Cargando las marcas…');
         expect(optionNames()).toEqual([]);
     });
@@ -351,6 +354,7 @@ describe('Typing filters the list', () => {
         expect(popup().getByText(LICENCIA)).toBeVisible();
         expect(optionNames()).toEqual([]);
         expect(listbox()).not.toBeVisible();
+        expect(brandField()).toHaveAttribute('aria-expanded', 'false');
         expect(status()).toHaveTextContent(LICENCIA);
     });
 

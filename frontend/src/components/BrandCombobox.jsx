@@ -180,6 +180,10 @@ export default function BrandCombobox({ id = 'brand', value, onChange, vehicleTy
     const listFailed = list.state === 'error';
     const describedBy = [error && errorId, (listFailed || !error) && hintId].filter(Boolean).join(' ');
     const showPopup = open && (list.state === 'loading' || ready);
+    // aria-expanded says whether the listbox is shown. While the list loads,
+    // or when nothing fits, only a message is shown, which the status message
+    // already says.
+    const expanded = showPopup && options.length > 0;
 
     return (
         <>
@@ -194,7 +198,7 @@ export default function BrandCombobox({ id = 'brand', value, onChange, vehicleTy
                     type="text"
                     role="combobox"
                     aria-autocomplete="list"
-                    aria-expanded={showPopup}
+                    aria-expanded={expanded}
                     aria-controls={listboxId}
                     aria-activedescendant={active >= 0 ? optionId(active) : undefined}
                     aria-invalid={Boolean(error)}
@@ -215,7 +219,7 @@ export default function BrandCombobox({ id = 'brand', value, onChange, vehicleTy
                     type="button"
                     tabIndex={-1}
                     aria-label="Mostrar las marcas"
-                    aria-expanded={showPopup}
+                    aria-expanded={expanded}
                     aria-controls={listboxId}
                     disabled={disabled}
                     onMouseDown={(e) => e.preventDefault()}
