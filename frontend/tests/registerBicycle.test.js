@@ -2,11 +2,13 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import RegisterVehicle from '../src/pages/RegisterVehicle';
-import { createVehicle } from '../src/services/vehicleService';
+import { createVehicle, getVehicleBrands } from '../src/services/vehicleService';
+import { answerBrands, chooseType } from './helpers/vehicleBrands';
 
 // The screen does not call the real API
 jest.mock('../src/services/vehicleService', () => ({
     createVehicle: jest.fn(),
+    getVehicleBrands: jest.fn(),
 }));
 
 // #428: registering a bicycle (no plate, the optional serial of its frame
@@ -16,7 +18,6 @@ const SERIAL_RULE = 'Usa solo letras, números y guiones, con al menos una letra
 const field = (id) => document.getElementById(id);
 const errorOf = (id) => document.getElementById(`${id}-error`);
 const fill = (id, value) => fireEvent.change(field(id), { target: { value } });
-const chooseType = (value) => fireEvent.change(field('vehicleType'), { target: { value } });
 const sent = () => createVehicle.mock.calls[0][0];
 
 function renderForm() {
@@ -32,7 +33,7 @@ function renderForm() {
 async function submitBicycle(values = {}) {
     const user = userEvent.setup();
     renderForm();
-    chooseType('bicycle');
+    await chooseType('bicycle');
     const all = { brand: 'GW', model: 'Zeus', color: 'Negro', visualDescription: 'Canasta delantera', ...values };
     for (const [id, value] of Object.entries(all)) fill(id, value);
     await user.click(screen.getByRole('button', { name: 'Registrar vehículo' }));
@@ -41,6 +42,7 @@ async function submitBicycle(values = {}) {
 
 beforeEach(() => {
     createVehicle.mockReset().mockResolvedValue({ data: {} });
+    getVehicleBrands.mockReset().mockImplementation(answerBrands);
 });
 
 describe('The type of a new vehicle (#428)', () => {
@@ -61,10 +63,10 @@ describe('The type of a new vehicle (#428)', () => {
 });
 
 describe('Registering a bicycle (#428)', () => {
-    test('the plate is not shown at all, and the serial of the frame is, with its hint', () => {
+    test('the plate is not shown at all, and the serial of the frame is, with its hint', async () => {
         // Act
         renderForm();
-        chooseType('bicycle');
+        await chooseType('bicycle');
 
         // Assert
         expect(field('plate')).toBeNull();
@@ -73,14 +75,14 @@ describe('Registering a bicycle (#428)', () => {
         expect(field('frameSerial')).toHaveAccessibleDescription('Suele estar grabado debajo del marco, donde van los pedales.');
     });
 
-    test('the visual description is required: its label has the asterisk instead of "(opcional)"', () => {
+    test('the visual description is required: its label has the asterisk instead of "(opcional)"', async () => {
         // Arrange
         renderForm();
         const label = () => document.querySelector('label[for="visualDescription"]');
         expect(label()).toHaveTextContent('(opcional)');
 
         // Act
-        chooseType('bicycle');
+        await chooseType('bicycle');
 
         // Assert
         expect(label()).toHaveTextContent(/^Descripción visual \*$/);
@@ -99,7 +101,7 @@ describe('Registering a bicycle (#428)', () => {
         // Arrange
         const user = userEvent.setup();
         renderForm();
-        chooseType('bicycle');
+        await chooseType('bicycle');
 
         // Act
         await user.type(field('frameSerial'), ' wtu 123-x ');
@@ -189,14 +191,14 @@ describe('Changing the type clears what the new type cannot have (#428)', () => 
         // Arrange
         const user = userEvent.setup();
         renderForm();
-        chooseType('car');
+        await chooseType('car');
         fill('plate', 'ABC12');
         await user.click(screen.getByRole('button', { name: 'Registrar vehículo' }));
         expect(errorOf('plate')).not.toBeNull();
 
         // Act
-        chooseType('bicycle');
-        chooseType('car');
+        await chooseType('bicycle');
+        await chooseType('car');
 
         // Assert
         expect(field('plate')).toHaveValue('');
@@ -210,8 +212,8 @@ describe('Changing the type clears what the new type cannot have (#428)', () => 
         expect(errorOf('visualDescription')).not.toBeNull();
 
         // Act
-        chooseType('motorcycle');
-        chooseType('bicycle');
+        await chooseType('motorcycle');
+        await chooseType('bicycle');
 
         // Assert
         expect(field('frameSerial')).toHaveValue('');
@@ -223,11 +225,11 @@ describe('Changing the type clears what the new type cannot have (#428)', () => 
         // Arrange
         const user = userEvent.setup();
         renderForm();
-        chooseType('bicycle');
+        await chooseType('bicycle');
         fill('frameSerial', 'WTU123');
 
         // Act
-        chooseType('car');
+        await chooseType('car');
         for (const [id, value] of Object.entries({ plate: 'ABC123', brand: 'Mazda', model: '3', color: 'Rojo' })) fill(id, value);
         await user.click(screen.getByRole('button', { name: 'Registrar vehículo' }));
 
@@ -237,10 +239,10 @@ describe('Changing the type clears what the new type cannot have (#428)', () => 
 });
 
 describe('Registering a motocarro (#428)', () => {
-    test('the plate says its format: three numbers and three letters', () => {
+    test('the plate says its format: three numbers and three letters', async () => {
         // Act
         renderForm();
-        chooseType('tricycle');
+        await chooseType('tricycle');
 
         // Assert
         expect(field('plate')).toHaveAttribute('placeholder', 'Ejemplo: 123ABC');
@@ -251,7 +253,7 @@ describe('Registering a motocarro (#428)', () => {
         // Arrange
         const user = userEvent.setup();
         renderForm();
-        chooseType('tricycle');
+        await chooseType('tricycle');
 
         // Act
         await user.type(field('plate'), '123 abc');
@@ -266,7 +268,7 @@ describe('Registering a motocarro (#428)', () => {
         // Arrange
         const user = userEvent.setup();
         renderForm();
-        chooseType('tricycle');
+        await chooseType('tricycle');
 
         // Act
         for (const [id, value] of Object.entries({ plate, brand: 'Bajaj', model: 'RE', color: 'Verde' })) fill(id, value);

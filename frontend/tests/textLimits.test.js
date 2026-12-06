@@ -8,17 +8,23 @@ import Profile from '../src/pages/Profile';
 import ResetPassword from '../src/pages/ResetPassword';
 import { AuthProvider } from '../src/context/AuthContext';
 import { PASSWORD_MESSAGE } from '../src/utils/validators';
-import { createVehicle, getVehicle, updateVehicle } from '../src/services/vehicleService';
+import { createVehicle, getVehicle, getVehicleBrands, updateVehicle } from '../src/services/vehicleService';
 import { resetPassword } from '../src/services/authService';
 import { getProfile, changePassword } from '../src/services/userService';
+import { answerBrands, chooseType } from './helpers/vehicleBrands';
 
 // The screens do not call the real API
 jest.mock('../src/services/vehicleService', () => ({
     createVehicle: jest.fn(),
     getVehicle: jest.fn(),
+    getVehicleBrands: jest.fn(),
     updateVehicle: jest.fn(),
 }));
 jest.mock('../src/services/authService');
+
+beforeEach(() => {
+    getVehicleBrands.mockImplementation(answerBrands);
+});
 jest.mock('../src/services/userService', () => ({
     getProfile: jest.fn(),
     updateProfile: jest.fn(),
@@ -69,14 +75,16 @@ describe('The texts of the tests are counted like MySQL and the backend (#388)',
 });
 
 describe('Register a vehicle: the visual description (#388)', () => {
-    function renderForm() {
+    async function renderForm() {
         render(<MemoryRouter initialEntries={['/vehicles/new']}>
             <Routes>
                 <Route path="/vehicles/new" element={<RegisterVehicle />} />
                 <Route path="/vehicles" element={<p>Mis vehículos</p>} />
             </Routes>
         </MemoryRouter>);
-        for (const [id, value] of Object.entries({ vehicleType: 'car', plate: 'ABC123', brand: 'Mazda', model: '3', color: 'Rojo' })) {
+        // #429: the type first, so the list of its brands arrives
+        await chooseType('car');
+        for (const [id, value] of Object.entries({ plate: 'ABC123', brand: 'Mazda', model: '3', color: 'Rojo' })) {
             fill(id, value);
         }
     }
@@ -87,7 +95,7 @@ describe('Register a vehicle: the visual description (#388)', () => {
         // Arrange
         createVehicle.mockResolvedValue({ data: { vehicle: { id: 'veh-1' } } });
         const user = userEvent.setup();
-        renderForm();
+        await renderForm();
 
         // Act
         await paste(user, 'visualDescription', DESCRIPTION_255);
@@ -102,7 +110,7 @@ describe('Register a vehicle: the visual description (#388)', () => {
     test('256 letters show the message under the field, take the focus and send nothing', async () => {
         // Arrange
         const user = userEvent.setup();
-        renderForm();
+        await renderForm();
 
         // Act
         await paste(user, 'visualDescription', DESCRIPTION_256);
@@ -121,7 +129,7 @@ describe('Register a vehicle: the visual description (#388)', () => {
         // Arrange
         createVehicle.mockResolvedValue({ data: { vehicle: { id: 'veh-1' } } });
         const user = userEvent.setup();
-        renderForm();
+        await renderForm();
 
         // Act
         await paste(user, 'visualDescription', `  ${DESCRIPTION_255} `);
@@ -135,7 +143,7 @@ describe('Register a vehicle: the visual description (#388)', () => {
     test('250 letters and five hearts show the message, because MySQL counts 260', async () => {
         // Arrange
         const user = userEvent.setup();
-        renderForm();
+        await renderForm();
 
         // Act
         await paste(user, 'visualDescription', HEARTS_260);
