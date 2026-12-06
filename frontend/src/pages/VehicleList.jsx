@@ -54,16 +54,19 @@ function LicensePlate({ plate }) {
 // serial of its frame (its reference) in a box like the plate, without the
 // Colombian stripe, since it is not a plate; without one, "Sin referencia".
 // Up to 30 characters: a long one goes on to the next line inside the box.
+// min-w-0 lets the text shrink inside the box: the accessibility panel sets
+// overflow-wrap: break-word from 64rem, and a flex child that does not shrink
+// would go out of the box with a bigger text or spacing.
 function FrameReference({ frameSerial }) {
     return (
         <div className="flex min-h-[52px] w-[128px] shrink-0 items-center justify-center rounded-md border-2 border-neutral-900 bg-neutral-200 px-2 py-1.5 text-center">
             {frameSerial ? (
-                <p className="font-mono text-body font-bold tracking-wide wrap-anywhere text-neutral-900">
+                <p className="min-w-0 font-mono text-body font-bold tracking-wide wrap-anywhere text-neutral-900">
                     <span className="sr-only">Referencia </span>
                     {frameSerial}
                 </p>
             ) : (
-                <p className="text-body font-medium text-neutral-900">Sin referencia</p>
+                <p className="min-w-0 text-body font-medium text-neutral-900">Sin referencia</p>
             )}
         </div>
     );

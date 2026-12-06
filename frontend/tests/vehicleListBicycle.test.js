@@ -79,6 +79,16 @@ describe('A bicycle in "Mis vehículos" (#428)', () => {
         expect(text.parentElement).toHaveClass('w-[128px]', 'shrink-0');
     });
 
+    test('the reference and "Sin referencia" can shrink inside the box, so a bigger text or spacing never takes them out of it', async () => {
+        // Act
+        await renderList([WITH_SERIAL, WITHOUT_SERIAL]);
+
+        // Assert: the accessibility panel sets overflow-wrap: break-word from
+        // 64rem, and a flex child without min-w-0 does not shrink
+        expect(screen.getByText('WTU123-X')).toHaveClass('min-w-0');
+        expect(screen.getByText('Sin referencia')).toHaveClass('min-w-0');
+    });
+
     test('a car keeps its plate with the Colombian stripe', async () => {
         // Act
         await renderList([WITH_SERIAL, CAR]);
