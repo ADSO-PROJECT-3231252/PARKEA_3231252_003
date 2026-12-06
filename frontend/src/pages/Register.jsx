@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { isValidEmail, isNotEmpty, isValidPassword, normalizePhone, PASSWORD_MESSAGE } from '../utils/validators';
-import { isValidName, isValidPhone, NAME_RULE_MESSAGE, PHONE_RULE_MESSAGE } from '../utils/personRules';
+import { canSubmitName, isValidPhone, NAME_RULE_MESSAGE, PHONE_RULE_MESSAGE } from '../utils/personRules';
 import { register } from '../services/authService';
 import logo from '../assets/logo.webp';
 import carImage from '../assets/car_register.webp';
@@ -107,7 +107,7 @@ export default function Register() {
 
         if (!isNotEmpty(form.fullName)) {
             newErrors.fullName = 'El nombre completo es obligatorio.';
-        } else if (!isValidName(form.fullName)) {
+        } else if (!canSubmitName(form.fullName)) {
             newErrors.fullName = NAME_RULE_MESSAGE;
         }
 
@@ -175,7 +175,9 @@ export default function Register() {
         } catch (err) {
             const code = err.response?.data?.code;
 
-            if (code === 'EMAIL_ALREADY_REGISTERED') {
+            if (code === 'NAME_NOT_ALLOWED') {
+                setErrors((prev) => ({ ...prev, fullName: translateError(code) }));
+            } else if (code === 'EMAIL_ALREADY_REGISTERED') {
                 setErrors((prev) => ({ ...prev, email: translateError(code) }));
             } else if (code === 'DOCUMENT_ALREADY_REGISTERED') {
                 setErrors((prev) => ({ ...prev, documentNumber: translateError(code) }));
