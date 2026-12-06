@@ -347,6 +347,20 @@ describe('The vehicle of the confirmation (#428)', () => {
         expect(screen.queryByText(/null/)).toBeNull();
     });
 
+    test('the vehicle shows the icon of its type: the bicycle one for a bicycle', async () => {
+        // Arrange
+        answer({ vehicle: { id: 'vehicle-2', plate: null, vehicleType: 'bicycle', frameSerial: null, brand: 'GW', model: 'Zeus', color: 'Negro' } });
+
+        // Act
+        renderScreen();
+        const text = await screen.findByText('Sin placa - GW Zeus - Negro');
+
+        // Assert
+        const icon = text.closest('.flex.items-start').querySelector('svg');
+        expect(icon).toHaveClass('lucide-bike');
+        expect(icon).toHaveAttribute('aria-hidden', 'true');
+    });
+
     test('a car keeps its plate', async () => {
         // Arrange
         answer();

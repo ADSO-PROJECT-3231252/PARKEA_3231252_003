@@ -4,7 +4,6 @@ import {
     CheckCircle2,
     MapPin,
     SquareParking,
-    Car,
     LogIn,
     LogOut,
     Clock,
@@ -45,6 +44,7 @@ import { MAX_TIMER_MS, canExtendStay, limitedByClosing } from '../utils/extendSt
 import { spotText } from '../utils/vehicleTypes';
 // #428: "Sin placa" for a bicycle
 import { plateText } from '../utils/vehicleIdentity';
+import VehicleTypeIcon from '../components/VehicleTypeIcon';
 import { loadErrorText, loadFailure } from '../utils/errorMessages';
 
 // Once the 15-minute hold runs out, the backend job (every 60 s) is what
@@ -599,7 +599,8 @@ export default function ReservationConfirmation() {
 
                         <div className="flex items-start gap-3 py-4">
                             <span className={ICON_CIRCLE}>
-                                <Car className="h-4 w-4" aria-hidden="true" />
+                                {/* #428: the icon of its type, a bicycle or a motocarro too */}
+                                <VehicleTypeIcon type={reservation.vehicle?.vehicleType} />
                             </span>
                             <div className="min-w-0">
                                 <p className="text-caption text-neutral-600">Vehículo</p>

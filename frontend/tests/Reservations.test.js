@@ -549,4 +549,24 @@ describe('The vehicle of a reservation in the list (#428)', () => {
         expect(screen.getAllByText('GW Zeus - Negro')).toHaveLength(noPlate.length);
         for (const text of screen.getAllByText('ABC123')) expect(text).toHaveClass('font-mono');
     });
+
+    test('each reservation shows the icon of the type of its vehicle: the bicycle one for a bicycle, the car one for a car', async () => {
+        // Arrange
+        answer([
+            row('cccccccc-3333-4333-8333-333333333333', 'Zona Bici', { status: 'Active', vehicle: { id: 'vehicle-2', plate: null, vehicleType: 'bicycle', frameSerial: null, brand: 'GW', model: 'Zeus', color: 'Negro' } }),
+            row('dddddddd-4444-4444-8444-444444444444', 'Zona Carro', { status: 'Active', vehicle: { id: 'vehicle-1', plate: 'ABC123', vehicleType: 'car', frameSerial: null, brand: 'Mazda', model: '2', color: 'Gris' } }),
+        ]);
+
+        // Act
+        renderList();
+        const bicycle = await screen.findAllByText('Sin placa');
+
+        // Assert: the icon is next to the plate, in the box of the vehicle
+        const iconOf = (text) => text.closest('p').parentElement.parentElement.querySelector('svg');
+        for (const text of bicycle) {
+            expect(iconOf(text)).toHaveClass('lucide-bike');
+            expect(iconOf(text)).toHaveAttribute('aria-hidden', 'true');
+        }
+        for (const text of screen.getAllByText('ABC123')) expect(iconOf(text)).toHaveClass('lucide-car');
+    });
 });
