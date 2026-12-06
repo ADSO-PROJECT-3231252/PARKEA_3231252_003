@@ -618,7 +618,9 @@ export default function AdminUsers() {
                                     <p className="break-words text-body text-neutral-600">
                                         {u.email.split('@')[0]}@<wbr />{u.email.split('@')[1]}
                                     </p>
-                                    <dl className="grid grid-cols-2 gap-2 rounded-md bg-neutral-50 p-3">
+                                    {/* #465: one column below 360 px: in two, the role
+                                        "Administrador" went 7 px out of its column at 320 px */}
+                                    <dl className="grid grid-cols-1 gap-2 rounded-md bg-neutral-50 p-3 min-[22.5rem]:grid-cols-2">
                                         <div>
                                             <dt className="text-caption text-neutral-600">Documento</dt>
                                             <dd className="break-words font-mono text-body text-neutral-900">{u.documentNumber}</dd>
