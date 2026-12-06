@@ -73,6 +73,17 @@ describe('The brand lists (#429)', () => {
         expect(suggestBrands(brandsOf(vehicleType), alias)).toEqual([name]);
     });
 
+    test.each([
+        ['motorcycle', 'moto', ['Moto Guzzi', 'BMW', 'UM']],
+        ['car', 'cha', ['Chana', 'Changan']],
+        ['car', 'Mersedez Bens', ['Mercedes-Benz']],
+        ['car', 'Chevrolet Spark', ['Chevrolet']],
+        ['car', 'au', []],
+    ])('in the list of %s, %p suggests %p', (vehicleType, text, suggested) => {
+        // Act + Assert
+        expect(suggestBrands(brandsOf(vehicleType), text)).toEqual(suggested);
+    });
+
     test('the bicycle list has "Ensamblada (sin marca)", for a bicycle built from parts', () => {
         // Act + Assert
         expect(names('bicycle')).toContain('Ensamblada (sin marca)');

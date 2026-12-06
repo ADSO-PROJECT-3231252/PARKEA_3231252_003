@@ -163,6 +163,32 @@ describe('suggestBrands', () => {
         expect(suggestBrands(brands, 'Maza', 2)).toEqual(['Mazb', 'Mazc']);
     });
 
+    test('without a limit, at most three names', () => {
+        // Arrange: four brands one letter away from "Maza"
+        const brands = [brand('Mazb'), brand('Mazc'), brand('Mazd'), brand('Maze')];
+
+        // Act + Assert
+        expect(suggestBrands(brands, 'Maza')).toEqual(['Mazb', 'Mazc', 'Mazd']);
+    });
+
+    test('the closest comes first, before the alphabetical order: "Mazdo" is Mazda before Maxda', () => {
+        // Arrange: Maxda goes first in the alphabet, but it is two letters away
+        const brands = [brand('Maxda'), brand('Mazda')];
+
+        // Act + Assert
+        expect(suggestBrands(brands, 'Mazdo')).toEqual(['Mazda', 'Maxda']);
+    });
+
+    test('a long name may be three letters away: "Mersedez Bens" is Mercedes-Benz', () => {
+        // Act + Assert
+        expect(suggestBrands(BRANDS, 'Mersedez Bens')).toEqual(['Mercedes-Benz']);
+    });
+
+    test('two letters start no word: "ma" is not Mazda', () => {
+        // Act + Assert
+        expect(suggestBrands(BRANDS, 'ma')).toEqual([]);
+    });
+
     test.each([['Batimovil'], ['XYZ'], ['M'], ['MX'], [''], ['   '], [undefined]])('nothing close (%p) suggests nothing', (text) => {
         // Act + Assert
         expect(suggestBrands(BRANDS, text)).toEqual([]);
