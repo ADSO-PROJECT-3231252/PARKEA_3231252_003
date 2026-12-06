@@ -107,9 +107,13 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
             </div>
 
             <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[auto_1fr_auto] lg:items-center">
+                {/* #465: below 360 px the card has 197 px inside: the plate
+                    (128 px), the gap and a circle of 64 px went 7 px out of
+                    it, so the circle is 56 px there, and the buttons have less
+                    padding so "Eliminar" fits */}
                 <div className="flex items-center gap-3">
                     {isBicycle(vehicle) ? <FrameReference frameSerial={vehicle.frameSerial} /> : <LicensePlate plate={vehicle.plate} />}
-                    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600 min-[22.5rem]:h-16 min-[22.5rem]:w-16">
                         <VehicleTypeIcon type={vehicle.vehicleType} className="h-7 w-7" />
                     </span>
                 </div>
@@ -152,7 +156,7 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
                         type="button"
                         onClick={() => onEdit(vehicle.id)}
                         aria-label={`Editar ${vehicleDescription}`}
-                        className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-200 px-4 py-1.5 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600 lg:flex-none"
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-200 px-3 py-1.5 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600 min-[22.5rem]:px-4 lg:flex-none"
                     >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                         Editar
@@ -161,7 +165,7 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
                         type="button"
                         onClick={() => onDelete(vehicle)}
                         aria-label={`Eliminar ${vehicleDescription}`}
-                        className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-danger px-4 py-1.5 text-label text-danger transition-colors hover:bg-danger-soft lg:flex-none"
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-danger px-3 py-1.5 text-label text-danger transition-colors hover:bg-danger-soft min-[22.5rem]:px-4 lg:flex-none"
                     >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Eliminar
