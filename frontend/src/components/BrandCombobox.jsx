@@ -230,11 +230,15 @@ export default function BrandCombobox({ id = 'brand', value, onChange, vehicleTy
                 </button>
 
                 {/* A click in the list keeps the focus in the field, so the
-                    list does not close before the click chooses */}
+                    list does not close before the click chooses. Below 26rem
+                    the list also takes the width of the icon of the row (2.5rem
+                    plus the gap of 1rem, see FieldRow), so brands such as
+                    Mitsubishi or International fit whole on a phone with large
+                    text. */}
                 <div
                     hidden={!showPopup}
                     onMouseDown={(e) => e.preventDefault()}
-                    className="absolute left-0 right-0 top-full z-20 mt-1 rounded-md border border-neutral-200 bg-white py-1 shadow-lg"
+                    className="absolute left-0 right-0 top-full z-20 mt-1 rounded-md border border-neutral-200 bg-white py-1 shadow-lg max-[26rem]:-left-14"
                 >
                     {list.state === 'loading' && (
                         <p className="px-3 py-2 text-caption text-neutral-600">Cargando las marcas…</p>

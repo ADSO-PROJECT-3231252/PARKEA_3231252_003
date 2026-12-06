@@ -655,6 +655,19 @@ describe('The mouse and the button of the arrow', () => {
         expect(brandField()).toHaveAttribute('aria-expanded', 'false');
     });
 
+    test('on a narrow screen the list also takes the width of the icon of the row, so long brands fit with large text', async () => {
+        // Arrange
+        renderForm();
+        await chooseType('car');
+
+        // Act
+        fireEvent.keyDown(brandField(), { key: 'ArrowDown' });
+
+        // Assert: below 26rem it starts 3.5rem to the left (the icon of 2.5rem
+        // and the gap of 1rem of FieldRow), and from 26rem it is as wide as the field
+        expect(listbox().parentElement).toHaveClass('left-0', 'right-0', 'max-[26rem]:-left-14');
+    });
+
     test('the button of the arrow is disabled before a type is chosen', () => {
         // Act
         renderForm();
