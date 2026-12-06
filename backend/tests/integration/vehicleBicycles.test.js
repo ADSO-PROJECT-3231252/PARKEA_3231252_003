@@ -100,7 +100,7 @@ describe('Bicycles on MySQL (#428)', () => {
 
         // Act
         const toBicycle = await edit(owner.token, owner.vehiculo.id, BICYCLE);
-        const tricycle = await register(owner.token, { vehicleType: 'tricycle', plate: `${digits} ${letters.toLowerCase()}`, visualDescription: undefined });
+        const tricycle = await register(owner.token, { vehicleType: 'tricycle', brand: 'Bajaj', plate: `${digits} ${letters.toLowerCase()}`, visualDescription: undefined });
 
         // Assert
         expect(toBicycle.status).toBe(400);
