@@ -244,6 +244,14 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) :is([data
     hyphens: manual;
 }
 
+/* As the data of a vehicle card, the data of a card of "Mis reservas" (below
+   1024 px) take columns of at least 10em, as many as fit. In its four columns
+   of 140 px at 768 px, brands such as International did not fit at 150 % with
+   more spacing */
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-reservation-details] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr));
+}
+
 /* Below 1024 px "Editar" and "Eliminar" of the card share a row; when they
    no longer fit side by side, they go one under the other instead of breaking
    their words (from 1024 px they are already one under the other) */

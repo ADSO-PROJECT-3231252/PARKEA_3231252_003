@@ -570,3 +570,35 @@ describe('The vehicle of a reservation in the list (#428)', () => {
         for (const text of screen.getAllByText('ABC123')) expect(iconOf(text)).toHaveClass('lucide-car');
     });
 });
+
+// #465: the column of the vehicle in the table is never narrower than the
+// longest word of the brand lists (at 1024 px "International" was split even
+// with the normal size), and the panel does not split the brand or the model
+// with a hyphen
+describe('The brand and the model whole in the list (#465)', () => {
+    test('the line of the vehicle has a minimum width and keeps its words whole, in the table and in the card', async () => {
+        // Arrange
+        answer([row('dddddddd-4444-4444-8444-444444444444', 'Centro', {
+            vehicle: { id: 'vehicle-3', plate: 'TRK987', vehicleType: 'truck', brand: 'International', model: 'Workstar 7600', color: 'Blanco' },
+        })]);
+
+        // Act
+        renderList();
+
+        // Assert
+        const lines = await screen.findAllByText('International Workstar 7600 - Blanco');
+        expect(lines).toHaveLength(2);
+        for (const line of lines) {
+            expect(line).toHaveAttribute('data-whole-words');
+            expect(line).toHaveClass('min-w-22', 'wrap-anywhere');
+        }
+        expect(document.querySelectorAll('[data-whole-words]')).toHaveLength(2);
+        expect(screen.getAllByText('TRK987')[0].closest('[data-whole-words]')).toBeNull();
+        // the panel gives the data of the card wider columns; the table has none
+        const card = lines.map((line) => line.closest('[data-reservation-details]')).filter(Boolean);
+        expect(card).toHaveLength(1);
+        expect(card[0]).toHaveClass('grid', 'grid-cols-1', 'md:grid-cols-4');
+        expect(card[0].children).toHaveLength(4);
+        expect(document.querySelectorAll('[data-reservation-details]')).toHaveLength(1);
+    });
+});

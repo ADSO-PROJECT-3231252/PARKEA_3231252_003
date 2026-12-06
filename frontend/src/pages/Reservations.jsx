@@ -65,7 +65,17 @@ function VehicleInfo({ vehicle }) {
             <VehicleTypeIcon type={vehicle?.vehicleType} className="mt-0.5 h-4 w-4 shrink-0 text-parkea-600" />
             <div className="min-w-0">
                 <p className="text-label font-medium text-neutral-900"><PlateText vehicle={vehicle} /></p>
-                {details && <p className="text-caption text-neutral-600 wrap-anywhere">{details}</p>}
+                {/* #465: min-w-22, so the column of the table is never narrower than
+                    the longest word of the brand lists (Diamondback, 74 px): with
+                    wrap-anywhere alone it was, and at 1024 px brands such as
+                    International were split even with the normal size. A longer
+                    word still breaks inside (#395). data-whole-words: the panel
+                    does not split them with a hyphen */}
+                {details && (
+                    <p data-whole-words className="min-w-22 text-caption text-neutral-600 wrap-anywhere">
+                        {details}
+                    </p>
+                )}
             </div>
         </div>
     );
@@ -730,7 +740,10 @@ p-4 ${(RESERVATION_STATUS[shownStatus(r, now)] ?? FALLBACK_STATUS).border}`}
                                         </p>
                                         <StatusInfo reservation={r} now={now} />
                                     </div>
-                                    <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-4">
+                                    {/* #465: with the options of the accessibility panel,
+                                        index.css gives these data wider columns
+                                        (data-reservation-details) */}
+                                    <div data-reservation-details className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-4">
                                         <ZoneInfo reservation={r} />
                                         <DateInfo reservation={r} now={now} />
                                         <VehicleInfo vehicle={r.vehicle} />

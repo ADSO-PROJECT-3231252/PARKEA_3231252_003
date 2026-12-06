@@ -134,3 +134,16 @@ describe('The type and the brand in "Editar vehículo" (#429)', () => {
         expect(screen.queryByText('Mis vehículos')).toBeNull();
     });
 });
+
+// #465: with a bigger text, the panel does not split the brand with a hyphen
+describe('The brand of "Editar vehículo" with a bigger text (#465)', () => {
+    test('the brand keeps its words whole, and the type does not need it', async () => {
+        // Act
+        await openEdit({ ...VEHICLE, vehicleType: 'truck', brand: 'International' });
+
+        // Assert
+        const brand = valueOf('Marca').querySelector('[data-whole-words]');
+        expect(brand).toHaveTextContent(/^International$/);
+        expect(document.querySelectorAll('[data-whole-words]')).toHaveLength(1);
+    });
+});

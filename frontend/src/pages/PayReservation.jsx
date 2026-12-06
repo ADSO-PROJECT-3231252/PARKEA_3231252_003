@@ -681,7 +681,8 @@ export default function PayReservation() {
                                     <span className="font-mono">{spotText(reservation.spotNumber, reservation.spotVehicleType)}</span>
                                 </SummaryItem>
                                 <SummaryItem label="Vehículo">
-                                    <span className="font-mono">
+                                    {/* #465: the panel does not split its brand or model with a hyphen */}
+                                    <span data-whole-words className="font-mono">
                                         <PlateText vehicle={vehicle} /> - {vehicle.brand} {vehicle.model} - {vehicle.color}
                                     </span>
                                 </SummaryItem>

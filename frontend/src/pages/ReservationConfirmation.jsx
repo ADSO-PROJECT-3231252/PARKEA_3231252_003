@@ -604,7 +604,8 @@ export default function ReservationConfirmation() {
                             </span>
                             <div className="min-w-0">
                                 <p className="text-caption text-neutral-600">Vehículo</p>
-                                <p className="break-words text-body font-medium text-neutral-900">
+                                {/* #465: the panel does not split its brand or model with a hyphen */}
+                                <p data-whole-words className="break-words text-body font-medium text-neutral-900">
                                     {plateText(reservation.vehicle)} - {reservation.vehicle.brand} {reservation.vehicle.model} - {reservation.vehicle.color}
                                 </p>
                             </div>

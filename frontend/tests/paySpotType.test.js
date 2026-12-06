@@ -161,3 +161,17 @@ describe('The vehicle on the payment screen (#428)', () => {
         expect(screen.getByText('ABC12D')).toHaveClass('font-mono');
     });
 });
+
+// #465: with a bigger text, the panel does not split the brand or the model
+// of the vehicle with a hyphen
+describe('The vehicle on the payment screen with a bigger text (#465)', () => {
+    test('the line of the vehicle keeps its words whole', async () => {
+        // Act
+        renderPayment({});
+
+        // Assert
+        const words = (await valueOf('Vehículo')).querySelector('[data-whole-words]');
+        expect(words).toHaveTextContent(/^ABC12D - Yamaha FZ - Negro$/);
+        expect(document.querySelectorAll('[data-whole-words]')).toHaveLength(1);
+    });
+});

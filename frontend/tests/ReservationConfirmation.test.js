@@ -372,3 +372,20 @@ describe('The vehicle of the confirmation (#428)', () => {
         expect(await screen.findByText('ABC123 - Mazda 2 - Gris')).toBeInTheDocument();
     });
 });
+
+// #465: with a bigger text, the panel does not split the brand or the model
+// of the vehicle with a hyphen
+describe('The vehicle of the confirmation with a bigger text (#465)', () => {
+    test('the line of the vehicle keeps its words whole', async () => {
+        // Arrange
+        answer({ vehicle: { id: 'vehicle-2', plate: null, vehicleType: 'bicycle', frameSerial: null, brand: 'GW', model: 'Zeus', color: 'Negro' } });
+
+        // Act
+        renderScreen();
+
+        // Assert
+        const vehicle = await screen.findByText('Sin placa - GW Zeus - Negro');
+        expect(vehicle).toHaveAttribute('data-whole-words');
+        expect(document.querySelectorAll('[data-whole-words]')).toHaveLength(1);
+    });
+});

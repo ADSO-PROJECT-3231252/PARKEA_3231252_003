@@ -111,6 +111,10 @@ test('with a bigger text or more spacing, the data of a vehicle are not split wi
     expect(rule(`${BIGGER} :is([data-whole-words], [data-whole-words] *)`)).toEqual({ hyphens: 'manual' });
 });
 
+test('with a bigger text or more spacing, the data of a card of "Mis reservas" take columns of 10em (#465)', () => {
+    expect(rule(`${BIGGER} [data-reservation-details]`)).toEqual({ 'grid-template-columns': 'repeat(auto-fit, minmax(min(100%, 10em), 1fr))' });
+});
+
 test('below 1024 px the buttons of a vehicle card go one under the other before a word breaks (#465)', () => {
     // Arrange
     const narrow = '(width < 64rem)';
