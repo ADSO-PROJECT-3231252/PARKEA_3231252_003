@@ -39,13 +39,20 @@ const validarDatosEditables = [
 
 // #428: the optional serial of the frame of a bicycle. Empty or null is no
 // serial: on an edit it removes the one saved, and when it is not sent the
-// one saved is kept.
-const validarSerial = body('frameSerial')
-    .custom(isTextOrMissing).withMessage('Frame serial must be text').bail()
-    .customSanitizer(normalizeFrameSerial)
-    .custom((serial, { req }) => !serial || req.body.vehicleType === 'bicycle').withMessage('Only a bicycle has a frame serial').bail()
-    .custom((serial) => !serial || isValidFrameSerial(serial))
-    .withMessage('Frame serial can only have letters, numbers and hyphens, with at least one letter or number, and at most 30 characters');
+// one saved is kept. Only a bicycle may have one: on a registration that is
+// checked here with the type sent, and on an edit the controller checks it
+// with the type saved (#429), so `onlyBicycle` is only for a registration.
+function validarSerial({ onlyBicycle }) {
+    let chain = body('frameSerial')
+        .custom(isTextOrMissing).withMessage('Frame serial must be text').bail()
+        .customSanitizer(normalizeFrameSerial);
+    if (onlyBicycle) {
+        chain = chain.custom((serial, { req }) => !serial || req.body.vehicleType === 'bicycle').withMessage('Only a bicycle has a frame serial').bail();
+    }
+    return chain
+        .custom((serial) => !serial || isValidFrameSerial(serial))
+        .withMessage('Frame serial can only have letters, numbers and hyphens, with at least one letter or number, and at most 30 characters');
+}
 
 // The type of a vehicle
 const validarTipo = body('vehicleType')
@@ -55,7 +62,7 @@ const validarTipo = body('vehicleType')
 
 // #428: without a plate, the visual description is how the attendant
 // recognises a bicycle. It runs after the trim, so only spaces count as
-// empty.
+// empty. On an edit the controller checks it with the type saved (#429).
 const validarDescripcionBicicleta = body('visualDescription')
     .custom((description, { req }) => req.body.vehicleType !== 'bicycle' || !(description === undefined || description === null || description === ''))
     .withMessage('A bicycle needs a visual description');
@@ -104,7 +111,7 @@ router.post(
             .custom(brandOfType),
         ...validarDatosEditables,
         validarDescripcionBicicleta,
-        validarSerial,
+        validarSerial({ onlyBicycle: true }),
     ],
     vehiculoController.registrar
 );
@@ -128,23 +135,18 @@ router.get('/', soloUsuarios, vehiculoController.misVehiculos);
 // GET /api/vehicles/:id — single vehicle detail (prefills the edit form)
 router.get('/:id', soloUsuarios, vehiculoController.obtenerVehiculo);
 
-// PUT /api/vehicles/:id — edit vehicle info (type, brand, model, color, visual
-// description and frame serial)
+// PUT /api/vehicles/:id — edit the model, the color, the visual description
+// and the frame serial (HU-12). #429: the type and the brand are fixed. They
+// can be sent, as the form sends them, but the controller answers 400
+// VEHICLE_FIELD_LOCKED when they are not the ones saved.
 router.put(
     '/:id',
     soloUsuarios,
     [
-        validarTipo,
-        body('brand')
-            .custom(isTextOrMissing).withMessage('Brand must be text').bail()
-            .trim()
-            .notEmpty().withMessage('Brand is required').bail()
-            .custom(isValidVehicleText).withMessage('Brand can only have letters, numbers, spaces, hyphens and periods, with at least one letter or number').bail()
-            .customSanitizer(normalizeVehicleText)
-            .isLength({ max: 50 }).withMessage('Brand must be at most 50 characters'),
+        body('vehicleType').custom(isTextOrMissing).withMessage('Vehicle type must be text'),
+        body('brand').custom(isTextOrMissing).withMessage('Brand must be text'),
         ...validarDatosEditables,
-        validarDescripcionBicicleta,
-        validarSerial,
+        validarSerial({ onlyBicycle: false }),
     ],
     vehiculoController.editar
 );

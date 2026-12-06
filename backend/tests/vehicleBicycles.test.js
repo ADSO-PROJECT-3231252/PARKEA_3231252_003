@@ -4,14 +4,15 @@ const { Op, UniqueConstraintError } = require('sequelize');
 
 // The database is replaced by spies on the models (tests/setup.js: the tests
 // never reach MySQL)
-const { Usuario, Vehiculo, Reserva, sequelize } = require('../src/models');
+const { Usuario, Vehiculo, sequelize } = require('../src/models');
 const app = require('../src/app');
 const { TERMS_VERSION } = require('../src/constants/terms');
 const { normalizeFrameSerial, isValidFrameSerial } = require('../src/utils/frameSerialRules');
 
 // #428: a bicycle has no plate, needs a visual description, and may have the
-// serial of its frame, which no other vehicle has. On an edit, a vehicle
-// cannot become a bicycle or stop being one (until #429 locks the type).
+// serial of its frame, which no other vehicle has. #429: on an edit the type
+// is fixed, so a vehicle never becomes a bicycle or stops being one, and the
+// rules of a bicycle follow the type saved.
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const VEHICLE_ID = '33333333-3333-4333-8333-333333333333';
 const token = jwt.sign({ id: USER_ID, email: 'laura@correo.test', rol: 'user' }, process.env.JWT_SECRET);
@@ -20,6 +21,8 @@ const transaction = { LOCK: { UPDATE: 'UPDATE' } };
 const NEW_BICYCLE = { vehicleType: 'bicycle', brand: 'GW', model: 'Zeus', color: 'Negro', visualDescription: 'Canasta delantera y sillín café' };
 const EDIT_BICYCLE = { vehicleType: 'bicycle', brand: 'GW', model: 'Zeus', color: 'Negro', visualDescription: 'Sin canasta' };
 const EDIT_CAR = { vehicleType: 'car', brand: 'Mazda', model: '3', color: 'Rojo' };
+// What an edit saves: the data of the form without the type and the brand (#429)
+const SAVED_BICYCLE = { model: 'Zeus', color: 'Negro', visualDescription: 'Sin canasta' };
 // #429: a brand of the list of each type, with a plate of its format
 const OF_TYPE = {
     car: { brand: 'Mazda', plate: 'ABC123' },
@@ -35,6 +38,7 @@ const vehicle = (values = {}) => ({
     plate: null,
     frameSerial: null,
     vehicleType: 'bicycle',
+    brand: 'GW',
     isDefault: false,
     update: jest.fn(),
     ...values,
@@ -285,46 +289,36 @@ describe('Editing a bicycle, and the type of a bicycle (#428)', () => {
 
     beforeEach(() => {
         findVehicle = jest.spyOn(Vehiculo, 'findOne');
-        jest.spyOn(Reserva, 'findOne').mockResolvedValue(null);
     });
 
-    test.each(['car', 'motorcycle', 'tricycle', 'truck'])('a %s cannot become a bicycle: 400 VALIDATION_ERROR on vehicleType, before the plate is checked', async (vehicleType) => {
-        // Arrange: a plate of the format of each type, which a bicycle cannot have
-        const plates = { car: 'ABC123', motorcycle: 'ABC12D', tricycle: '123ABC', truck: 'ABC123' };
-        const actual = vehicle({ vehicleType, plate: plates[vehicleType] });
+    test.each(['car', 'motorcycle', 'tricycle', 'truck'])('a %s cannot become a bicycle: 400 VEHICLE_FIELD_LOCKED on vehicleType (#429)', async (vehicleType) => {
+        // Arrange
+        const actual = vehicle({ vehicleType, ...OF_TYPE[vehicleType] });
         findVehicle.mockResolvedValue(actual);
 
-        // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, EDIT_BICYCLE);
+        // Act: the bicycle keeps the brand of the vehicle, so only the type changes
+        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { ...EDIT_BICYCLE, brand: OF_TYPE[vehicleType].brand });
 
         // Assert
         expect(res.status).toBe(400);
-        expect(res.body).toEqual({
-            code: 'VALIDATION_ERROR',
-            errors: [{
-                type: 'field',
-                value: 'bicycle',
-                msg: 'A vehicle cannot become a bicycle or stop being one, because a bicycle has no plate',
-                path: 'vehicleType',
-                location: 'body',
-            }],
-        });
+        expect(res.body.code).toBe('VEHICLE_FIELD_LOCKED');
+        expect(res.body.fields).toEqual(['vehicleType']);
         expect(actual.update).not.toHaveBeenCalled();
         expect(sequelize.transaction).not.toHaveBeenCalled();
     });
 
-    test.each(['car', 'motorcycle', 'tricycle', 'truck'])('a bicycle cannot become a %s: 400 VALIDATION_ERROR on vehicleType, not INVALID_PLATE_FORMAT', async (vehicleType) => {
+    test.each(['car', 'motorcycle', 'tricycle', 'truck'])('a bicycle cannot become a %s: 400 VEHICLE_FIELD_LOCKED on vehicleType, not INVALID_PLATE_FORMAT (#429)', async (vehicleType) => {
         // Arrange
         const actual = vehicle();
         findVehicle.mockResolvedValue(actual);
 
         // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { ...EDIT_CAR, vehicleType });
+        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { ...EDIT_BICYCLE, vehicleType });
 
         // Assert
         expect(res.status).toBe(400);
-        expect(res.body.code).toBe('VALIDATION_ERROR');
-        expect(res.body.errors).toEqual([expect.objectContaining({ path: 'vehicleType', value: vehicleType })]);
+        expect(res.body.code).toBe('VEHICLE_FIELD_LOCKED');
+        expect(res.body.fields).toEqual(['vehicleType']);
         expect(actual.update).not.toHaveBeenCalled();
     });
 
@@ -338,7 +332,7 @@ describe('Editing a bicycle, and the type of a bicycle (#428)', () => {
 
         // Assert
         expect(res.status).toBe(200);
-        expect(actual.update).toHaveBeenCalledWith({ ...EDIT_BICYCLE });
+        expect(actual.update).toHaveBeenCalledWith(SAVED_BICYCLE);
     });
 
     test('an empty serial removes the one saved', async () => {
@@ -351,7 +345,7 @@ describe('Editing a bicycle, and the type of a bicycle (#428)', () => {
 
         // Assert
         expect(res.status).toBe(200);
-        expect(actual.update).toHaveBeenCalledWith({ ...EDIT_BICYCLE, frameSerial: null });
+        expect(actual.update).toHaveBeenCalledWith({ ...SAVED_BICYCLE, frameSerial: null });
     });
 
     test('a serial is added clean, after checking that no other vehicle has it', async () => {
@@ -365,7 +359,7 @@ describe('Editing a bicycle, and the type of a bicycle (#428)', () => {
         // Assert
         expect(res.status).toBe(200);
         expect(findVehicle).toHaveBeenLastCalledWith({ where: { frameSerial: 'WTU123', id: { [Op.ne]: VEHICLE_ID } } });
-        expect(actual.update).toHaveBeenCalledWith({ ...EDIT_BICYCLE, frameSerial: 'WTU123' });
+        expect(actual.update).toHaveBeenCalledWith({ ...SAVED_BICYCLE, frameSerial: 'WTU123' });
     });
 
     test('a serial of another vehicle answers 409 FRAME_SERIAL_ALREADY_REGISTERED and saves nothing', async () => {
@@ -416,7 +410,7 @@ describe('Editing a bicycle, and the type of a bicycle (#428)', () => {
 
     test('a car edited with a frame serial answers 400 VALIDATION_ERROR on frameSerial', async () => {
         // Arrange
-        const actual = vehicle({ vehicleType: 'car', plate: 'ABC123' });
+        const actual = vehicle({ vehicleType: 'car', brand: 'Mazda', plate: 'ABC123' });
         findVehicle.mockResolvedValue(actual);
 
         // Act
@@ -428,21 +422,44 @@ describe('Editing a bicycle, and the type of a bicycle (#428)', () => {
         expect(actual.update).not.toHaveBeenCalled();
     });
 
-    test('a car can still become a truck, which has the same plate format, and a truck cannot become a motocarro (INVALID_PLATE_FORMAT)', async () => {
+    test('the rules of a bicycle follow the type saved: without the type in the body, its description is still required (#429)', async () => {
         // Arrange
-        const car = vehicle({ vehicleType: 'car', plate: 'ABC123' });
-        car.update.mockResolvedValue(car);
-        const truck = vehicle({ vehicleType: 'truck', plate: 'ABC123' });
-        findVehicle.mockResolvedValueOnce(car).mockResolvedValueOnce(car).mockResolvedValueOnce(truck);
+        const actual = vehicle();
+        findVehicle.mockResolvedValue(actual);
 
         // Act
-        const toTruck = await send('put', `/api/vehicles/${VEHICLE_ID}`, { ...EDIT_CAR, vehicleType: 'truck' });
-        const toTricycle = await send('put', `/api/vehicles/${VEHICLE_ID}`, { ...EDIT_CAR, vehicleType: 'tricycle' });
+        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { model: 'Zeus', color: 'Negro' });
 
         // Assert
-        expect(toTruck.status).toBe(200);
-        expect(car.update).toHaveBeenCalledWith({ ...EDIT_CAR, vehicleType: 'truck', visualDescription: undefined }, { transaction });
-        expect(toTricycle.status).toBe(400);
-        expect(toTricycle.body.code).toBe('INVALID_PLATE_FORMAT');
+        expect(res.status).toBe(400);
+        expect(res.body.errors).toEqual([expect.objectContaining({ path: 'visualDescription', msg: 'A bicycle needs a visual description' })]);
+        expect(actual.update).not.toHaveBeenCalled();
+    });
+
+    test('a car edited without the type in the body still cannot get a frame serial (#429)', async () => {
+        // Arrange
+        const actual = vehicle({ vehicleType: 'car', brand: 'Mazda', plate: 'ABC123' });
+        findVehicle.mockResolvedValue(actual);
+
+        // Act
+        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { model: '3', color: 'Rojo', frameSerial: 'WTU123' });
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.errors).toEqual([expect.objectContaining({ path: 'frameSerial', msg: 'Only a bicycle has a frame serial' })]);
+        expect(actual.update).not.toHaveBeenCalled();
+    });
+
+    test('an empty serial on a car is no serial: the edit is saved with none (#429)', async () => {
+        // Arrange
+        const actual = vehicle({ vehicleType: 'car', brand: 'Mazda', plate: 'ABC123' });
+        findVehicle.mockResolvedValue(actual);
+
+        // Act
+        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { ...EDIT_CAR, frameSerial: '' });
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(actual.update).toHaveBeenCalledWith({ model: '3', color: 'Rojo', visualDescription: undefined, frameSerial: null });
     });
 });

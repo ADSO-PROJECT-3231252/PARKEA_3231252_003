@@ -70,7 +70,7 @@ describe('Bicycles on MySQL (#428)', () => {
         expect(again.status).toBe(201);
     });
 
-    test('a bicycle is edited: its serial is changed, kept and removed, and it cannot become a car', async () => {
+    test('a bicycle is edited: its serial is changed, kept and removed, and it cannot become a car (#429)', async () => {
         // Arrange
         const serial = newSerial();
         const owner = await createUser();
@@ -89,22 +89,22 @@ describe('Bicycles on MySQL (#428)', () => {
         const saved = await Vehiculo.findByPk(id);
         expect(saved).toMatchObject({ plate: null, frameSerial: null, vehicleType: 'bicycle' });
         expect(toCar.status).toBe(400);
-        expect(toCar.body.errors).toEqual([expect.objectContaining({ path: 'vehicleType' })]);
+        expect(toCar.body).toMatchObject({ code: 'VEHICLE_FIELD_LOCKED', fields: ['vehicleType'] });
     });
 
-    test('a car cannot become a bicycle, and a motocarro is registered with its plate', async () => {
+    test('a car cannot become a bicycle (#429), and a motocarro is registered with its plate', async () => {
         // Arrange
         const owner = await createUser();
         const digits = String(parseInt(unique(), 16) % 1000).padStart(3, '0');
         const letters = [...unique().slice(0, 3)].map((digit) => String.fromCharCode(65 + parseInt(digit, 16))).join('');
 
         // Act
-        const toBicycle = await edit(owner.token, owner.vehiculo.id, BICYCLE);
+        const toBicycle = await edit(owner.token, owner.vehiculo.id, { ...BICYCLE, brand: 'Mazda' });
         const tricycle = await register(owner.token, { vehicleType: 'tricycle', brand: 'Bajaj', plate: `${digits} ${letters.toLowerCase()}`, visualDescription: undefined });
 
         // Assert
         expect(toBicycle.status).toBe(400);
-        expect(toBicycle.body.errors).toEqual([expect.objectContaining({ path: 'vehicleType' })]);
+        expect(toBicycle.body).toMatchObject({ code: 'VEHICLE_FIELD_LOCKED', fields: ['vehicleType'] });
         expect((await Vehiculo.findByPk(owner.vehiculo.id)).vehicleType).toBe('car');
         expect(tricycle.status).toBe(201);
         expect(tricycle.body.vehicle).toMatchObject({ plate: `${digits}${letters}`, vehicleType: 'tricycle', frameSerial: null });

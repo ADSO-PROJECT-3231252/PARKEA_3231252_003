@@ -712,13 +712,29 @@ describe('Deleting a vehicle (HU-13)', () => {
     });
 });
 
+// HU-12: the model, the color and the visual description can change. #429:
+// the type and the brand cannot, so HU-31 AC-13 (the type of a vehicle with a
+// reservation) is always kept
 describe('Editing a vehicle (HU-12)', () => {
+    // What the form sends: the saved type and brand, and the other data
+    const EDIT = { vehicleType: 'car', brand: 'Mazda', model: '3', color: 'Rojo' };
+    const LOCKED_MESSAGE = 'The vehicle type and the brand cannot be changed. If they are wrong, delete the vehicle and register it again';
+    let actual;
+    let findVehicle;
+
+    beforeEach(() => {
+        actual = vehicle({ brand: 'Mazda' });
+        findVehicle = jest.spyOn(Vehiculo, 'findOne').mockResolvedValue(actual);
+    });
+
+    const edit = (body) => send('put', `/api/vehicles/${VEHICLE_ID}`, body);
+
     test('a vehicle of another user answers 404 VEHICLE_NOT_FOUND', async () => {
         // Arrange: the vehicle is only searched among the vehicles of this user
-        const findVehicle = jest.spyOn(Vehiculo, 'findOne').mockResolvedValue(null);
+        findVehicle.mockResolvedValue(null);
 
         // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'car', brand: 'Mazda', model: '3', color: 'Rojo' });
+        const res = await edit(EDIT);
 
         // Assert
         expect(res.status).toBe(404);
@@ -726,100 +742,110 @@ describe('Editing a vehicle (HU-12)', () => {
         expect(findVehicle).toHaveBeenCalledWith({ where: { id: VEHICLE_ID, userId: USER_ID } });
     });
 
-    test('changing the type to one that does not match the plate answers 400 INVALID_PLATE_FORMAT (AC-05)', async () => {
-        // Arrange
-        const actual = vehicle({ plate: 'ABC123', vehicleType: 'car' });
-        jest.spyOn(Vehiculo, 'findOne').mockResolvedValue(actual);
-
+    test('the model, the color and the description are saved, and the type, the brand, the plate and the default never change', async () => {
         // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'motorcycle', brand: 'Yamaha', model: 'FZ', color: 'Azul' });
+        const res = await edit({ ...EDIT, model: 'CX-30', color: 'Gris', visualDescription: 'Rayón en la puerta', plate: 'ZZZ999', isDefault: true });
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.message).toBe('Vehicle updated successfully');
+        expect(actual.update).toHaveBeenCalledWith({ model: 'CX-30', color: 'Gris', visualDescription: 'Rayón en la puerta' });
+    });
+
+    test('without the type and the brand the other data is still saved (#429)', async () => {
+        // Act
+        const res = await edit({ model: 'CX-30', color: 'Gris' });
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(actual.update).toHaveBeenCalledWith({ model: 'CX-30', color: 'Gris', visualDescription: undefined });
+    });
+
+    test('a null type and a null brand are kept, like when they are not sent (#429)', async () => {
+        // Act
+        const res = await edit({ vehicleType: null, brand: null, model: 'CX-30', color: 'Gris' });
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(actual.update).toHaveBeenCalledWith({ model: 'CX-30', color: 'Gris', visualDescription: undefined });
+    });
+
+    test.each([
+        ['the type', { vehicleType: 'truck' }, ['vehicleType']],
+        ['the type to one that does not match the plate', { vehicleType: 'motorcycle' }, ['vehicleType']],
+        ['the type to one that does not exist', { vehicleType: 'boat' }, ['vehicleType']],
+        ['the brand', { brand: 'Chevrolet' }, ['brand']],
+        ['the brand to an empty one', { brand: '' }, ['brand']],
+        ['the type and the brand', { vehicleType: 'truck', brand: 'Chevrolet' }, ['vehicleType', 'brand']],
+    ])('changing %s answers 400 VEHICLE_FIELD_LOCKED with the fields, and saves nothing (#429)', async (_case, changed, fields) => {
+        // Act
+        const res = await edit({ ...EDIT, ...changed });
 
         // Assert
         expect(res.status).toBe(400);
-        expect(res.body.code).toBe('INVALID_PLATE_FORMAT');
+        expect(res.body).toEqual({ code: 'VEHICLE_FIELD_LOCKED', message: LOCKED_MESSAGE, fields });
         expect(actual.update).not.toHaveBeenCalled();
     });
 
-    test('a motorcycle with an old plate keeps its type, but cannot become a car (#427)', async () => {
-        // Arrange
-        const actual = vehicle({ plate: 'NRJ95', vehicleType: 'motorcycle' });
-        jest.spyOn(Vehiculo, 'findOne').mockResolvedValue(actual);
-
+    test.each([['MAZDA'], ['mazda'], ['  Mazda '], ['Ｍａｚｄａ']])('the brand %p is the saved one written otherwise: the edit is saved and the saved spelling stays (#429)', async (brand) => {
         // Act
-        const kept = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'motorcycle', brand: 'Yamaha', model: 'DT 125', color: 'Azul' });
-        const changed = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'car', brand: 'Yamaha', model: 'DT 125', color: 'Azul' });
-
-        // Assert
-        expect(kept.status).toBe(200);
-        expect(actual.update).toHaveBeenCalledTimes(1);
-        expect(changed.status).toBe(400);
-        expect(changed.body.code).toBe('INVALID_PLATE_FORMAT');
-    });
-
-    test('the data is saved and the plate and the default are never changed', async () => {
-        // Arrange
-        const actual = vehicle();
-        jest.spyOn(Vehiculo, 'findOne').mockResolvedValue(actual);
-
-        // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'car', brand: 'Chevrolet', model: 'Onix', color: 'Blanco', plate: 'ZZZ999', isDefault: true });
+        const res = await edit({ ...EDIT, brand, model: 'CX-30' });
 
         // Assert
         expect(res.status).toBe(200);
-        expect(actual.update).toHaveBeenCalledWith({ vehicleType: 'car', brand: 'Chevrolet', model: 'Onix', color: 'Blanco', visualDescription: undefined });
+        expect(actual.update).toHaveBeenCalledWith({ model: 'CX-30', color: 'Rojo', visualDescription: undefined });
     });
 
-    test('a new type is saved too, and the plate and the default are never changed', async () => {
-        // Arrange: no reservation (HU-31)
-        const actual = vehicle();
-        actual.update.mockResolvedValue(actual);
-        jest.spyOn(Vehiculo, 'findOne').mockResolvedValue(actual);
-        jest.spyOn(Reserva, 'findOne').mockResolvedValue(null);
+    test('a brand saved before the list, which is not in it, can still be edited when it is sent as it was saved (#429)', async () => {
+        // Arrange: the migration left a brand that matched no name of the list
+        actual.brand = 'Suzuqui';
 
         // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'truck', brand: 'Chevrolet', model: 'NHR', color: 'Blanco', plate: 'ZZZ999', isDefault: true });
+        const res = await edit({ ...EDIT, brand: 'Suzuqui', model: 'Swift' });
 
         // Assert
         expect(res.status).toBe(200);
-        expect(actual.update).toHaveBeenCalledWith({ vehicleType: 'truck', brand: 'Chevrolet', model: 'NHR', color: 'Blanco', visualDescription: undefined }, { transaction });
+        expect(actual.update).toHaveBeenCalledWith(expect.objectContaining({ model: 'Swift' }));
+    });
+
+    test('a vehicle with a Pending or Active reservation can still change its other data, without looking for its reservations (HU-31, AC-13)', async () => {
+        // Arrange
+        const findReservation = jest.spyOn(Reserva, 'findOne').mockResolvedValue({ id: 'reservation-1' });
+
+        // Act
+        const res = await edit({ ...EDIT, model: 'CX-30' });
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(findReservation).not.toHaveBeenCalled();
+        expect(sequelize.transaction).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        ['vehicleType', 5, 'Vehicle type must be text'],
+        ['brand', ['Mazda'], 'Brand must be text'],
+    ])('a %s that is not text answers 400 VALIDATION_ERROR on that field, before the vehicle is searched', async (field, value, msg) => {
+        // Act
+        const res = await edit({ ...EDIT, [field]: value });
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.errors).toEqual([expect.objectContaining({ path: field, msg })]);
+        expect(findVehicle).not.toHaveBeenCalled();
     });
 
     // #234: the same rule as when registering
     test.each([
-        ['brand', 'Yamaha <>'],
         ['model', 'FZ@'],
         ['color', 'Azul 🔵'],
-        ['brand', '\u3164'],
+        ['color', '\u3164'],
         ['model', 'Ⓜ'],
         ['color', 'Gris™'],
+        ['model', 'FZ\u2122'],
+        ['color', 'Azul \u24C2'],
     ])('the %s "%s" is not allowed: it answers 400 VALIDATION_ERROR on that field and saves nothing', async (field, value) => {
-        // Arrange
-        const actual = vehicle();
-        const findVehicle = jest.spyOn(Vehiculo, 'findOne').mockResolvedValue(actual);
-
         // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'car', brand: 'Mazda', model: '3', color: 'Rojo', [field]: value });
-
-        // Assert
-        expect(res.status).toBe(400);
-        expect(res.body.code).toBe('VALIDATION_ERROR');
-        expect(res.body.errors.map((error) => error.path)).toEqual([field]);
-        expect(findVehicle).not.toHaveBeenCalled();
-        expect(actual.update).not.toHaveBeenCalled();
-    });
-
-    test.each([
-        ['brand', 'an enclosed letter', '\u24C2azda'],
-        ['brand', 'a trademark sign', 'Yamaha\u2122'],
-        ['model', 'a trademark sign', 'FZ\u2122'],
-        ['color', 'an enclosed letter', 'Azul \u24C2'],
-    ])('the %s with %s answers 400 VALIDATION_ERROR on that field and saves nothing (typed text)', async (field, description, value) => {
-        // Arrange
-        const actual = vehicle();
-        const findVehicle = jest.spyOn(Vehiculo, 'findOne').mockResolvedValue(actual);
-
-        // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'car', brand: 'Mazda', model: '3', color: 'Rojo', [field]: value });
+        const res = await edit({ ...EDIT, [field]: value });
 
         // Assert
         expect(res.status).toBe(400);
@@ -831,16 +857,11 @@ describe('Editing a vehicle (HU-12)', () => {
 
     // #234: the same length limits as when registering
     test.each([
-        ['brand', 50],
         ['model', 50],
         ['color', 30],
     ])('the %s of exactly %i characters is saved', async (field, max) => {
-        // Arrange
-        const actual = vehicle();
-        jest.spyOn(Vehiculo, 'findOne').mockResolvedValue(actual);
-
         // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'car', brand: 'Mazda', model: '3', color: 'Rojo', [field]: 'A'.repeat(max) });
+        const res = await edit({ ...EDIT, [field]: 'A'.repeat(max) });
 
         // Assert
         expect(res.status).toBe(200);
@@ -848,16 +869,11 @@ describe('Editing a vehicle (HU-12)', () => {
     });
 
     test.each([
-        ['brand', 51],
         ['model', 51],
         ['color', 31],
     ])('the %s of %i characters answers 400 VALIDATION_ERROR on that field and saves nothing', async (field, length) => {
-        // Arrange
-        const actual = vehicle();
-        const findVehicle = jest.spyOn(Vehiculo, 'findOne').mockResolvedValue(actual);
-
         // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'car', brand: 'Mazda', model: '3', color: 'Rojo', [field]: 'A'.repeat(length) });
+        const res = await edit({ ...EDIT, [field]: 'A'.repeat(length) });
 
         // Assert
         expect(res.status).toBe(400);
@@ -867,138 +883,21 @@ describe('Editing a vehicle (HU-12)', () => {
         expect(actual.update).not.toHaveBeenCalled();
     });
 
-    test('real values are still saved', async () => {
-        // Arrange
-        const actual = vehicle();
-        jest.spyOn(Vehiculo, 'findOne').mockResolvedValue(actual);
-
+    test('real values are still saved, and the year alone is a model (#429)', async () => {
         // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'car', brand: 'Mercedes-Benz', model: 'Clase A 2.0', color: 'Gris plata' });
+        const res = await edit({ ...EDIT, model: '2022', color: 'Gris plata' });
 
         // Assert
         expect(res.status).toBe(200);
-        expect(actual.update).toHaveBeenCalledWith(expect.objectContaining({ brand: 'Mercedes-Benz', model: 'Clase A 2.0', color: 'Gris plata' }));
+        expect(actual.update).toHaveBeenCalledWith(expect.objectContaining({ model: '2022', color: 'Gris plata' }));
     });
 
     test('full width letters and an accent written apart are still saved, as normal text', async () => {
-        // Arrange
-        const actual = vehicle();
-        jest.spyOn(Vehiculo, 'findOne').mockResolvedValue(actual);
-
         // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'car', brand: 'Ｍａｚｄａ', model: 'Citroe\u0308n', color: 'Gris\u3000plata' });
+        const res = await edit({ ...EDIT, model: 'Citroe\u0308n', color: 'Gris\u3000plata' });
 
         // Assert
         expect(res.status).toBe(200);
-        expect(actual.update).toHaveBeenCalledWith(expect.objectContaining({ brand: 'Mazda', model: 'Citroën', color: 'Gris plata' }));
-    });
-});
-
-// HU-31 AC-13: a reservation has a spot of the type of its vehicle, so the
-// type of a vehicle with a Pending or Active reservation cannot change
-describe('Changing the type of a vehicle (HU-31)', () => {
-    let readVehicle;
-    let findActiveReservation;
-    const TO_TRUCK = { vehicleType: 'truck', brand: 'Chevrolet', model: 'NHR', color: 'Blanco' };
-
-    beforeEach(() => {
-        readVehicle = jest.spyOn(Vehiculo, 'findOne');
-        findActiveReservation = jest.spyOn(Reserva, 'findOne').mockResolvedValue(null);
-    });
-
-    test('with a Pending or Active reservation it answers 409 VEHICLE_HAS_ACTIVE_RESERVATION and saves nothing', async () => {
-        // Arrange
-        const first = vehicle();
-        const actual = vehicle();
-        readVehicle.mockResolvedValueOnce(first).mockResolvedValueOnce(actual);
-        findActiveReservation.mockResolvedValue({ id: 'reservation-1' });
-
-        // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, TO_TRUCK);
-
-        // Assert
-        expect(res.status).toBe(409);
-        expect(res.body).toEqual({
-            code: 'VEHICLE_HAS_ACTIVE_RESERVATION',
-            message: 'This vehicle has an active reservation. Its type can change when the reservation ends or is cancelled.',
-        });
-        expect(findActiveReservation).toHaveBeenCalledWith({ where: { vehicleId: VEHICLE_ID, status: ['Pending', 'Active'] }, transaction });
-        expect(first.update).not.toHaveBeenCalled();
-        expect(actual.update).not.toHaveBeenCalled();
-    });
-
-    test('the reservations are checked with the lock of the user held, the same lock crear takes first', async () => {
-        // Arrange
-        const actual = vehicle();
-        actual.update.mockResolvedValue(actual);
-        readVehicle.mockResolvedValueOnce(vehicle()).mockResolvedValueOnce(actual);
-
-        // Act
-        await send('put', `/api/vehicles/${VEHICLE_ID}`, TO_TRUCK);
-
-        // Assert: the vehicle is read again after the lock
-        const lock = userLockCall();
-        expect(lock).toBeGreaterThanOrEqual(0);
-        expect(lockUser.mock.calls[lock]).toEqual([USER_ID, { attributes: ['id'], transaction, lock: 'UPDATE' }]);
-        expect(lockUser.mock.invocationCallOrder[lock]).toBeLessThan(readVehicle.mock.invocationCallOrder[1]);
-        expect(readVehicle.mock.calls[1][0]).toEqual({ where: { id: VEHICLE_ID, userId: USER_ID }, transaction });
-        expect(readVehicle.mock.invocationCallOrder[1]).toBeLessThan(findActiveReservation.mock.invocationCallOrder[0]);
-    });
-
-    test('without reservations the new type is saved in the transaction, and the answer has the saved vehicle', async () => {
-        // Arrange
-        const actual = vehicle();
-        actual.update.mockResolvedValue({ id: VEHICLE_ID, vehicleType: 'truck' });
-        readVehicle.mockResolvedValueOnce(vehicle()).mockResolvedValueOnce(actual);
-
-        // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, TO_TRUCK);
-
-        // Assert
-        expect(res.status).toBe(200);
-        expect(res.body).toEqual({ message: 'Vehicle updated successfully', vehicle: { id: VEHICLE_ID, vehicleType: 'truck' } });
-        expect(actual.update).toHaveBeenCalledWith({ ...TO_TRUCK, visualDescription: undefined }, { transaction });
-    });
-
-    test('with the same type the other data is saved even with a reservation, without looking for it', async () => {
-        // Arrange
-        const actual = vehicle();
-        readVehicle.mockResolvedValue(actual);
-        findActiveReservation.mockResolvedValue({ id: 'reservation-1' });
-
-        // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'car', brand: 'Mazda', model: 'CX-30', color: 'Gris' });
-
-        // Assert
-        expect(res.status).toBe(200);
-        expect(findActiveReservation).not.toHaveBeenCalled();
-        expect(sequelize.transaction).not.toHaveBeenCalled();
-        expect(actual.update).toHaveBeenCalledWith({ vehicleType: 'car', brand: 'Mazda', model: 'CX-30', color: 'Gris', visualDescription: undefined });
-    });
-
-    test('a vehicle deleted while it waited for the lock answers 404 VEHICLE_NOT_FOUND', async () => {
-        // Arrange
-        readVehicle.mockResolvedValueOnce(vehicle()).mockResolvedValueOnce(null);
-
-        // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, TO_TRUCK);
-
-        // Assert
-        expect(res.status).toBe(404);
-        expect(res.body.code).toBe('VEHICLE_NOT_FOUND');
-        expect(findActiveReservation).not.toHaveBeenCalled();
-    });
-
-    test('the plate must still match the new type, before anything is locked (HU-12, AC-05)', async () => {
-        // Arrange: a car plate cannot be a motorcycle
-        readVehicle.mockResolvedValue(vehicle());
-
-        // Act
-        const res = await send('put', `/api/vehicles/${VEHICLE_ID}`, { vehicleType: 'motorcycle', brand: 'Yamaha', model: 'FZ', color: 'Azul' });
-
-        // Assert
-        expect(res.status).toBe(400);
-        expect(res.body.code).toBe('INVALID_PLATE_FORMAT');
-        expect(sequelize.transaction).not.toHaveBeenCalled();
+        expect(actual.update).toHaveBeenCalledWith(expect.objectContaining({ model: 'Citroën', color: 'Gris plata' }));
     });
 });

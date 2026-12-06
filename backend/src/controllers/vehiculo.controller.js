@@ -4,6 +4,7 @@ const { Vehiculo, Reserva, Usuario, sequelize } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
 const { plateMatchesType } = require('../utils/plateRules');
 const { brandsOf } = require('../constants/vehicleBrands');
+const { brandKey } = require('../utils/brandRules');
 
 // A user can have at most this many active vehicles at the same time
 const MAX_ACTIVE_VEHICLES = 5;
@@ -158,7 +159,32 @@ async function misVehiculos(req, res, next) {
     }
 }
 
-// HU-12: Edit Vehicle Information
+// An error of one field, written like the ones of express-validator, so the
+// web app shows it under that field like the others
+function fieldError(path, value, msg) {
+    return { type: 'field', value, msg, path, location: 'body' };
+}
+
+// #429: the fields sent with a value that is not the saved one. The type is
+// compared as it is. The brand is compared like the list compares brands
+// (brandRules.js): "MAZDA" is still the brand "Mazda", and the saved spelling
+// stays. A field that is not sent (or is null) is kept.
+function lockedFields(body, vehiculo) {
+    const changed = [];
+    if (body.vehicleType !== undefined && body.vehicleType !== null && body.vehicleType !== vehiculo.vehicleType) {
+        changed.push('vehicleType');
+    }
+    if (body.brand !== undefined && body.brand !== null && brandKey(body.brand) !== brandKey(vehiculo.brand)) {
+        changed.push('brand');
+    }
+    return changed;
+}
+
+// HU-12: Edit Vehicle Information. #429: the type and the brand never change,
+// because the plate (or, for a bicycle, its frame serial and its description)
+// says it is the same vehicle. A wrong type or brand is fixed by deleting the
+// vehicle and registering it again. So the type of a vehicle with a
+// reservation does not change either, and HU-31 AC-13 is always kept.
 async function editar(req, res, next) {
     try {
         const errores = validationResult(req);
@@ -174,36 +200,30 @@ async function editar(req, res, next) {
             return res.status(404).json({ code: ErrorCodes.VEHICLE_NOT_FOUND, message: 'Vehicle not found' });
         }
 
-        const { vehicleType, brand, model, color, visualDescription } = req.body;
-
-        // #428: a bicycle has no plate and the plate cannot be edited, so a
-        // vehicle cannot become a bicycle (it would keep its plate) or stop
-        // being one (it would have no plate). Checked before the format of the
-        // plate, which no bicycle has, so these two cases do not answer
-        // INVALID_PLATE_FORMAT. Until #429 locks the type on every edit.
-        if ((vehicleType === BICYCLE) !== (vehiculo.vehicleType === BICYCLE)) {
+        const locked = lockedFields(req.body, vehiculo);
+        if (locked.length > 0) {
             return res.status(400).json({
-                code: ErrorCodes.VALIDATION_ERROR,
-                errors: [{
-                    type: 'field',
-                    value: vehicleType,
-                    msg: 'A vehicle cannot become a bicycle or stop being one, because a bicycle has no plate',
-                    path: 'vehicleType',
-                    location: 'body',
-                }],
+                code: ErrorCodes.VEHICLE_FIELD_LOCKED,
+                message: 'The vehicle type and the brand cannot be changed. If they are wrong, delete the vehicle and register it again',
+                fields: locked,
             });
         }
 
-        // If the vehicle type changes, the existing plate must still be valid
-        // for the new type (HU-12, AC-05)
-        if (vehicleType !== BICYCLE && !plateMatchesType(vehiculo.plate, vehicleType)) {
-            return res.status(400).json({
-                code: ErrorCodes.INVALID_PLATE_FORMAT,
-                message: "The current plate does not match the new vehicle type's format",
-            });
+        // #428: the rules of a bicycle, with the type saved (#429)
+        const { model, color, visualDescription } = req.body;
+        const esBicicleta = vehiculo.vehicleType === BICYCLE;
+        const erroresBicicleta = [];
+        if (esBicicleta && (visualDescription === undefined || visualDescription === null || visualDescription === '')) {
+            erroresBicicleta.push(fieldError('visualDescription', visualDescription, 'A bicycle needs a visual description'));
+        }
+        if (!esBicicleta && req.body.frameSerial) {
+            erroresBicicleta.push(fieldError('frameSerial', req.body.frameSerial, 'Only a bicycle has a frame serial'));
+        }
+        if (erroresBicicleta.length > 0) {
+            return res.status(400).json({ code: ErrorCodes.VALIDATION_ERROR, errors: erroresBicicleta });
         }
 
-        const cambios = { vehicleType, brand, model, color, visualDescription };
+        const cambios = { model, color, visualDescription };
         // #428: a serial that is not sent is kept, and an empty one is removed
         if (Object.hasOwn(req.body, 'frameSerial')) {
             cambios.frameSerial = req.body.frameSerial || null;
@@ -215,53 +235,8 @@ async function editar(req, res, next) {
             }
         }
 
-        if (vehicleType === vehiculo.vehicleType) {
-            await vehiculo.update(cambios);
-            return res.status(200).json({ message: 'Vehicle updated successfully', vehicle: vehiculo });
-        }
-
-        // HU-31 AC-13: a reservation has a spot of the type of its vehicle, so
-        // the type cannot change while the vehicle has a Pending or Active
-        // reservation, the same rule as deleting it (HU-13, AC-02). Checked
-        // with the lock of the user held: crear takes the same lock first
-        // (#288), so a reservation created at the same time is either seen
-        // here or waits until the type has changed, and then gets a spot of
-        // the new type.
-        let guardado = null;
-        const fallo = await sequelize.transaction(async (t) => {
-            const usuario = await Usuario.findByPk(userId, { attributes: ['id'], transaction: t, lock: t.LOCK.UPDATE });
-            if (!usuario) {
-                return ErrorCodes.USER_NOT_FOUND;
-            }
-            const actual = await Vehiculo.findOne({ where: { id, userId }, transaction: t });
-            if (!actual) {
-                return ErrorCodes.VEHICLE_NOT_FOUND;
-            }
-            const reservaActiva = await Reserva.findOne({
-                where: { vehicleId: id, status: ['Pending', 'Active'] },
-                transaction: t,
-            });
-            if (reservaActiva) {
-                return ErrorCodes.VEHICLE_HAS_ACTIVE_RESERVATION;
-            }
-            guardado = await actual.update(cambios, { transaction: t });
-            return null;
-        });
-
-        if (fallo === ErrorCodes.USER_NOT_FOUND) {
-            return res.status(404).json({ code: ErrorCodes.USER_NOT_FOUND, message: 'User not found' });
-        }
-        if (fallo === ErrorCodes.VEHICLE_NOT_FOUND) {
-            return res.status(404).json({ code: ErrorCodes.VEHICLE_NOT_FOUND, message: 'Vehicle not found' });
-        }
-        if (fallo === ErrorCodes.VEHICLE_HAS_ACTIVE_RESERVATION) {
-            return res.status(409).json({
-                code: ErrorCodes.VEHICLE_HAS_ACTIVE_RESERVATION,
-                message: 'This vehicle has an active reservation. Its type can change when the reservation ends or is cancelled.',
-            });
-        }
-
-        return res.status(200).json({ message: 'Vehicle updated successfully', vehicle: guardado });
+        await vehiculo.update(cambios);
+        return res.status(200).json({ message: 'Vehicle updated successfully', vehicle: vehiculo });
     } catch (error) {
         if (error instanceof UniqueConstraintError) {
             return uniqueConflict(res, error);
