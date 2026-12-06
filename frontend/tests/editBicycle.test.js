@@ -1,4 +1,4 @@
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import EditVehicle from '../src/pages/EditVehicle';
@@ -8,8 +8,8 @@ import { getVehicle, updateVehicle } from '../src/services/vehicleService';
 jest.mock('../src/services/vehicleService', () => ({ getVehicle: jest.fn(), updateVehicle: jest.fn() }));
 
 // #428: editing a bicycle. It has no plate ("Sin placa"), may have the serial
-// of its frame, and its visual description is required. A vehicle can't
-// become a bicycle or stop being one (until #429 locks the type).
+// of its frame, and its visual description is required. #429: its type is not
+// edited, so a vehicle never becomes a bicycle or stops being one.
 const BICYCLE = {
     id: 'veh-1', plate: null, frameSerial: 'WTU123-X', vehicleType: 'bicycle',
     brand: 'GW', model: 'Zeus', color: 'Negro', visualDescription: 'Canasta delantera',
@@ -34,8 +34,9 @@ async function openEdit(vehicle = BICYCLE) {
 }
 
 const field = (id) => document.getElementById(id);
-const optionsOf = () => within(field('vehicleType')).getAllByRole('option').map((option) => option.value);
 const save = (user) => user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+// #429: the type, the plate and the brand are shown as data: a term and its value
+const valueOf = (term) => screen.getByText(term, { selector: 'dt' }).nextElementSibling;
 const sent = () => updateVehicle.mock.calls[0][1];
 
 beforeEach(() => {
@@ -43,38 +44,26 @@ beforeEach(() => {
     updateVehicle.mockReset().mockResolvedValue({ data: {} });
 });
 
-describe('The type of a vehicle that is edited (#428)', () => {
-    test('a bicycle can only stay a bicycle', async () => {
+describe('The type of a vehicle that is edited (#428, #429)', () => {
+    test('a bicycle stays a bicycle: its type is shown and not edited', async () => {
         // Act
         await openEdit();
 
         // Assert
-        expect(optionsOf()).toEqual(['bicycle']);
-        expect(field('vehicleType')).toHaveDisplayValue('Bicicleta - (Sin placa)');
+        expect(valueOf('Tipo de vehículo')).toHaveTextContent(/^Bicicleta$/);
+        expect(screen.queryByRole('combobox')).toBeNull();
+        expect(screen.queryByLabelText(/Tipo de vehículo/)).toBeNull();
     });
 
-    test.each([
-        ['car', 'ABC123'],
-        ['motorcycle', 'ABC12D'],
-        ['tricycle', '123ABC'],
-        ['truck', 'ABC123'],
-    ])('a %s is never offered the bicycle, only the other four types', async (vehicleType, plate) => {
-        // Act
-        await openEdit({ ...CAR, vehicleType, plate });
-
-        // Assert
-        expect(optionsOf()).toEqual(['car', 'motorcycle', 'tricycle', 'truck']);
-    });
-
-    test('a car still gets the warning of HU-12 AC-05 under the type when the plate does not fit', async () => {
+    test('its type is sent as it is saved', async () => {
         // Arrange
-        const user = await openEdit(CAR);
+        const user = await openEdit();
 
         // Act
-        await user.selectOptions(field('vehicleType'), 'tricycle');
+        await save(user);
 
         // Assert
-        expect(document.getElementById('vehicleType-error')).toHaveTextContent('El formato de la placa no corresponde al tipo de vehículo seleccionado');
+        expect(sent()).toMatchObject({ vehicleType: 'bicycle', brand: 'GW' });
     });
 });
 
@@ -84,9 +73,9 @@ describe('Editing a bicycle (#428)', () => {
         await openEdit();
 
         // Assert
-        expect(field('plate')).toHaveValue('Sin placa');
-        expect(field('plate')).toBeDisabled();
-        expect(field('plate')).not.toHaveClass('font-mono');
+        expect(valueOf('Placa')).toHaveTextContent(/^Sin placa$/);
+        expect(screen.queryByLabelText(/Placa/)).toBeNull();
+        expect(valueOf('Placa')).not.toHaveClass('font-mono');
         expect(screen.queryByText(/La placa no se puede editar/)).toBeNull();
     });
 
@@ -95,9 +84,9 @@ describe('Editing a bicycle (#428)', () => {
         await openEdit(CAR);
 
         // Assert
-        expect(field('plate')).toHaveValue('ABC123');
-        expect(field('plate')).toHaveClass('font-mono');
-        expect(field('plate')).toHaveAccessibleDescription(/La placa no se puede editar/);
+        expect(valueOf('Placa')).toHaveTextContent(/^ABC123$/);
+        expect(valueOf('Placa')).toHaveClass('font-mono');
+        expect(screen.getByText(/La placa no se puede editar/)).toBeInTheDocument();
         expect(field('frameSerial')).toBeNull();
     });
 

@@ -3,15 +3,21 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import RegisterVehicle from '../src/pages/RegisterVehicle';
 import EditVehicle from '../src/pages/EditVehicle';
-import { createVehicle, getVehicle, updateVehicle } from '../src/services/vehicleService';
+import { createVehicle, getVehicle, getVehicleBrands, updateVehicle } from '../src/services/vehicleService';
 import { VEHICLE_TEXT_RULE_MESSAGE } from '../src/utils/vehicleRules';
+import { answerBrands, chooseType } from './helpers/vehicleBrands';
 
 // The screens do not call the real API
 jest.mock('../src/services/vehicleService', () => ({
     createVehicle: jest.fn(),
     getVehicle: jest.fn(),
+    getVehicleBrands: jest.fn(),
     updateVehicle: jest.fn(),
 }));
+
+beforeEach(() => {
+    getVehicleBrands.mockReset().mockImplementation(answerBrands);
+});
 
 const REQUIRED = 'Este campo es obligatorio.';
 const field = (id) => document.getElementById(id);
@@ -37,17 +43,19 @@ const longRealValues = (limit) => [
     ['letters written with two code units each', '\u{20BB7}'.repeat(limit), '\u{20BB7}'.repeat(limit)],
     ['letters, 10 of them with the accent written apart', `${'e\u0301'.repeat(10)}${'a'.repeat(limit - 10)}`, `${'\u00E9'.repeat(10)}${'a'.repeat(limit - 10)}`],
 ];
-const FIELD_LIMITS = [['brand', 50], ['model', 50], ['color', 30]];
+// #429: the brand is chosen from a list (brandCombobox.test.js), so only the
+// model and the color have these rules
+const FIELD_LIMITS = [['model', 50], ['color', 30]];
 const LONG_REAL_VALUES = FIELD_LIMITS
     .flatMap(([id, limit]) => longRealValues(limit).map(([label, pasted, sent]) => [id, limit, label, pasted, sent]));
 
 // The values the rules reject in the tests: a symbol, two symbols that NFKC
 // would write as letters, a letter drawn as nothing and a text without a letter
 const REJECTED = [
-    ['brand', 'Mazda <b>', 'angle brackets'],
+    ['model', 'Spark <b>', 'angle brackets'],
     ['model', '\u24C2', 'a circled letter, which NFKC would write as M'],
     ['color', 'Gris\u2122', 'a trade mark sign, which NFKC would write as TM'],
-    ['brand', '\u3164', 'a Hangul filler, drawn as nothing'],
+    ['color', '\u3164', 'a Hangul filler, drawn as nothing'],
     ['model', '...', 'only periods'],
 ];
 
@@ -63,7 +71,7 @@ describe('Register a vehicle: brand, model and color (#234)', () => {
             </Routes>
         </MemoryRouter>);
         const values = { plate: 'ABC123', brand: 'Mazda', model: '3', color: 'Rojo', ...overrides };
-        fireEvent.change(field('vehicleType'), { target: { value: 'car' } });
+        await chooseType('car');
         for (const [id, value] of Object.entries(values)) fill(id, value);
         for (const [id, value] of Object.entries(pasted)) await pasteInto(user, id, value);
         await user.click(screen.getByRole('button', { name: 'Registrar vehículo' }));
@@ -125,19 +133,19 @@ describe('Register a vehicle: brand, model and color (#234)', () => {
     test('a text that normalization makes longer than the limit is marked, and one that fits is sent', async () => {
         // Arrange: the ligature \uFB03 is one character that NFKC writes as "ffi" (three)
         // Act
-        await submitWith({ brand: '\uFB03'.repeat(17) });
+        await submitWith({ model: '\uFB03'.repeat(17) });
 
-        // Assert: 17 become 51 characters, the limit of the brand is 50
-        expect(errorOf('brand')).toHaveTextContent('Usa máximo 50 caracteres.');
+        // Assert: 17 become 51 characters, the limit of the model is 50
+        expect(errorOf('model')).toHaveTextContent('Usa máximo 50 caracteres.');
         expect(createVehicle).not.toHaveBeenCalled();
     });
 
     test('a text that is 50 characters once normalized is sent', async () => {
         // Act: 16 ligatures become 48 characters
-        await submitWith({ brand: '\uFB03'.repeat(16) });
+        await submitWith({ model: '\uFB03'.repeat(16) });
 
         // Assert
-        expect(createVehicle.mock.calls[0][0]).toMatchObject({ brand: 'ffi'.repeat(16) });
+        expect(createVehicle.mock.calls[0][0]).toMatchObject({ model: 'ffi'.repeat(16) });
     });
 
     // The limit is counted in letters after normalizing, like the backend. The
@@ -151,7 +159,10 @@ describe('Register a vehicle: brand, model and color (#234)', () => {
         expect(createVehicle.mock.calls[0][0]).toMatchObject({ [id]: sent });
     });
 
-    test.each(['brand', 'model', 'color'])('if the server rejects the %s, only that field is marked and the banner says to check the marked fields', async (name) => {
+    test.each([
+        ['model', VEHICLE_TEXT_RULE_MESSAGE.model],
+        ['color', VEHICLE_TEXT_RULE_MESSAGE.color],
+    ])('if the server rejects the %s, only that field is marked and the banner says to check the marked fields', async (name, message) => {
         // Arrange
         createVehicle.mockRejectedValue(serverRejects(name));
 
@@ -159,7 +170,7 @@ describe('Register a vehicle: brand, model and color (#234)', () => {
         await submitWith();
 
         // Assert
-        expect(errorOf(name)).toHaveTextContent(VEHICLE_TEXT_RULE_MESSAGE[name]);
+        expect(errorOf(name)).toHaveTextContent(message);
         expect(field(name)).toHaveAttribute('aria-invalid', 'true');
         for (const other of ['brand', 'model', 'color'].filter((id) => id !== name)) {
             expect(errorOf(other)).toBeNull();
@@ -197,9 +208,10 @@ describe('Register a vehicle: the plate (#427)', () => {
     async function submitWith(vehicleType, typedPlate) {
         const user = userEvent.setup();
         renderForm();
-        fireEvent.change(field('vehicleType'), { target: { value: vehicleType } });
+        await chooseType(vehicleType);
         await user.type(field('plate'), typedPlate);
-        for (const [id, value] of Object.entries({ brand: 'Yamaha', model: 'DT 125', color: 'Azul' })) fill(id, value);
+        const brand = { motorcycle: 'Yamaha', car: 'Mazda', truck: 'Hino' }[vehicleType];
+        for (const [id, value] of Object.entries({ brand, model: 'DT 125', color: 'Azul' })) fill(id, value);
         const shown = field('plate').value;
         await user.click(screen.getByRole('button', { name: 'Registrar vehículo' }));
         return shown;
@@ -238,24 +250,24 @@ describe('Register a vehicle: the plate (#427)', () => {
         expect(createVehicle).not.toHaveBeenCalled();
     });
 
-    test('the example and the text under the plate say both motorcycle formats', () => {
+    test('the example and the text under the plate say both motorcycle formats', async () => {
         // Arrange
         renderForm();
 
         // Act
-        fireEvent.change(field('vehicleType'), { target: { value: 'motorcycle' } });
+        await chooseType('motorcycle');
 
         // Assert
         expect(field('plate')).toHaveAttribute('placeholder', 'Ejemplo: GHT42D o GHT42');
         expect(screen.getByText('Tres letras, dos números y una letra. Las placas antiguas no tienen la letra final.')).toBeInTheDocument();
     });
 
-    test.each(['car', 'truck'])('the text under the plate of a %s says its format', (vehicleType) => {
+    test.each(['car', 'truck'])('the text under the plate of a %s says its format', async (vehicleType) => {
         // Arrange
         renderForm();
 
         // Act
-        fireEvent.change(field('vehicleType'), { target: { value: vehicleType } });
+        await chooseType(vehicleType);
 
         // Assert
         expect(screen.getByText('Tres letras y tres números.')).toBeInTheDocument();
@@ -269,7 +281,7 @@ describe('Register a vehicle: the plate (#427)', () => {
         expect(screen.getByText('Escríbela como aparece en tu vehículo.')).toBeInTheDocument();
     });
 
-    test('the screen reader reads the text under the plate as its description', () => {
+    test('the screen reader reads the text under the plate as its description', async () => {
         // Arrange
         renderForm();
 
@@ -278,7 +290,7 @@ describe('Register a vehicle: the plate (#427)', () => {
         expect(field('plate')).toHaveAccessibleDescription('Escríbela como aparece en tu vehículo.');
 
         // Act
-        fireEvent.change(field('vehicleType'), { target: { value: 'motorcycle' } });
+        await chooseType('motorcycle');
 
         // Assert: the format of the chosen type
         expect(field('plate')).toHaveAccessibleDescription('Tres letras, dos números y una letra. Las placas antiguas no tienen la letra final.');
@@ -295,7 +307,7 @@ describe('Register a vehicle: the plate (#427)', () => {
     });
 });
 
-describe('Edit a vehicle: brand, model and color (#234)', () => {
+describe('Edit a vehicle: model and color (#234)', () => {
     const VEHICLE = { id: 'veh-1', plate: 'ABC123', vehicleType: 'car', brand: 'Mazda', model: '3', color: 'Rojo', visualDescription: '' };
 
     async function openEdit(vehicle = {}) {
@@ -316,33 +328,20 @@ describe('Edit a vehicle: brand, model and color (#234)', () => {
         updateVehicle.mockReset().mockResolvedValue({ data: {} });
     });
 
-    test('a vehicle saved before the rule, with a symbol in its brand, marks that field when saving', async () => {
-        // Arrange: the old brand comes from the API and fills the form
-        await openEdit({ brand: 'Mazda <b>' });
-
-        // Act
-        await save();
-
-        // Assert
-        expect(errorOf('brand')).toHaveTextContent(VEHICLE_TEXT_RULE_MESSAGE.brand);
-        expect(field('brand')).toHaveAttribute('aria-invalid', 'true');
-        expect(errorOf('model')).toBeNull();
-        expect(errorOf('color')).toBeNull();
-        expect(updateVehicle).not.toHaveBeenCalled();
-    });
-
-    test('after fixing the brand, the vehicle is saved', async () => {
+    // #429: the brand is not edited, so a brand saved before the list keeps
+    // working: it is sent as it is saved, and the API keeps it
+    test('a vehicle saved before the list, with a symbol in its brand, is saved with its other changes', async () => {
         // Arrange
         await openEdit({ brand: 'Mazda <b>' });
-        await save();
+        fill('model', 'CX-30');
 
         // Act
-        fill('brand', 'Mazda');
         await save();
 
         // Assert
+        expect(errorOf('brand')).toBeNull();
         expect(updateVehicle).toHaveBeenCalledTimes(1);
-        expect(updateVehicle.mock.calls[0][1]).toMatchObject({ brand: 'Mazda' });
+        expect(updateVehicle.mock.calls[0][1]).toMatchObject({ vehicleType: 'car', brand: 'Mazda <b>', model: 'CX-30' });
     });
 
     test.each(REJECTED)('the %s "%s" (%s) is marked on its own field and nothing is saved', async (name, value) => {
@@ -362,28 +361,27 @@ describe('Edit a vehicle: brand, model and color (#234)', () => {
     test('real values are saved as normal text', async () => {
         // Arrange
         await openEdit();
-        fill('brand', '\uFF2D\uFF41\uFF5A\uFF44\uFF41');
         fill('model', '  Spark   GT ');
-        fill('color', 'Citroe\u0308n');
+        fill('color', 'Citroën');
 
         // Act
         await save();
 
         // Assert
-        expect(updateVehicle.mock.calls[0][1]).toMatchObject({ brand: 'Mazda', model: 'Spark GT', color: 'Citro\u00EBn' });
+        expect(updateVehicle.mock.calls[0][1]).toMatchObject({ brand: 'Mazda', model: 'Spark GT', color: 'Citroën' });
     });
 
-    test('a brand pasted with the invisible U+FEFF at its ends is saved without it, as the backend takes it', async () => {
+    test('a model pasted with the invisible U+FEFF at its ends is saved without it, as the backend takes it', async () => {
         // Arrange
         await openEdit();
-        fill('brand', '\uFEFFMazda\uFEFF');
+        fill('model', '﻿CX-30﻿');
 
         // Act
         await save();
 
         // Assert
-        expect(errorOf('brand')).toBeNull();
-        expect(updateVehicle.mock.calls[0][1]).toMatchObject({ brand: 'Mazda' });
+        expect(errorOf('model')).toBeNull();
+        expect(updateVehicle.mock.calls[0][1]).toMatchObject({ model: 'CX-30' });
     });
 
     test.each(LONG_REAL_VALUES)('a %s of %i %s can be pasted whole and is saved', async (id, _limit, _label, pasted, sent) => {
@@ -399,7 +397,7 @@ describe('Edit a vehicle: brand, model and color (#234)', () => {
         expect(updateVehicle.mock.calls[0][1]).toMatchObject({ [id]: sent });
     });
 
-    test.each(['brand', 'model', 'color'])('a %s left empty says that the field is required and nothing is saved', async (id) => {
+    test.each(['model', 'color'])('a %s left empty says that the field is required and nothing is saved', async (id) => {
         // Arrange
         await openEdit();
         fill(id, '   ');
@@ -426,19 +424,19 @@ describe('Edit a vehicle: brand, model and color (#234)', () => {
     });
 
     test('a text that normalization makes longer than the limit is marked', async () => {
-        // Arrange: 17 ligatures become 51 characters, the limit of the brand is 50
+        // Arrange: 17 ligatures become 51 characters, the limit of the model is 50
         await openEdit();
-        fill('brand', '\uFB03'.repeat(17));
+        fill('model', 'ﬃ'.repeat(17));
 
         // Act
         await save();
 
         // Assert
-        expect(errorOf('brand')).toHaveTextContent('Usa máximo 50 caracteres.');
+        expect(errorOf('model')).toHaveTextContent('Usa máximo 50 caracteres.');
         expect(updateVehicle).not.toHaveBeenCalled();
     });
 
-    test.each(['brand', 'model', 'color'])('if the server rejects the %s, only that field is marked and the banner says to check the marked fields', async (name) => {
+    test.each(['model', 'color'])('if the server rejects the %s, only that field is marked and the banner says to check the marked fields', async (name) => {
         // Arrange
         await openEdit();
         updateVehicle.mockRejectedValue(serverRejects(name));
@@ -449,16 +447,16 @@ describe('Edit a vehicle: brand, model and color (#234)', () => {
         // Assert
         expect(errorOf(name)).toHaveTextContent(VEHICLE_TEXT_RULE_MESSAGE[name]);
         expect(field(name)).toHaveAttribute('aria-invalid', 'true');
-        for (const other of ['brand', 'model', 'color'].filter((id) => id !== name)) {
+        for (const other of ['model', 'color'].filter((id) => id !== name)) {
             expect(errorOf(other)).toBeNull();
         }
         expect(screen.getByText('Revisa los campos marcados')).toBeInTheDocument();
     });
 
     test('if the server names a field this form does not mark, the banner does not point at marked fields', async () => {
-        // Arrange
+        // Arrange: the brand is not edited, so it is not marked either
         await openEdit();
-        updateVehicle.mockRejectedValue(serverRejects('visualDescription'));
+        updateVehicle.mockRejectedValue(serverRejects('brand'));
 
         // Act
         await save();
@@ -466,6 +464,27 @@ describe('Edit a vehicle: brand, model and color (#234)', () => {
         // Assert
         expect(screen.getByText('Ocurrió un error inesperado. Intenta de nuevo')).toBeInTheDocument();
         expect(screen.queryByText('Revisa los campos marcados')).toBeNull();
+        expect(errorOf('brand')).toBeNull();
         expect(errorOf('color')).toBeNull();
+    });
+});
+
+// #429: the model has its example under the field, where it is read whole
+describe('The example of the model (#429)', () => {
+    const MODEL_HINT = 'Ejemplo: CX-30 o V-Strom 650. Puedes agregar el año.';
+
+    test('Editar vehículo says it under the model, as its description', async () => {
+        // Arrange
+        getVehicle.mockResolvedValue({ data: { vehicle: { id: 'veh-1', plate: 'ABC123', vehicleType: 'car', brand: 'Mazda', model: '3', color: 'Rojo' } } });
+
+        // Act
+        render(<MemoryRouter initialEntries={['/vehicles/veh-1/edit']}>
+            <Routes>
+                <Route path="/vehicles/:id/edit" element={<EditVehicle />} />
+            </Routes>
+        </MemoryRouter>);
+
+        // Assert
+        expect(await screen.findByLabelText(/Modelo/)).toHaveAccessibleDescription(MODEL_HINT);
     });
 });
