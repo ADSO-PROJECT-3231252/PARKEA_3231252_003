@@ -141,8 +141,12 @@ Volkswagen when "VW" is typed. Two of the brands of the answer:
   `vehicleType`, written as the list writes it (spaces at the ends, repeated
   spaces and full-width letters do not count). Any other one, an alias
   included, answers 400 `VALIDATION_ERROR` on `brand`, and its message has
-  the closest names of the list when there are some. "Suzuqui" for a car:
+  the closest names of the list when there are some (a brand found by its
+  name comes before one found only by an alias). "Suzuqui" for a car:
   `Brand must be one of the list of this vehicle type (GET /api/vehicles/brands?type=car). Did you mean Suzuki?`
+  A brand of more than 50 characters answers `Brand must be at most 50 characters`
+  instead, without looking for close names: every name of the lists has 50 or
+  less.
 - `PUT /vehicles/:id` never changes the `vehicleType` or the `brand`: the
   plate, or the frame serial and the description of a bicycle, say it is the
   same vehicle. If they are wrong, the vehicle is deleted and registered
