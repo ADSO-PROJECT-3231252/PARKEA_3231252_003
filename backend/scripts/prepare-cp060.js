@@ -1,4 +1,5 @@
 const bcrypt = require('bcrypt');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 async function prepararUsuarios() {
     if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is missing');
@@ -36,12 +37,16 @@ async function prepararUsuarios() {
                         password: hash,
                         roleId: rol.id,
                         emailVerifiedAt: new Date(),
+                        // #376: an account without the current terms gets 403
+                        // TERMS_NOT_ACCEPTED, so the test accounts accept them
+                        termsVersion: TERMS_VERSION,
+                        termsAcceptedAt: new Date(),
                     },
                     transaction,
                 });
 
                 if (!creado) {
-                    await usuario.update({ password: hash }, { transaction });
+                    await usuario.update({ password: hash, termsVersion: TERMS_VERSION, termsAcceptedAt: new Date() }, { transaction });
                 }
 
                 await Vehiculo.findOrCreate({
