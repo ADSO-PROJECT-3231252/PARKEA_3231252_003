@@ -5,14 +5,15 @@ import ReserveSpot from '../src/pages/ReserveSpot';
 import RegisterVehicle from '../src/pages/RegisterVehicle';
 import { SPOTS_WAIT_MS } from '../src/hooks/useSpotsForHours';
 import { getAvailabilityForHours, getZone } from '../src/services/zoneService';
-import { createVehicle, getVehicles } from '../src/services/vehicleService';
+import { createVehicle, getVehicleBrands, getVehicles } from '../src/services/vehicleService';
+import { answerBrands } from './helpers/vehicleBrands';
 import { createReservation } from '../src/services/reservationService';
 import { translateError } from '../src/utils/errorMessages';
 import { REQUIRED_MESSAGE } from '../src/utils/validators';
 
 // The screens do not call the real API
 jest.mock('../src/services/zoneService', () => ({ getZone: jest.fn(), getAvailabilityForHours: jest.fn() }));
-jest.mock('../src/services/vehicleService', () => ({ getVehicles: jest.fn(), createVehicle: jest.fn() }));
+jest.mock('../src/services/vehicleService', () => ({ getVehicles: jest.fn(), createVehicle: jest.fn(), getVehicleBrands: jest.fn() }));
 jest.mock('../src/services/reservationService', () => ({ createReservation: jest.fn() }));
 
 // HU-31: the zone accepts cars and trucks, the trucks full now. Its id is a
@@ -89,6 +90,7 @@ beforeEach(() => {
     getZone.mockReset();
     getVehicles.mockReset();
     createVehicle.mockReset();
+    getVehicleBrands.mockReset().mockImplementation(answerBrands);
     createReservation.mockReset();
     getAvailabilityForHours.mockReset().mockReturnValue(new Promise(() => {}));
 });
