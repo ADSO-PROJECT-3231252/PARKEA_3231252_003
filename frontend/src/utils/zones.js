@@ -67,7 +67,7 @@ export function getZoneToggleSuccess(zone) {
         : `La zona ${zone.name} fue desactivada. Ya no aparece en la lista pública ni acepta reservas nuevas.`;
 }
 
-// "motos", "motos y camiones", "carros, motos y camiones"
+// "motos", "motos y bicicletas", "carros, motos y vehículos pesados"
 export function joinTypes(types) {
     const names = types.map(vehicleTypePlural);
     return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;

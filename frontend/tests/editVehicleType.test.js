@@ -82,7 +82,7 @@ describe('Changing the type of a vehicle with a reservation (HU-31 AC-13)', () =
         expect(await screen.findByText('Mis vehículos')).toBeInTheDocument();
     });
 
-    test('a truck says "Camión" as the type to keep', async () => {
+    test('a truck says "Vehículo pesado" as the type to keep', async () => {
         // Arrange
         updateVehicle.mockRejectedValue(HAS_RESERVATION);
         const user = await openEdit({ ...VEHICLE, vehicleType: 'truck' });
@@ -92,6 +92,6 @@ describe('Changing the type of a vehicle with a reservation (HU-31 AC-13)', () =
         await save(user);
 
         // Assert
-        expect(await screen.findByRole('alert')).toHaveTextContent('Deja "Camión" para guardar los demás cambios.');
+        expect(await screen.findByRole('alert')).toHaveTextContent('Deja "Vehículo pesado" para guardar los demás cambios.');
     });
 });

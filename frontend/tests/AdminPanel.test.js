@@ -431,7 +431,7 @@ describe('The full-zone alerts by type of vehicle (HU-31 AC-14)', () => {
         // Assert
         const moto = await screen.findByText('La zona "Centro" no tiene cupos libres para motos.');
         expect(moto.closest('[role="alert"]')).toHaveTextContent('Ver zonas');
-        expect(screen.getByText('La zona "Centro" no tiene cupos libres para camiones.')).toBeInTheDocument();
+        expect(screen.getByText('La zona "Centro" no tiene cupos libres para vehículos pesados.')).toBeInTheDocument();
         expect(screen.queryByText(/ha alcanzado su capacidad máxima/)).not.toBeInTheDocument();
     });
 
@@ -460,5 +460,59 @@ describe('The full-zone alerts by type of vehicle (HU-31 AC-14)', () => {
             errors.mockRestore();
             jest.useRealTimers();
         }
+    });
+});
+
+// #428: the occupancy and the full-zone alerts of bicycles and motocarros
+describe('Bicycles and motocarros in the panel (#428)', () => {
+    const POPA = {
+        zoneId: 'zone-2',
+        zoneName: 'La Popa',
+        totalSlots: 46,
+        occupiedSlots: 30,
+        // In another order than the one of the screens
+        vehicleTypes: [
+            { vehicleType: 'truck', totalSlots: 4, occupiedSlots: 1 },
+            { vehicleType: 'tricycle', totalSlots: 4, occupiedSlots: 4 },
+            { vehicleType: 'bicycle', totalSlots: 10, occupiedSlots: 8 },
+            { vehicleType: 'motorcycle', totalSlots: 8, occupiedSlots: 2 },
+            { vehicleType: 'car', totalSlots: 20, occupiedSlots: 15 },
+        ],
+    };
+
+    test('the occupancy shows the five types in the order of the screens', async () => {
+        // Arrange
+        answer({ occupancyRows: [POPA] });
+
+        // Act
+        renderPanel();
+        const box = await section('Ocupación por zona');
+
+        // Assert
+        const types = await within(box).findByRole('list', { name: 'Ocupación por tipo de vehículo' });
+        expect(within(types).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+            'Carro: 15 de 20 ocupados, Disponible',
+            'Moto: 2 de 8 ocupados, Disponible',
+            'Bicicleta: 8 de 10 ocupados, Casi llena',
+            'Motocarro: 4 de 4 ocupados, Llena',
+            'Vehículo pesado: 1 de 4 ocupados, Disponible',
+        ]);
+    });
+
+    test('a full type of bicycles or motocarros is an alert of its own', async () => {
+        // Arrange
+        answer({
+            alerts: [
+                { type: 'zone_full', severity: 'warning', zoneId: 'zone-2', zoneName: 'La Popa', vehicleType: 'tricycle' },
+                { type: 'zone_full', severity: 'warning', zoneId: 'zone-3', zoneName: 'Parque Olaya', vehicleType: 'bicycle' },
+            ],
+        });
+
+        // Act
+        renderPanel();
+
+        // Assert
+        expect(await screen.findByText('La zona "La Popa" no tiene cupos libres para motocarros.')).toBeInTheDocument();
+        expect(screen.getByText('La zona "Parque Olaya" no tiene cupos libres para bicicletas.')).toBeInTheDocument();
     });
 });

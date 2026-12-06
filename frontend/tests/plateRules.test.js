@@ -45,6 +45,9 @@ describe('isValidPlate', () => {
         ['GHT42D', 'motorcycle'],
         ['GHT42', 'motorcycle'],
         ['ght 42', 'motorcycle'],
+        ['123ABC', 'tricycle'],
+        ['123 abc', 'tricycle'],
+        ['123-ABC', 'tricycle'],
     ])('accepts %s for a %s', (plate, vehicleType) => {
         // Act
         const result = isValidPlate(plate, vehicleType);
@@ -68,6 +71,18 @@ describe('isValidPlate', () => {
         ['CD1234', 'motorcycle', 'a diplomatic plate'],
         ['ıBC123', 'car', 'a letter of another alphabet'],
         ['ＧＨＴ４２１', 'car', 'full width letters and digits'],
+        ['GHT421', 'tricycle', 'a car plate for a motocarro (#428)'],
+        ['GHT42D', 'tricycle', 'a motorcycle plate for a motocarro (#428)'],
+        ['123ABC', 'car', 'a motocarro plate for a car (#428)'],
+        ['123ABC', 'truck', 'a motocarro plate for a truck (#428)'],
+        ['123ABC', 'motorcycle', 'a motocarro plate for a motorcycle (#428)'],
+        ['12ABC', 'tricycle', 'two digits (#428)'],
+        ['1234ABC', 'tricycle', 'four digits (#428)'],
+        ['123AB', 'tricycle', 'two letters (#428)'],
+        ['123ABCD', 'tricycle', 'four letters (#428)'],
+        ['１２３ABC', 'tricycle', 'full width digits (#428)'],
+        ['GHT421', 'bicycle', 'any plate for a bicycle, which has none (#428)'],
+        ['123ABC', 'bicycle', 'any plate for a bicycle, which has none (#428)'],
         ['GHT421', 'bus', 'a type that does not exist'],
         ['GHT421', 'constructor', 'a name that every object has'],
         [undefined, 'car', 'no plate'],

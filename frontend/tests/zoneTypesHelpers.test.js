@@ -75,9 +75,9 @@ describe('getTypesOffDialog (AC-05)', () => {
             { type: 'motorcycle', openReservations: null },
             { type: 'truck', openReservations: null },
         ]);
-        expect(title).toBe('Dejar de recibir motos y camiones');
+        expect(title).toBe('Dejar de recibir motos y vehículos pesados');
         expect(message).toBe(
-            'La zona Centro no aceptará reservas nuevas de motos y camiones. ' +
+            'La zona Centro no aceptará reservas nuevas de motos y vehículos pesados. ' +
                 'Si tiene reservas pendientes o activas de esos tipos, seguirán válidas hasta que terminen. ' +
                 'Sus cupos y sus tarifas se conservan si los vuelves a marcar.',
         );

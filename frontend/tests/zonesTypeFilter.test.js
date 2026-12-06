@@ -130,13 +130,13 @@ describe('The zone list shows the types of each zone (AC-08)', () => {
 });
 
 describe('The filter by type of vehicle (AC-09)', () => {
-    test('has "Todos", "Carro", "Moto" and "Camión", with "Todos" chosen', async () => {
+    test('has "Todos" and the five types in their order, with "Todos" chosen (#428)', async () => {
         // Act
         renderZones();
         await screen.findByText('Parqueadero Centro');
 
         // Assert: a group with a visible name, and every zone listed
-        expect(within(filter()).getAllByRole('radio').map((radio) => radio.labels[0].textContent)).toEqual(['Todos', 'Carro', 'Moto', 'Camión']);
+        expect(within(filter()).getAllByRole('radio').map((radio) => radio.labels[0].textContent)).toEqual(['Todos', 'Carro', 'Moto', 'Bicicleta', 'Motocarro', 'Vehículo pesado']);
         expect(option('Todos')).toBeChecked();
         expect(screen.getByText('Tipo de vehículo').tagName).toBe('LEGEND');
         expect(listed()).toEqual(['Parqueadero Centro', 'Av. Simón Bolívar', 'Estadio']);
@@ -250,7 +250,7 @@ describe('The filter by type of vehicle (AC-09)', () => {
         const user = renderZones(['/', '/zones']);
         await screen.findByText('Parqueadero Centro');
         await user.click(option('Moto'));
-        await user.click(option('Camión'));
+        await user.click(option('Vehículo pesado'));
 
         // Act
         await user.click(screen.getByRole('button', { name: 'Atrás' }));
@@ -354,8 +354,8 @@ describe('No zone for the filter (AC-09)', () => {
         // Arrange
         const user = renderZones(['/zones?type=truck']);
         await screen.findByRole('button', { name: 'Ver todos los tipos' });
-        expect(shownText('Ninguna zona recibe camiones en este momento.')).toBeInTheDocument();
-        expect(searchStatus()).toHaveTextContent('Ninguna zona recibe camiones en este momento.');
+        expect(shownText('Ninguna zona recibe vehículos pesados en este momento.')).toBeInTheDocument();
+        expect(searchStatus()).toHaveTextContent('Ninguna zona recibe vehículos pesados en este momento.');
         expect(screen.queryByText('Limpiar búsqueda', { selector: 'button' })).not.toBeInTheDocument();
 
         // Act
@@ -492,5 +492,52 @@ describe('The filter and the map (AC-09)', () => {
         // Assert
         expect(where()).toBe('/zones?type=motorcycle');
         expect(listed()).toEqual(['Av. Simón Bolívar', 'Parqueadero Centro']);
+    });
+});
+
+// #428: bicycles and motocarros in the filter, each with its icon, and the
+// options go on to the next line instead of a horizontal scroll at 320 px
+describe('Bicycles and motocarros in the filter (#428)', () => {
+    const PARQUE = zone('zone-parque', 'Parque Olaya', [type('car', 10, 18, 2500), type('bicycle', 7, 10, 500)]);
+    const POPA = zone('zone-popa', 'La Popa', [type('car', 20, 24, 1800), type('tricycle', 4, 4, 1200), type('truck', 1, 4, 5000)]);
+
+    test.each([
+        ['Bicicleta', 'bicycle', ['Parque Olaya'], '1 zona recibe bicicletas.'],
+        ['Motocarro', 'tricycle', ['La Popa'], '1 zona recibe motocarros.'],
+        ['Vehículo pesado', 'truck', ['La Popa'], '1 zona recibe vehículos pesados.'],
+    ])('"%s" shows only the zones that accept it', async (name, value, zones, status) => {
+        // Arrange
+        const user = renderZones(['/zones'], [...ZONES, PARQUE, POPA]);
+        await screen.findByText('Parque Olaya');
+
+        // Act
+        await user.click(option(name));
+
+        // Assert
+        expect(listed()).toEqual(zones);
+        expect(where()).toBe(`/zones?type=${value}`);
+        expect(searchStatus()).toHaveTextContent(status);
+    });
+
+    test('each type has its icon next to its name, and the motocarro its own one', async () => {
+        // Act
+        renderZones();
+        await screen.findByText('Parqueadero Centro');
+
+        // Assert
+        const icons = within(filter()).getAllByRole('radio').map((radio) => radio.labels[0].querySelectorAll('svg').length);
+        expect(icons).toEqual([0, 1, 1, 1, 1, 1]);
+        expect(option('Motocarro').labels[0].querySelector('path[d="M10.6 16.2a1.6 1.6 0 0 1 .3 2.6"]')).not.toBeNull();
+    });
+
+    test('the six options go on to the next line when they do not fit, instead of scrolling sideways', async () => {
+        // Act
+        renderZones();
+        await screen.findByText('Parqueadero Centro');
+
+        // Assert
+        const row = option('Todos').closest('div').parentElement;
+        expect(row).toHaveClass('flex', 'flex-wrap');
+        expect(row).not.toHaveClass('overflow-x-auto');
     });
 });

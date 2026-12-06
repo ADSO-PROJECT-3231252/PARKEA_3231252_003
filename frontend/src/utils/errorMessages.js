@@ -42,6 +42,8 @@ const errorMessages = {
     // Vehicles
     VEHICLE_NOT_FOUND: 'Vehículo no encontrado',
     PLATE_ALREADY_REGISTERED: 'Esta placa ya está registrada',
+    // #428: the frame serial of a bicycle is already in another vehicle
+    FRAME_SERIAL_ALREADY_REGISTERED: 'Este número de serie ya está registrado',
     VEHICLE_HAS_ACTIVE_RESERVATION: 'Este vehículo tiene una reserva activa. Cancélala antes de eliminarlo',
     INVALID_PLATE_FORMAT: 'El formato de la placa no corresponde al tipo de vehículo seleccionado',
     VEHICLE_LIMIT_REACHED: `Alcanzaste el máximo de ${MAX_ACTIVE_VEHICLES} vehículos activos. Elimina uno antes de registrar otro`,

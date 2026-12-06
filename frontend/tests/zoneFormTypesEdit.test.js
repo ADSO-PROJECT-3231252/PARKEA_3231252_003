@@ -77,16 +77,16 @@ describe('"Editar zona" with its vehicle types (HU-31 AC-04, AC-05)', () => {
         // Assert
         expect(checkbox('Carro')).toBeChecked();
         expect(checkbox('Moto')).toBeChecked();
-        expect(checkbox('Camión')).not.toBeChecked();
-        expect(screen.getByText('No recibe camiones. Si marcas este tipo, vuelve con 4 cupos y $ 5.000 por hora.')).toBeInTheDocument();
+        expect(checkbox('Vehículo pesado')).not.toBeChecked();
+        expect(screen.getByText('No recibe vehículos pesados. Si marcas este tipo, vuelve con 4 cupos y $ 5.000 por hora.')).toBeInTheDocument();
         expect(slotsOf('motos')).toHaveAccessibleDescription('Mínimo 2: hay 2 cupos con reservas pendientes o activas.');
 
         // Act: checking it again brings them back
-        await user.click(checkbox('Camión'));
+        await user.click(checkbox('Vehículo pesado'));
 
         // Assert
-        expect(slotsOf('camiones')).toHaveValue('4');
-        expect(rateOf('camiones')).toHaveValue('5000');
+        expect(slotsOf('vehículos pesados')).toHaveValue('4');
+        expect(rateOf('vehículos pesados')).toHaveValue('5000');
     });
 
     test('a new rate says that only the new reservations of that type pay it', async () => {

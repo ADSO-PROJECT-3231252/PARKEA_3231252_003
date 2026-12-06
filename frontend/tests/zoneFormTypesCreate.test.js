@@ -53,7 +53,7 @@ describe('"Crear zona" with its vehicle types (HU-31 AC-01, AC-02)', () => {
         // Arrange
         const user = await renderCreate();
         const group = screen.getByRole('group', { name: /Tipos de vehículo/ });
-        expect(within(group).getAllByRole('checkbox').map((box) => box.closest('li').textContent)).toEqual(['Carro', 'Moto', 'Camión']);
+        expect(within(group).getAllByRole('checkbox').map((box) => box.closest('li').textContent)).toEqual(['Carro', 'Moto', 'Bicicleta', 'Motocarro', 'Vehículo pesado']);
         expect(screen.queryByLabelText(/^Cupos de motos/)).not.toBeInTheDocument();
 
         // Act
@@ -72,14 +72,14 @@ describe('"Crear zona" with its vehicle types (HU-31 AC-01, AC-02)', () => {
         await user.type(rateOf('carros'), '2000');
 
         // Act
-        await user.click(checkbox('Camión'));
+        await user.click(checkbox('Vehículo pesado'));
 
         // Assert
-        expect(rateOf('camiones')).toHaveValue('2000');
-        await user.clear(rateOf('camiones'));
-        await user.type(rateOf('camiones'), '5000');
+        expect(rateOf('vehículos pesados')).toHaveValue('2000');
+        await user.clear(rateOf('vehículos pesados'));
+        await user.type(rateOf('vehículos pesados'), '5000');
         expect(rateOf('carros')).toHaveValue('2000');
-        expect(rateOf('camiones')).toHaveAccessibleDescription('Se cobrarán $\u00a05.000 por cada hora de parqueo.');
+        expect(rateOf('vehículos pesados')).toHaveAccessibleDescription('Se cobrarán $\u00a05.000 por cada hora de parqueo.');
     });
 
     test('the form shows the total of the checked types', async () => {
@@ -132,16 +132,16 @@ describe('"Crear zona" with its vehicle types (HU-31 AC-01, AC-02)', () => {
         const user = await renderCreate();
         await user.click(checkbox('Moto'));
         await user.type(rateOf('motos'), '1000');
-        await user.click(checkbox('Camión'));
-        await user.type(slotsOf('camiones'), '4');
-        await user.clear(rateOf('camiones'));
+        await user.click(checkbox('Vehículo pesado'));
+        await user.type(slotsOf('vehículos pesados'), '4');
+        await user.clear(rateOf('vehículos pesados'));
 
         // Act
         await user.click(save('Guardar zona'));
 
         // Assert
         expect(slotsOf('motos')).toHaveAccessibleDescription('Este campo es obligatorio.');
-        expect(rateOf('camiones')).toHaveAccessibleDescription('Este campo es obligatorio.');
+        expect(rateOf('vehículos pesados')).toHaveAccessibleDescription('Este campo es obligatorio.');
         expect(slotsOf('motos')).toHaveFocus();
         expect(createZone).not.toHaveBeenCalled();
     });
@@ -149,9 +149,9 @@ describe('"Crear zona" with its vehicle types (HU-31 AC-01, AC-02)', () => {
     test('it sends the checked types, in the order car, motorcycle, truck', async () => {
         // Arrange
         const user = await renderCreate();
-        await user.click(checkbox('Camión'));
-        await user.type(slotsOf('camiones'), '4');
-        await user.type(rateOf('camiones'), '5000');
+        await user.click(checkbox('Vehículo pesado'));
+        await user.type(slotsOf('vehículos pesados'), '4');
+        await user.type(rateOf('vehículos pesados'), '5000');
         await user.click(checkbox('Carro'));
         await user.type(slotsOf('carros'), '20');
 
@@ -185,3 +185,37 @@ describe('"Crear zona" with its vehicle types (HU-31 AC-01, AC-02)', () => {
     });
 });
 
+
+// #428: an administrator can give a zone spots and a rate for bicycles and
+// motocarros, like for any type
+describe('"Crear zona" with bicycles and motocarros (#428)', () => {
+    test('it sends them with their spots and rates, in the order of the types', async () => {
+        // Arrange: checked in another order than the one of the screens
+        const user = await renderCreate();
+        await user.click(checkbox('Motocarro'));
+        await user.type(slotsOf('motocarros'), '4');
+        await user.type(rateOf('motocarros'), '1200');
+        await user.click(checkbox('Bicicleta'));
+        await user.type(slotsOf('bicicletas'), '10');
+        await user.clear(rateOf('bicicletas'));
+        await user.type(rateOf('bicicletas'), '500');
+
+        // Act
+        await user.click(save('Guardar zona'));
+
+        // Assert
+        expect(createZone.mock.calls[0][0].vehicleTypes).toEqual([
+            { vehicleType: 'bicycle', totalSlots: 10, hourlyRate: 500 },
+            { vehicleType: 'tricycle', totalSlots: 4, hourlyRate: 1200 },
+        ]);
+    });
+
+    test('each one has its icon, and the motocarro its own one', async () => {
+        // Act
+        await renderCreate();
+
+        // Assert
+        expect(checkbox('Bicicleta').closest('li').querySelector('svg')).not.toBeNull();
+        expect(checkbox('Motocarro').closest('li').querySelector('path[d="M10.6 16.2a1.6 1.6 0 0 1 .3 2.6"]')).not.toBeNull();
+    });
+});

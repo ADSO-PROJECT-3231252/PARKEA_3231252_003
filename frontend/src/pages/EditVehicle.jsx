@@ -1,18 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Car, IdCard, Tag, Layers, Palette, Eye, ChevronDown, AlertCircle, RefreshCw } from 'lucide-react';
-import { isNotEmpty, isValidPlate, REQUIRED_MESSAGE } from '../utils/validators';
+import { Car, IdCard, Hash, Tag, Layers, Palette, Eye, ChevronDown, AlertCircle, RefreshCw } from 'lucide-react';
+import {
+    isNotEmpty,
+    isValidPlate,
+    REQUIRED_MESSAGE,
+    normalizeFrameSerial,
+    isValidFrameSerial,
+    FRAME_SERIAL_MESSAGE,
+} from '../utils/validators';
 import { getVehicle, updateVehicle } from '../services/vehicleService';
 import { isNoResponse, loadErrorText, translateError } from '../utils/errorMessages';
 import { MAX_LENGTH } from '../utils/vehicleFieldLimits';
 import { isValidVehicleText, normalizeVehicleText, VEHICLE_TEXT_RULE_MESSAGE } from '../utils/vehicleRules';
 import { VEHICLE_TYPE_OPTIONS, vehicleTypeLabel } from '../utils/vehicleTypes';
+import { NO_PLATE } from '../utils/vehicleIdentity';
 import FieldRow from '../components/FieldRow';
 import usePendingFocus from '../hooks/usePendingFocus';
 
 // #390: the fields in the order they are shown (the plate is not edited), to
-// send the focus to the first one that fails
-const FIELD_ORDER = ['vehicleType', 'brand', 'model', 'visualDescription', 'color'];
+// send the focus to the first one that fails. #428: the frame serial of a
+// bicycle goes after its plate.
+const FIELD_ORDER = ['vehicleType', 'frameSerial', 'brand', 'model', 'visualDescription', 'color'];
+
+// #428: a bicycle has no plate, and the plate can't be edited, so a vehicle
+// can't become a bicycle or stop being one (until #429 locks the type). Its
+// select only offers "Bicicleta", and the select of any other type doesn't
+// offer it. A bicycle may have the serial of its frame, and its visual
+// description is required.
+const BICYCLE = 'bicycle';
+const BICYCLE_OPTIONS = VEHICLE_TYPE_OPTIONS.filter(({ value }) => value === BICYCLE);
+const OTHER_OPTIONS = VEHICLE_TYPE_OPTIONS.filter(({ value }) => value !== BICYCLE);
 
 export default function EditVehicle() {
     const navigate = useNavigate();
@@ -24,6 +42,7 @@ export default function EditVehicle() {
         model: '',
         color: '',
         visualDescription: '',
+        frameSerial: '',
     });
     const [errors, setErrors] = useState({});
     const [serverError, setServerError] = useState('');
@@ -36,6 +55,7 @@ export default function EditVehicle() {
     // HU-31 AC-13: the type the vehicle has, which it keeps while it has a
     // reservation that has not ended
     const [savedType, setSavedType] = useState('');
+    const isBicycle = savedType === BICYCLE;
     const fetchVehicle = useCallback(() => {
         getVehicle(id)
             .then(({ data }) => {
@@ -48,6 +68,7 @@ export default function EditVehicle() {
                     model: vehicle.model ?? '',
                     color: vehicle.color ?? '',
                     visualDescription: vehicle.visualDescription ?? '',
+                    frameSerial: vehicle.frameSerial ?? '',
                 });
                 setFetchError(null);
             })
@@ -68,7 +89,9 @@ export default function EditVehicle() {
     };
     const handleChange = (e) => {
         const { name, value } = e.target;
-        setForm((prev) => ({ ...prev, [name]: value }));
+        // #428: the serial without spaces and in capitals as it is typed,
+        // keeping its hyphens, like when it is registered
+        setForm((prev) => ({ ...prev, [name]: name === 'frameSerial' ? normalizeFrameSerial(value) : value }));
     };
     const handleTypeChange = (e) => {
         const vehicleType = e.target.value;
@@ -110,8 +133,14 @@ export default function EditVehicle() {
         // emojis and accents written apart). The column is VARCHAR(255) and
         // MySQL counts code points, so the description is counted like that,
         // after NFC (an accent written apart joins its letter) and the trim
+        // #428: optional, but checked when typed
+        if (isBicycle && isNotEmpty(form.frameSerial) && !isValidFrameSerial(form.frameSerial)) {
+            newErrors.frameSerial = FRAME_SERIAL_MESSAGE;
+        }
         const description = form.visualDescription.normalize('NFC').trim();
-        if ([...description].length > MAX_LENGTH.visualDescription) {
+        if (isBicycle && !description) {
+            newErrors.visualDescription = REQUIRED_MESSAGE;
+        } else if ([...description].length > MAX_LENGTH.visualDescription) {
             newErrors.visualDescription = `Usa máximo ${MAX_LENGTH.visualDescription} caracteres.`;
         }
         setErrors(newErrors);
@@ -140,6 +169,9 @@ export default function EditVehicle() {
                 // old description could never be deleted.
                 visualDescription: form.visualDescription.normalize('NFC').trim(),
             };
+            // #428: the serial of a bicycle is always sent, like the
+            // description: an empty one removes the one saved
+            if (isBicycle) payload.frameSerial = form.frameSerial;
             await updateVehicle(id, payload);
             // AC-08: success message + return to list with updated data.
             navigate('/vehicles', { state: { vehicleUpdated: true } });
@@ -148,6 +180,10 @@ export default function EditVehicle() {
             if (code === 'INVALID_PLATE_FORMAT') {
                 pendingFocusRef.current = 'vehicleType';
                 setErrors((prev) => ({ ...prev, vehicleType: translateError(code) }));
+            } else if (code === 'FRAME_SERIAL_ALREADY_REGISTERED') {
+                // #428: on the serial, with the focus there
+                pendingFocusRef.current = 'frameSerial';
+                setErrors((prev) => ({ ...prev, frameSerial: translateError(code) }));
             } else if (code === 'VEHICLE_HAS_ACTIVE_RESERVATION') {
                 // HU-31 AC-13: nothing was saved. The message is on the type,
                 // with the way to save the other changes, and the focus goes there.
@@ -162,6 +198,8 @@ export default function EditVehicle() {
                 const fieldErrors = {};
                 for (const { path } of err.response.data.errors ?? []) {
                     if (VEHICLE_TEXT_RULE_MESSAGE[path]) fieldErrors[path] = VEHICLE_TEXT_RULE_MESSAGE[path];
+                    // #428: the serial has the same rules on both sides
+                    if (path === 'frameSerial') fieldErrors.frameSerial = FRAME_SERIAL_MESSAGE;
                 }
                 const markedAny = Object.keys(fieldErrors).length > 0;
                 setErrors((prev) => ({ ...prev, ...fieldErrors }));
@@ -269,7 +307,7 @@ text-caption text-danger focus:outline-none`}
 px-3 py-2.5 text-body text-neutral-900 focus:outline-none
 focus:ring-2 focus:ring-parkea-600 ${errors.vehicleType ? 'border-danger' : 'border-neutral-200'}`}
                             >
-                                {VEHICLE_TYPE_OPTIONS.map((opt) => (
+                                {(isBicycle ? BICYCLE_OPTIONS : OTHER_OPTIONS).map((opt) => (
                                     <option key={opt.value} value={opt.value}>
                                         {opt.label}
                                     </option>
@@ -295,22 +333,54 @@ focus:ring-2 focus:ring-parkea-600 ${errors.vehicleType ? 'border-danger' : 'bor
                         <label htmlFor="plate" className="block text-label text-neutral-700">
                             Placa
                         </label>
+                        {/* #428: a bicycle has no plate: "Sin placa" in normal text, not
+                            in the font of the plates, and without the note to change it */}
                         <input
                             id="plate"
                             name="plate"
                             type="text"
-                            value={plate}
+                            value={isBicycle ? NO_PLATE : plate}
                             disabled
-                            aria-describedby="plate-note"
+                            aria-describedby={isBicycle ? undefined : 'plate-note'}
                             className={`mt-1 w-full cursor-not-allowed rounded-md border
-border-neutral-200 bg-neutral-100 px-3 py-2.5 font-mono
+border-neutral-200 bg-neutral-100 px-3 py-2.5 ${isBicycle ? '' : 'font-mono'}
 text-body text-neutral-600`}
                         />
-                        <p id="plate-note" className="mt-1 text-caption text-neutral-600">
-                            La placa no se puede editar. Para cambiarla, elimina este vehículo y regístralo de
-                            nuevo.
-                        </p>
+                        {!isBicycle && (
+                            <p id="plate-note" className="mt-1 text-caption text-neutral-600">
+                                La placa no se puede editar. Para cambiarla, elimina este vehículo y regístralo de
+                                nuevo.
+                            </p>
+                        )}
                     </FieldRow>
+                    {isBicycle && (
+                        <FieldRow icon={Hash}>
+                            <label htmlFor="frameSerial" className="block text-label text-neutral-700">
+                                Número de serie del marco <span className="text-neutral-600">(opcional)</span>
+                            </label>
+                            <input
+                                id="frameSerial"
+                                name="frameSerial"
+                                type="text"
+                                value={form.frameSerial}
+                                onChange={handleChange}
+                                placeholder="Ejemplo: WTU123-X"
+                                aria-invalid={Boolean(errors.frameSerial)}
+                                aria-describedby={errors.frameSerial ? 'frameSerial-error frameSerial-hint' : 'frameSerial-hint'}
+                                className={`mt-1 w-full rounded-md border px-3 py-2.5 font-mono text-body
+text-neutral-900 placeholder:font-sans placeholder:text-neutral-500 focus:outline-none
+focus:ring-2 focus:ring-parkea-600 ${errors.frameSerial ? 'border-danger' : 'border-neutral-200'}`}
+                            />
+                            {errors.frameSerial && (
+                                <p id="frameSerial-error" role="alert" className="mt-1 text-caption text-danger">
+                                    {errors.frameSerial}
+                                </p>
+                            )}
+                            <p id="frameSerial-hint" className="mt-1 text-caption text-neutral-600">
+                                Suele estar grabado debajo del marco, donde van los pedales.
+                            </p>
+                        </FieldRow>
+                    )}
                     <FieldRow icon={Tag}>
                         <label htmlFor="brand" className="block text-label text-neutral-700">
                             Marca <span className="text-danger">*</span>
@@ -359,7 +429,8 @@ focus:ring-2 focus:ring-parkea-600 ${errors.model ? 'border-danger' : 'border-ne
                     </FieldRow>
                     <FieldRow icon={Eye}>
                         <label htmlFor="visualDescription" className="block text-label text-neutral-700">
-                            Descripción visual <span className="text-neutral-600">(opcional)</span>
+                            Descripción visual{' '}
+                            {isBicycle ? <span className="text-danger">*</span> : <span className="text-neutral-600">(opcional)</span>}
                         </label>
                         <textarea
                             id="visualDescription"

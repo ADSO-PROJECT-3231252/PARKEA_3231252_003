@@ -138,3 +138,26 @@ describe('Paying a pending reservation (#382)', () => {
         expect(payReservation).not.toHaveBeenCalled();
     });
 });
+
+// #428: a bicycle has no plate. The line of the vehicle says "Sin placa" in
+// normal text, while a plate stays in the font of the plates.
+describe('The vehicle on the payment screen (#428)', () => {
+    test('a bicycle says "Sin placa" in normal text, with its brand, model and color', async () => {
+        // Act
+        renderPayment({ vehicle: { id: 'vehicle-2', plate: null, vehicleType: 'bicycle', frameSerial: 'WTU123-X', brand: 'GW', model: 'Zeus', color: 'Negro' } });
+
+        // Assert
+        const value = await valueOf('Vehículo');
+        expect(value).toHaveTextContent(/^Sin placa - GW Zeus - Negro$/);
+        expect(screen.getByText('Sin placa')).toHaveClass('font-sans');
+    });
+
+    test('a plate stays in the font of the plates', async () => {
+        // Act
+        renderPayment({});
+
+        // Assert
+        expect(await valueOf('Vehículo')).toHaveTextContent(/^ABC12D - Yamaha FZ - Negro$/);
+        expect(screen.getByText('ABC12D')).toHaveClass('font-mono');
+    });
+});

@@ -104,7 +104,7 @@ describe('The vehicles the zone accepts (AC-10)', () => {
         expect(optionOf('GHT421')).toBeEnabled();
         expect(optionOf('GHT421')).toHaveTextContent(/^GHT421 · Carro · Kia Rio · Rojo$/);
         expect(optionOf('TRK123')).toBeEnabled();
-        expect(optionOf('TRK123')).toHaveTextContent(/^TRK123 · Camión · Chevrolet NHR · Blanco$/);
+        expect(optionOf('TRK123')).toHaveTextContent(/^TRK123 · Vehículo pesado · Chevrolet NHR · Blanco$/);
     });
 
     test('the first vehicle that fits is chosen, though the default one comes first', async () => {
@@ -129,7 +129,7 @@ describe('The vehicles the zone accepts (AC-10)', () => {
         await renderScreen();
 
         // Assert
-        expect(screen.getByText('Recibe carros y camiones.')).toBeInTheDocument();
+        expect(screen.getByText('Recibe carros y vehículos pesados.')).toBeInTheDocument();
         expect(screen.getByText('cupos de carros libres ahora').parentElement).toHaveTextContent(/^12\s*de\s*20\s*cupos de carros libres ahora$/);
         expect(screen.getByText('Disponible')).toBeInTheDocument();
         expect(screen.getByText('Tarifa por hora de carros').nextElementSibling).toHaveTextContent('$ 3.000');
@@ -156,11 +156,11 @@ describe('The vehicles the zone accepts (AC-10)', () => {
         await user.selectOptions(select(), 'v-truck');
 
         // Assert: the trucks are full now, but other hours may have room
-        expect(screen.getByText('cupos de camiones libres ahora').parentElement).toHaveTextContent(/^0\s*de\s*4\s*cupos de camiones libres ahora$/);
+        expect(screen.getByText('cupos de vehículos pesados libres ahora').parentElement).toHaveTextContent(/^0\s*de\s*4\s*cupos de vehículos pesados libres ahora$/);
         expect(screen.getByText('Llena')).toBeInTheDocument();
-        expect(screen.getByText('No hay cupos de camiones en este momento, pero puedes reservar para otro horario.')).toBeInTheDocument();
-        expect(screen.getByText('Tarifa por hora de camiones').nextElementSibling).toHaveTextContent('$ 6.000');
-        expect(rateLine()).toHaveTextContent('Tarifa para camiones: $ 6.000 por hora.');
+        expect(screen.getByText('No hay cupos de vehículos pesados en este momento, pero puedes reservar para otro horario.')).toBeInTheDocument();
+        expect(screen.getByText('Tarifa por hora de vehículos pesados').nextElementSibling).toHaveTextContent('$ 6.000');
+        expect(rateLine()).toHaveTextContent('Tarifa para vehículos pesados: $ 6.000 por hora.');
         expect(screen.getByText('(Tarifa: $ 6.000 x 2 horas)')).toBeInTheDocument();
         expect(screen.getByText('$ 12.000')).toBeInTheDocument();
     });
@@ -204,7 +204,7 @@ describe('The vehicles the zone accepts (AC-10)', () => {
             });
 
             // Assert
-            expect(screen.getByText('Hay 1 cupo de camiones para ese horario.')).toBeInTheDocument();
+            expect(screen.getByText('Hay 1 cupo de vehículos pesados para ese horario.')).toBeInTheDocument();
             expect(getAvailabilityForHours).toHaveBeenCalledTimes(2);
             expect(getAvailabilityForHours).toHaveBeenLastCalledWith(
                 ZONE_ID,
@@ -366,7 +366,7 @@ describe('None of the vehicles fits (AC-11)', () => {
         await renderScreen({ vehicles: [MOTO] });
 
         // Assert
-        expect(screen.getByText('Esta zona recibe carros y camiones, y ninguno de tus vehículos es de esos tipos.')).toBeInTheDocument();
+        expect(screen.getByText('Esta zona recibe carros y vehículos pesados, y ninguno de tus vehículos es de esos tipos.')).toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Centro' })).toBeInTheDocument();
         expect(screen.queryByLabelText(/^Vehículo/)).not.toBeInTheDocument();
         expect(document.getElementById('startDate')).toBeNull();
@@ -392,7 +392,7 @@ describe('None of the vehicles fits (AC-11)', () => {
         const links = screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]);
         expect(links).toEqual([
             ['Ver zonas para motos', '/zones?type=motorcycle'],
-            ['Ver zonas para camiones', '/zones?type=truck'],
+            ['Ver zonas para vehículos pesados', '/zones?type=truck'],
             ['Registrar un vehículo', '/vehicles/new'],
         ]);
     });
@@ -462,10 +462,10 @@ describe('A type turned off while the screen was open (AC-12)', () => {
 
         // Assert
         const message = await screen.findByRole('alert');
-        expect(message).toHaveTextContent('Esta zona ya no recibe camiones. Revisa el vehículo elegido y la tarifa antes de reservar.');
+        expect(message).toHaveTextContent('Esta zona ya no recibe vehículos pesados. Revisa el vehículo elegido y la tarifa antes de reservar.');
         expect(getZone).toHaveBeenCalledTimes(2);
         await waitFor(() => expect(optionOf('TRK123')).toBeDisabled());
-        expect(optionOf('TRK123')).toHaveTextContent('TRK123 · Camión (esta zona no recibe camiones)');
+        expect(optionOf('TRK123')).toHaveTextContent('TRK123 · Vehículo pesado (esta zona no recibe vehículos pesados)');
         expect(select()).toHaveValue('v-car');
         expect(rateLine()).toHaveTextContent('Tarifa para carros: $ 3.000 por hora.');
         expect(screen.getByText('Recibe carros.')).toBeInTheDocument();
@@ -482,12 +482,12 @@ describe('A type turned off while the screen was open (AC-12)', () => {
         await user.click(screen.getByRole('button', { name: 'Reservar cupo' }));
 
         // Assert
-        const message = await screen.findByText('Esta zona dejó de recibir camiones.');
+        const message = await screen.findByText('Esta zona dejó de recibir vehículos pesados.');
         expect(message).toHaveAttribute('role', 'alert');
         expect(message).toHaveFocus();
         expect(screen.getByText('Esta zona recibe carros, y ninguno de tus vehículos es de ese tipo.')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Ver zonas para motos' })).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'Ver zonas para camiones' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Ver zonas para vehículos pesados' })).toBeInTheDocument();
     });
 
     test('the free spots for the hours answer 409: the zone is read again and the screen says so', async () => {
@@ -504,7 +504,30 @@ describe('A type turned off while the screen was open (AC-12)', () => {
         await waitFor(() => expect(getZone).toHaveBeenCalledTimes(2), { timeout: 2000 });
         await waitFor(() => expect(select()).toHaveValue('v-car'));
         expect(optionOf('TRK123')).toBeDisabled();
-        expect(screen.getByRole('alert')).toHaveTextContent('Esta zona ya no recibe camiones. Revisa el vehículo elegido y la tarifa antes de reservar.');
-        expect(select()).toHaveAccessibleDescription(/^Esta zona ya no recibe camiones/);
+        expect(screen.getByRole('alert')).toHaveTextContent('Esta zona ya no recibe vehículos pesados. Revisa el vehículo elegido y la tarifa antes de reservar.');
+        expect(select()).toHaveAccessibleDescription(/^Esta zona ya no recibe vehículos pesados/);
+    });
+});
+
+// #428: a bicycle has no plate, so its option starts with "Sin placa"
+describe('A bicycle in the vehicles to reserve with (#428)', () => {
+    const BIKE = { id: 'v-bike', plate: null, frameSerial: 'WTU123-X', vehicleType: 'bicycle', brand: 'GW', model: 'Zeus', color: 'Negro', isDefault: true };
+
+    test('in a zone that takes bicycles, its option says "Sin placa" and its type', async () => {
+        // Act
+        await renderScreen({ zone: zoneWith([CAR, { vehicleType: 'bicycle', totalSlots: 10, availableSlots: 10, hourlyRate: 500 }]), vehicles: [BIKE, KIA] });
+
+        // Assert
+        expect(optionOf('Sin placa')).toHaveTextContent(/^Sin placa · Bicicleta · GW Zeus · Negro \(Predeterminado\)$/);
+        expect(optionOf('Sin placa')).toBeEnabled();
+    });
+
+    test('in a zone without bicycles, it is in the list, disabled, with why', async () => {
+        // Act
+        await renderScreen({ vehicles: [BIKE, KIA] });
+
+        // Assert
+        expect(optionOf('Sin placa')).toHaveTextContent(/^Sin placa · Bicicleta \(esta zona no recibe bicicletas\)$/);
+        expect(optionOf('Sin placa')).toBeDisabled();
     });
 });

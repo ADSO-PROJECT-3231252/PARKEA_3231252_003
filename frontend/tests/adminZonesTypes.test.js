@@ -54,7 +54,7 @@ describe('"Gestión de zonas" shows the types of each zone (HU-31 AC-07)', () =>
         expect([...types.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
             'Carro, 30 cupos, $\u00a02.000/h',
             'Moto, 12 cupos, $\u00a01.000/h',
-            'Camión, 4 cupos, $\u00a05.000/hNo recibe reservas nuevas',
+            'Vehículo pesado, 4 cupos, $\u00a05.000/hNo recibe reservas nuevas',
         ]);
     });
 });
