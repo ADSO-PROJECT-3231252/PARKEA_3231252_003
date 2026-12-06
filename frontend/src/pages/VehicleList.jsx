@@ -61,7 +61,11 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
         >
             <div className="absolute -top-3 left-4">
                 {vehicle.isDefault ? (
-                    <span className="flex items-center gap-1.5 rounded-full border border-parkea-600 bg-white px-3 py-1 text-label font-medium text-parkea-600">
+                    <span
+                        id={`default-badge-${vehicle.id}`}
+                        tabIndex={-1}
+                        className="flex items-center gap-1.5 rounded-full border border-parkea-600 bg-white px-3 py-1 text-label font-medium text-parkea-600 focus:outline-none"
+                    >
                         <Star className="h-3.5 w-3.5 fill-gold-500 text-gold-500" aria-hidden="true" />
                         Predeterminado
                     </span>
@@ -69,9 +73,9 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
                     <button
                         type="button"
                         onClick={() => onSetDefault(vehicle.id)}
-                        disabled={settingDefaultId !== null}
+                        aria-disabled={settingDefaultId !== null || undefined}
                         aria-label={`Marcar ${vehicleDescription} como vehículo predeterminado`}
-                        className="flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3 py-1 text-label font-medium text-neutral-600 transition-colors hover:border-parkea-600 hover:text-parkea-600 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3 py-1 text-label font-medium text-neutral-600 transition-colors hover:border-parkea-600 hover:text-parkea-600 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:border-neutral-300 aria-disabled:hover:text-neutral-600"
                     >
                         <Star className="h-3.5 w-3.5 text-neutral-400" aria-hidden="true" />
                         {isSettingThis ? 'Marcando…' : 'Marcar como predeterminado'}
@@ -199,6 +203,17 @@ export default function VehicleList() {
         fetchVehicles();
     }, [fetchVehicles]);
 
+    // #412: the button that was pressed becomes the "Predeterminado" badge, so
+    // once the list arrives the focus goes to that badge, or to the heading when
+    // the vehicle is not on screen or the list failed to load.
+    const focusDefaultRef = useRef(null);
+    useEffect(() => {
+        const id = focusDefaultRef.current;
+        if (!id) return;
+        focusDefaultRef.current = null;
+        (document.getElementById(`default-badge-${id}`) ?? headingRef.current)?.focus();
+    }, [vehicles, error]);
+
     const handleRetry = () => {
         setLoading(true);
         setError(false);
@@ -209,10 +224,15 @@ export default function VehicleList() {
     // previous default; the frontend just re-fetches to reflect the new order
     // (AC-07/AC-08 ordering is already handled server-side, see vehicleService).
     const handleSetDefault = (id) => {
+        // #412: the buttons are aria-disabled while one is saved, so a second Enter or click still arrives here
+        if (settingDefaultId !== null) return;
         setSettingDefaultId(id);
         setPageError('');
         setDefaultVehicle(id)
-            .then(() => fetchVehicles())
+            .then(() => {
+                focusDefaultRef.current = id;
+                fetchVehicles();
+            })
             .catch((err) => {
                 const code = err.response?.data?.code;
                 setPageError(translateError(code));
