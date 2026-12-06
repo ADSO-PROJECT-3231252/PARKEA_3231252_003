@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AdminZones from '../src/pages/AdminZones';
 import { getAllZones } from '../src/services/zoneService';
@@ -56,5 +56,56 @@ describe('"Gestión de zonas" shows the types of each zone (HU-31 AC-07)', () =>
             'Moto, 12 cupos, $\u00a01.000/h',
             'Vehículo pesado, 4 cupos, $\u00a05.000/hNo recibe reservas nuevas',
         ]);
+    });
+});
+
+// #465: the rows are in columns, as the list of the zones (ZoneTypeSpots), so
+// the spots and the rates line up whatever the name of the type. In a box of
+// 56 px, "Vehículo pesado" went over its spots at every width.
+describe('The columns of the types in "Gestión de zonas" (#465)', () => {
+    test('the table and the card show the types as rows of a grid, with no fixed width for the name', async () => {
+        // Arrange
+        getAllZones.mockResolvedValue({ data: { zones: [{ ...ZONE, activeReservations: 0, vehicleTypes: ADMIN_TYPES }] } });
+
+        // Act
+        render(<MemoryRouter><AdminZones /></MemoryRouter>);
+
+        // Assert: the table on computers and the card on phones
+        const [table, card] = (await screen.findAllByText('Carro')).map((name) => name.closest('ul'));
+        expect(table.closest('td')).not.toBeNull();
+        expect(table).toHaveClass('grid', 'grid-cols-[auto_auto_auto]', 'justify-start');
+        // the box of the table holds the texts for screen readers when it scrolls
+        expect(table.closest('.overflow-x-auto')).toHaveClass('relative');
+        expect(card.closest('td')).toBeNull();
+        expect(card).toHaveClass('grid', 'grid-cols-[auto_1fr]', '@[15rem]:grid-cols-[auto_auto_auto]', '@[15rem]:justify-start');
+        expect(card.parentElement).toHaveClass('@container');
+        for (const list of [table, card]) {
+            expect(list.children).toHaveLength(3);
+            for (const row of list.children) {
+                expect(row).toHaveClass('col-span-full', 'grid', 'grid-cols-subgrid');
+            }
+            expect(list.querySelector('[class*="w-14"], [class*="w-16"]')).toBeNull();
+            expect(within(list).getByText('No recibe reservas nuevas')).toHaveClass('col-span-full', 'pl-5');
+        }
+    });
+
+    test('in the card the rate goes under the name below 15rem, and the panel finds the list (data-type-*)', async () => {
+        // Arrange
+        getAllZones.mockResolvedValue({ data: { zones: [{ ...ZONE, activeReservations: 0, vehicleTypes: ADMIN_TYPES }] } });
+
+        // Act
+        render(<MemoryRouter><AdminZones /></MemoryRouter>);
+
+        // Assert: the table keeps its three columns, the column grows with them
+        const [table, card] = (await screen.findAllByText('Carro')).map((name) => name.closest('ul'));
+        const rateOf = (list) => within(list).getByText('$ 2.000/h');
+        expect(card).toHaveAttribute('data-type-spots');
+        expect(rateOf(card)).toHaveAttribute('data-type-rate');
+        expect(rateOf(card)).toHaveClass('col-span-2', 'pl-5', '@[15rem]:col-span-1', '@[15rem]:pl-0');
+        expect(table).not.toHaveAttribute('data-type-spots');
+        expect(rateOf(table)).not.toHaveAttribute('data-type-rate');
+        expect(rateOf(table)).not.toHaveClass('col-span-2');
+        expect(document.querySelectorAll('[data-type-spots]')).toHaveLength(1);
+        expect(document.querySelectorAll('[data-type-rate]')).toHaveLength(3);
     });
 });
