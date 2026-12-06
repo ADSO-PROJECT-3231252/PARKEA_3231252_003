@@ -291,7 +291,13 @@ export default function BrandCombobox({ id = 'brand', value, onChange, vehicleTy
                     </p>
                     <button
                         type="button"
-                        onClick={list.retry}
+                        onClick={() => {
+                            // The button goes away as soon as the list is asked
+                            // again: the focus goes back to the field, where the
+                            // brand is chosen, instead of being lost
+                            list.retry();
+                            inputRef.current?.focus();
+                        }}
                         className="flex items-center gap-1.5 rounded-md border border-danger px-3 py-1 text-label text-danger transition-colors hover:bg-danger-soft"
                     >
                         <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />

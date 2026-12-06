@@ -233,6 +233,22 @@ describe('The list of the chosen type', () => {
         expect(optionNames()).toHaveLength(TEST_BRANDS.car.length);
     });
 
+    test('Reintentar, which goes away as soon as the list is asked again, leaves the focus in the field', async () => {
+        // Arrange
+        getVehicleBrands.mockRejectedValueOnce({ response: { data: { code: 'INTERNAL_ERROR' } } });
+        const user = userEvent.setup();
+        renderForm();
+        await chooseType('car');
+
+        // Act: a click takes the focus to the button
+        await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+        // Assert: while the list comes, and once it arrived
+        expect(brandField()).toHaveFocus();
+        await act(async () => {});
+        expect(brandField()).toHaveFocus();
+    });
+
     test('without an answer of the API, it says that the server did not answer', async () => {
         // Arrange: no response, as without network
         getVehicleBrands.mockRejectedValueOnce(new Error('Network Error'));
