@@ -63,7 +63,7 @@ The system is designed under a **MERN-like** architecture (React + Node.js + MyS
 | **Michael Isaza** | Product Owner · Developer | [@MichaelIsaza](https://github.com/MichaelIsaza) | `isaza_backend`, `isaza_frontend` |
 | **Jhoan Marín** | Scrum Master (Sprint 1) · Developer | [@jhoanmarin227](https://github.com/jhoanmarin227) | `marin_backend`, `marin_frontend` |
 | **Stiven Sánchez** | Scrum Master (Sprint 4) · Developer | [@Stiven5-ctrl](https://github.com/Stiven5-ctrl) | `stiven_backend`, `stiven_frontend` |
-| **David León** | Scrum Master (Sprint 2) · Developer | [@David-Leon1089](https://github.com/David-Leon1089) | `leon_backend`, `leon_frontend`, `leon_sql` |
+| **David León** | Scrum Master (Sprint 2) · Developer | [@David-Leon1089](https://github.com/David-Leon1089) | `leon_backend`, `leon_frontend` |
 | **Jhoan Almario** | Scrum Master (Sprint 3) · Developer | [@centinel117](https://github.com/centinel117) | `almario_backend`, `almario_frontend` |
 | **Julián Quintero** | Developer | [@JulianQuintero-02](https://github.com/JulianQuintero-02) | `julian_backend`, `julian_frontend` |
 
@@ -92,7 +92,7 @@ Versions are the ranges declared in each `package.json`.
 ### Backend
 | Technology | Version | Purpose |
 |------------|---------|---------|
-| Node.js | 24.15.0 | JavaScript runtime (version used by the team) |
+| Node.js | 24.15.0 | JavaScript runtime (version used by the team). Both `package.json` accept 22.13 or a later 22, or 24 and newer (#380) |
 | Express | ^5.2.1 | Web framework |
 | Sequelize | ^6.37.8 | MySQL ORM |
 | sequelize-cli | ^6.6.5 | Migrations and seeders (dev dependency) |
@@ -134,9 +134,9 @@ PARKEA_3231252_003/
 ├── 📁 backend/
 │   ├── src/
 │   │   ├── app.js            # Express config (middlewares, routes, error handler)
-│   │   ├── server.js         # Entry point (checks the DB connection, starts the jobs, listens)
+│   │   ├── server.js         # Entry point (checks the variables and the DB connection, starts the jobs, listens)
 │   │   ├── 📁 assets/        # Logo that travels inside the emails
-│   │   ├── 📁 config/        # Sequelize config (reads DATABASE_URL)
+│   │   ├── 📁 config/        # Sequelize config (reads DATABASE_URL) and the check of the variables at startup (checkEnv.js)
 │   │   ├── 📁 constants/     # Centralized error codes (errorCodes.js)
 │   │   ├── 📁 controllers/   # Business logic (one per module)
 │   │   ├── 📁 jobs/          # Background jobs (reservation expiration and finalization)
@@ -146,9 +146,10 @@ PARKEA_3231252_003/
 │   │   ├── 📁 routes/        # API route definitions
 │   │   ├── 📁 seeders/       # Demo data: roles, zones and the primary administrator
 │   │   ├── 📁 services/      # Rules shared by controllers (availability.js: the free spots of a zone for some hours)
-│   │   └── 📁 utils/         # Helpers (mailer and email layout, link and session tokens, simulated payment, stay pricing, zone hours, validation)
+│   │   └── 📁 utils/         # Helpers (mailer and email layout, link and session tokens, simulated payment, stay pricing, zone hours, validation, log of server errors)
 │   ├── 📁 tests/             # Jest + Supertest tests (npm test)
 │   │   └── 📁 integration/   # Tests against a MySQL database (npm run test:integration)
+│   ├── 📁 scripts/           # CP-060 load test (prepare-cp060.js, load-cp060.js)
 │   ├── .env.example
 │   ├── .sequelizerc          # Paths used by sequelize-cli
 │   ├── API_REFERENCE.md      # Every endpoint with its rules and error codes
@@ -199,15 +200,15 @@ PARKEA_3231252_003/
 
 | Branch | Purpose |
 |--------|---------|
-| `main` | Stable releases |
+| `main` | Stable releases: `develop` is merged into it with a pull request, and the tag of the version goes here (#380) |
 | `develop` | Integration of backend and frontend; README and `database/schema.sql` go here directly |
 | `backend` | Integrated backend work |
 | `frontend` | Integrated frontend work |
+| `integration/sprint-N` | The integration of each sprint: `backend` and `frontend` merged on a branch created from `develop`. It is deployed to Azure and then merged into `develop` |
 | `{name}_backend` / `{name}_frontend` | Each member's personal work (see the team table) |
-| `leon_sql` | Original database design |
-| Short-lived branches (e.g. `readme-update`) | Changes that go straight to `develop` |
+| Short-lived branches (e.g. `docs-terms`) | Changes that go straight to `develop`. They are deleted once their pull request is merged, like every task branch; the personal branches and `integration/*` stay (#380) |
 
-**Workflow:** Simplified Git Flow. Each member works on their personal branch and opens a PR to their area branch (`backend` or `frontend`), which needs one approval from another member. The area branches are integrated into `develop` at the end of each sprint. Files not tied to one area (README, `database/schema.sql`) go to `develop` through their own PR. `develop` merges to `main` only for stable releases.
+**Workflow:** Simplified Git Flow. Each member works on their personal branch and opens a PR to their area branch (`backend` or `frontend`), which needs one approval from another member. The area branches are integrated into `develop` at the end of each sprint. Files not tied to one area (README, `database/schema.sql`) go to `develop` through their own PR. At each release, `develop` is merged into `main` through a pull request and the tag of the version goes on `main`; the tags `v0.1`, `v0.2` and `v0.3` are on `develop`, from before this rule (#380). A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint, so the next integration does not undo it (#380).
 
 ### Pull request checks
 
@@ -228,7 +229,7 @@ The short version, step by step: [runProjectParkea.md](runProjectParkea.md).
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org) — the team uses 24.15.0
+- [Node.js](https://nodejs.org) 22.13 or a later 22, or 24 and newer: the versions of `engines` in both `package.json` (#380). The team uses 24.15.0
 - [MySQL](https://mysql.com) ≥ 8.0 (the service must be running)
 - [Git](https://git-scm.com)
 
@@ -272,9 +273,10 @@ npm run dev
 
 # Server running at: http://localhost:3000
 # Health check:      http://localhost:3000/api/health → {"status":"ok","service":"PARKEA API"}
+#                    (503 {"status":"error","service":"PARKEA API"} while MySQL does not answer)
 ```
 
-> If the server stops with `ECONNREFUSED`, the MySQL service is not running.
+> If the server stops with `ECONNREFUSED`, the MySQL service is not running. If it stops with `PARKEA cannot start:`, fix the variable it names in `backend/.env` (#378).
 
 ### Frontend
 
@@ -317,6 +319,10 @@ DATABASE_URL=mysql://USER:PASSWORD@localhost:3306/parkea_db
 TEST_DATABASE_URL=mysql://USER:PASSWORD@localhost:3306/parkea_test
 
 # JWT
+# JWT_SECRET needs at least 32 characters, and this example value does not
+# work: it is public, so the API does not start with it (#378). Create one with
+#   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+# and paste it in place of the example.
 JWT_SECRET=change_this_to_a_long_random_secret
 JWT_EXPIRES_IN=1h
 
@@ -347,9 +353,9 @@ SEED_DEMO_ADMIN=true
 |----------|----------|
 | `PORT` | Port of the API (default 3000) |
 | `NODE_ENV` | Sequelize environment (default `development`) |
-| `DATABASE_URL` | MySQL connection, used by the server and by sequelize-cli |
+| `DATABASE_URL` | MySQL connection, used by the server and by sequelize-cli. Without it the API does not start (#378) |
 | `TEST_DATABASE_URL` | MySQL database of the integration tests only. Its name must end in `_test`: the tests delete it and build it again with the migrations and the seeders. Not needed to run the project or `npm test` |
-| `JWT_SECRET` / `JWT_EXPIRES_IN` | Signing and lifetime of the session token (default 1h) |
+| `JWT_SECRET` / `JWT_EXPIRES_IN` | Signing and lifetime of the session token (default 1h). `JWT_SECRET` needs at least 32 characters and cannot be the example value of `.env.example`, which is public: without a valid one the API does not start (#378) |
 | `FRONTEND_URL` | Origin allowed by CORS, and address of the links in the emails (default `http://localhost:5173`) |
 | `MAILTRAP_*` | SMTP account for the verification and password recovery emails. On your computer, the Mailtrap sandbox: without it a new account cannot be confirmed. The published site uses Resend with the same names (see [docs/deployment.md](docs/deployment.md)) |
 | `MAIL_FROM` | Sender of the emails. Leave it empty on your computer; the published site uses `no-reply@parkeaweb.me` |
@@ -397,6 +403,29 @@ VITE_API_URL=http://localhost:3000/api
 | Preview | `npm run preview` | Build preview |
 | Lint | `npm run lint` | ESLint |
 | Tests | `npm test` | Jest + React Testing Library, no backend needed |
+
+### CP-060 local load test
+
+Run from `backend/` in Git Bash with Node.js and local MySQL. Create a dedicated database named `parkea_cp060`. In both terminals, use a `DATABASE_URL` that points to that local database. Keep credentials in your local environment.
+
+In the first terminal, install dependencies, migrate and seed the new database, then start the API:
+
+```bash
+npm ci
+npm run db:migrate
+SEED_DEMO_ADMIN=true npm run db:seed
+npm start
+```
+
+In the second terminal, prepare the 50 test accounts and their vehicles, then run the load test. Run these commands in the same shell so both scripts use the same temporary password:
+
+```bash
+export CP060_PASSWORD="$(node -p "require('node:crypto').randomBytes(24).toString('hex')")"
+node --env-file=.env scripts/prepare-cp060.js
+node --env-file=.env scripts/load-cp060.js
+```
+
+The script starts user journeys for 30 seconds and lets ongoing journeys finish. It reports the request count, errors, p95, maximum response time and requests taking 3 seconds or more for each route. Run it only against the local API. See the [recorded CP-060 results](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing#cp-060-local-load-test).
 
 ---
 
@@ -565,7 +594,7 @@ Each user story is an issue with its acceptance criteria, traceability and Defin
 - **Tables:** Plural snake_case in DB (e.g., `users`, `parking_spots`)
 - **Database changes:** always through a new migration in `src/migrations`
 - **Deleted records:** soft delete (`deleted_at`), never removed from the database
-- **Controllers:** async/await with try/catch
+- **Controllers:** async/await with try/catch. An unexpected error goes to `next(error)`: the handler of `app.js` answers 500 `INTERNAL_ERROR` and logs the method and the path of the request, never its query string or body (#378)
 - **Validation:** express-validator rules in separate `*.validator.js` files inside `middlewares/`
 
 ### Frontend
@@ -605,9 +634,10 @@ The work is managed with Scrum on the **PARKEA - Sprint Board** (Projects tab of
 |--------|-------|-------|
 | Sprint 1 | Oct 13 – Oct 26, 2026 | Sprint review on Oct 27, version `v0.1` |
 | Sprint 2 | Oct 27 – Nov 9, 2026 | Audit 2 on Nov 10, version `v0.2` |
-| Sprint 3 | Nov 10 – Nov 23, 2026 | |
-| Feature freeze | Nov 24, 2026 | From this date only fixes: no new views or features |
-| Final demo | Dec 1, 2026 | Demo and individual presentation |
+| Sprint 3 | Nov 10 – Nov 23, 2026 | Version `v0.3`, deployed on Nov 23 |
+| Sprint 4 | Nov 24 – Dec 7, 2026 | Version `v0.4` |
+| Feature freeze | Nov 24, 2026 | From this date only fixes. Some new features still entered in Sprint 4, because the instructor allowed it |
+| Final demo | To be confirmed | Demo and individual presentation. It was planned for Dec 1, 2026 |
 
 **Sprint 1 goal:** finish the reservation confirmation, the simulated payment, zone management and creation, user management and the zones map, and close the pending fixes of the stories already delivered.
 
@@ -617,17 +647,17 @@ The work is managed with Scrum on the **PARKEA - Sprint Board** (Projects tab of
 
 | Task | Priority | Status |
 |------|----------|--------|
-| Integrate `backend` and `frontend` into `develop` | High | Done at the end of every sprint: `v0.1` (Sprint 1) and `v0.2` (Sprint 2) |
+| Integrate `backend` and `frontend` into `develop` | High | Done at the end of every sprint: `v0.1` (Sprint 1), `v0.2` (Sprint 2) and `v0.3` (Sprint 3) |
 | Automated testing (unit + integration) | High | In progress: Jest + Supertest in the backend since Sprint 1 and Jest + React Testing Library in the frontend since Sprint 2. At the end of Sprint 2: 105 backend tests and 77 frontend tests. Since #373 the backend also has integration tests against MySQL (`npm run test:integration`) |
 | Server/cloud deployment | Low | Done: published on Azure (App Service + Azure Database for MySQL), see [docs/deployment.md](docs/deployment.md). It runs `integration/sprint-3` |
-| Performance measurement | Medium | SRS requires < 3s with 50 concurrent users. Not against the published site: its free plan has 60 CPU minutes a day |
+| Performance measurement | Medium | Done: the SRS load test CP-060 (under 3 seconds with 50 concurrent users) passed on December 2, 2026, against the local API (#384). See [CP-060 local load test](#cp-060-local-load-test). Not against the published site: its free plan has 60 CPU minutes a day |
 | API documentation (Swagger/OpenAPI) | Medium | Today the reference is the endpoint table above and [backend/API_REFERENCE.md](backend/API_REFERENCE.md) |
 
 ---
 
 ## License
 
-This project is developed for educational purposes within the **Software Analysis and Development (ADSO)** program at **SENA**.
+PARKEA is an academic project of SENA. This repository has no license, so its code may not be copied, modified or shared without permission. GitHub's terms still allow viewing and forking it on GitHub.
 
 © 2026 — ADSO 3231252 · Group 003
 

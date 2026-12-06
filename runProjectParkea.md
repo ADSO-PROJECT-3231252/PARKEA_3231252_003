@@ -4,7 +4,7 @@ The steps to run PARKEA on your computer, in order. For the rest of the project 
 
 ## 1. Requirements
 
-- Node.js 22 or newer: check it with `node -v`.
+- Node.js 22.13 or a later 22, or Node.js 24 or newer (not 23): check it with `node -v`. The team uses 24.15.0.
 - MySQL 8, with the service running.
 - Git. Run the commands below in Git Bash.
 
@@ -30,7 +30,7 @@ cp .env.example .env
 Open `backend/.env` and fill in:
 
 - `DATABASE_URL`: your local MySQL user and password, for example `mysql://root:your_password@localhost:3306/parkea_db`. If the password has special characters, encode them (`$` → `%24`, `@` → `%40`). The user must be allowed to create databases.
-- `JWT_SECRET`: any long random text.
+- `JWT_SECRET`: at least 32 characters, and not the example value of `.env.example`, which is public. Create one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` and paste it.
 - `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER`, `MAILTRAP_PASS`: the SMTP settings of your Mailtrap sandbox inbox. They send the email that confirms a new account and the password recovery email. Without them you can still sign in as the administrator, but a new account cannot be confirmed.
 - `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`: the email and password you want for the administrator. Write the password between the single quotes of `.env.example`, for example `PRIMARY_ADMIN_PASSWORD='...'`: without them, dotenv cuts it at a `#`, and it cannot have a single quote itself. It needs 8 to 20 characters, an uppercase letter, a number and a special character. Only the PARKEA team, who knows the password of the demo administrator `admin@parkea.com`, can leave both empty and keep `SEED_DEMO_ADMIN=true`: that password is not written in the repository, so anyone else fills in these two values.
 
@@ -57,9 +57,9 @@ Start the API:
 npm run dev
 ```
 
-It is ready when it prints `PARKEA server running on http://localhost:3000`. Open http://localhost:3000/api/health: it must answer `{"status":"ok","service":"PARKEA API"}`.
+It is ready when it prints `PARKEA server running on http://localhost:3000`. Open http://localhost:3000/api/health: it must answer `{"status":"ok","service":"PARKEA API"}`. While MySQL does not answer, it answers 503 with `"status":"error"`.
 
-If it stops with `ECONNREFUSED`, the MySQL service is not running.
+If it stops with `ECONNREFUSED`, the MySQL service is not running. If it stops with `PARKEA cannot start:`, fix the variable it names in `backend/.env`.
 
 ## 4. Run the frontend
 
