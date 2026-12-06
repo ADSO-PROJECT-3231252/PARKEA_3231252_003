@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Accessibility, RotateCcw, X } from 'lucide-react';
+import { PersonStanding, RotateCcw, X } from 'lucide-react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { DEFAULT_A11Y_PREFS, TEXT_SIZES, getA11yPrefs, setA11yPrefs, subscribeToA11yPrefs } from '../utils/a11yPrefs';
 
@@ -73,7 +73,9 @@ export default function AccessibilityPanel() {
                 aria-expanded={open}
                 className="fixed bottom-4 left-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-parkea-700 text-white shadow-lg transition-colors hover:bg-parkea-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-parkea-700 focus-visible:ring-offset-2 print:hidden"
             >
-                <Accessibility className="h-6 w-6" aria-hidden="true" />
+                {/* #465: the figure of universal access, since the panel is for
+                    everyone, not the wheelchair */}
+                <PersonStanding className="h-6 w-6" aria-hidden="true" />
             </button>
 
             {open && (
