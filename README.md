@@ -141,7 +141,7 @@ PARKEA_3231252_003/
 │   │   ├── 📁 controllers/   # Business logic (one per module)
 │   │   ├── 📁 jobs/          # Background jobs (reservation expiration and finalization)
 │   │   ├── 📁 middlewares/   # Auth, attempt limits (rateLimit.js) and express-validator rules (*.validator.js)
-│   │   ├── 📁 migrations/    # 40 Sequelize migrations: they create the database
+│   │   ├── 📁 migrations/    # 41 Sequelize migrations: they create the database
 │   │   ├── 📁 models/        # Sequelize models (12 tables)
 │   │   ├── 📁 routes/        # API route definitions
 │   │   ├── 📁 seeders/       # Demo data: roles, zones and the primary administrator
@@ -262,7 +262,7 @@ npx sequelize-cli db:migrate
 npx sequelize-cli db:seed:all
 ```
 
-> The 40 migrations create the 12 tables: roles, users, vehicles, zones, zone_schedules, zone_vehicle_types, parking_spots, reservations, payments, password_reset_tokens, email_verification_tokens and admin_action_logs.
+> The 41 migrations create the 12 tables: roles, users, vehicles, zones, zone_schedules, zone_vehicle_types, parking_spots, reservations, payments, password_reset_tokens, email_verification_tokens and admin_action_logs.
 > The seeders add the `admin` and `user` roles, 4 demo zones open 24 hours with their vehicle types and their parking spots, and the primary administrator, already verified, which accepts the terms the first time it signs in (#376). It gets the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true` (the value of `.env.example`), it is the demo administrator `admin@parkea.com`, whose password the repository does not keep: demo mode is for the PARKEA team, who knows it, and anyone else sets the two values. With neither, the seeders stop and create no administrator (see Environment Variables).
 > A new account accepts the terms with the checkbox of the sign-up, and must confirm its email before signing in. On your computer the email arrives in your Mailtrap inbox, so fill in the `MAILTRAP_*` variables (see Environment Variables).
 
@@ -444,6 +444,7 @@ Base URL: `http://localhost:3000/api`. **Public**: no token. **Authenticated**: 
 | Profile | `GET /users/me`, `PUT /users/me`, `PUT /users/me/password` | Authenticated | HU-08 |
 | Profile | `POST /users/me/terms` (accept the current version of the terms) | Authenticated | #376 |
 | Vehicles | `POST /vehicles`, `GET /vehicles`, `GET /vehicles/:id` | User | HU-10, HU-11 |
+| Vehicles | `GET /vehicles/brands?type=` (the brands of a vehicle type, for the brand field) | Authenticated | HU-10, #429 |
 | Vehicles | `PUT /vehicles/:id`, `PATCH /vehicles/:id/default` | User | HU-11, HU-12 |
 | Vehicles | `DELETE /vehicles/:id` (soft delete) | User | HU-13 |
 | Zones | `GET /zones`, `GET /zones/:id` (with the opening hours) | Public | HU-09, HU-29 |
