@@ -29,14 +29,14 @@ Notes:
 
 ## What runs where
 
-- The live site runs the code of the branch that was last deployed. For Sprint 3 that is `integration/sprint-3`.
+- The live site runs the code of the branch that was last deployed. For Sprint 4 that is `integration/sprint-4`.
 - App changes follow the normal flow: personal branch, PR to `frontend` or `backend`, review, merge. To publish them, merge `frontend` and `backend` into the branch you deploy from, then deploy.
-- Changes that only matter for the hosted version (for example the encrypted database connection in `backend/src/config/config.js`) go directly to the branch you deploy from.
+- Changes for the hosted version follow the same flow. The encrypted database connection of `backend/src/config/config.js` is in `backend` too (#380): it is only used when `NODE_ENV` is `production`. A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint.
 
 ## Prerequisites
 
 1. Access to the Azure subscription that owns `parkea-rg`.
-2. Node 22 and the repository cloned, with `npm ci` run in `backend` and `frontend`.
+2. Node 22.13 or a later 22, or Node 24 or newer, and the repository cloned, with `npm ci` run in `backend` and `frontend`.
 3. Azure CLI. Install it from PowerShell:
 
    ```
@@ -69,7 +69,7 @@ After adding or editing a variable, click **Apply** in the small panel and then 
 |---|---|
 | `NODE_ENV` | `production` |
 | `DATABASE_URL` | `mysql://parkeaadmin:<password>@parkea-db-sena.mysql.database.azure.com:3306/parkea_db` |
-| `JWT_SECRET` | A long random value, different from any local one |
+| `JWT_SECRET` | A random value of at least 32 characters, different from any local one. Without it, with a shorter one or with the example value of `.env.example`, the API does not start (#378) |
 | `JWT_EXPIRES_IN` | `1h` |
 | `FRONTEND_URL` | The web app URL, with `https://` and without a trailing `/` |
 | `MAILTRAP_HOST` | `smtp.resend.com` (see [Email (Resend)](#email-resend)) |
@@ -141,7 +141,7 @@ From the repository root, on the branch you deploy from:
    az webapp deploy --resource-group parkea-rg --name parkea-api-sena --src-path ../parkea-backend.zip --type zip
    ```
 
-4. Open the health check URL. It must answer `{"status":"ok","service":"PARKEA API"}`.
+4. Open the health check URL. It must answer `{"status":"ok","service":"PARKEA API"}`. It asks the database too (#378): a 503 with `"status":"error"` means the API is running but the database does not answer (see Troubleshooting).
 
 ## Deploy the frontend
 
@@ -354,4 +354,6 @@ To stop or start an app: web app, **Overview**, **Stop** or **Start**.
 | The recovery email does not arrive | Check the spam folder, then Resend > Emails. If it is not there, read the API log (row below) and look for `Could not send the recovery email`. If Resend is down or the domain expired, switch back to Mailtrap (see Email (Resend)). |
 | The website shows "Application Error" or does not open | The startup command is not `pm2 start /home/site/wwwroot/server.cjs --no-daemon`, or the zip has no `server.cjs` (it was built before #302). Check the startup command, build again and deploy. |
 | Login shows "El servidor no respondió. Intenta de nuevo en unos segundos" and the browser console has a "Content Security Policy" error about `connect-src` | `API_URL` of the web app is different from the API address of the build. Fix it in Environment variables and click Apply twice. |
+| The health check answers 503 `{"status":"error","service":"PARKEA API"}` | The API is running, but the database does not answer. Check `DATABASE_URL`, and that the server `parkea-db-sena` is running in the Azure portal. The API log has `GET /api/health` and `Health check: the database did not answer`, with the error. |
+| The API does not start, and its log says `PARKEA cannot start:` | A variable of the API is missing or wrong, and the message names it: `JWT_SECRET` (at least 32 characters, not the example value) or `DATABASE_URL`. Fix it in Environment variables and click Apply twice. |
 | The API does not start | Read the live log: `az webapp log tail --resource-group parkea-rg --name parkea-api-sena` (stop with Ctrl + C). |
