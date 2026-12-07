@@ -635,7 +635,7 @@ The work is managed with Scrum on the **PARKEA - Sprint Board** (Projects tab of
 | Sprint 1 | Oct 13 – Oct 26, 2026 | Sprint review on Oct 27, version `v0.1` |
 | Sprint 2 | Oct 27 – Nov 9, 2026 | Audit 2 on Nov 10, version `v0.2` |
 | Sprint 3 | Nov 10 – Nov 23, 2026 | Version `v0.3`, deployed on Nov 23 |
-| Sprint 4 | Nov 24 – Dec 7, 2026 | Version `v0.4` |
+| Sprint 4 | Nov 24 – Dec 7, 2026 | Version `v0.4`, deployed on Dec 6 |
 | Feature freeze | Nov 24, 2026 | From this date only fixes. Some new features still entered in Sprint 4, because the instructor allowed it |
 | Final demo | To be confirmed | Demo and individual presentation. It was planned for Dec 1, 2026 |
 
@@ -647,9 +647,9 @@ The work is managed with Scrum on the **PARKEA - Sprint Board** (Projects tab of
 
 | Task | Priority | Status |
 |------|----------|--------|
-| Integrate `backend` and `frontend` into `develop` | High | Done at the end of every sprint: `v0.1` (Sprint 1), `v0.2` (Sprint 2) and `v0.3` (Sprint 3) |
+| Integrate `backend` and `frontend` into `develop` | High | Done at the end of every sprint: `v0.1` (Sprint 1), `v0.2` (Sprint 2), `v0.3` (Sprint 3) and `v0.4` (Sprint 4) |
 | Automated testing (unit + integration) | High | In progress: Jest + Supertest in the backend since Sprint 1 and Jest + React Testing Library in the frontend since Sprint 2. At the end of Sprint 2: 105 backend tests and 77 frontend tests. Since #373 the backend also has integration tests against MySQL (`npm run test:integration`) |
-| Server/cloud deployment | Low | Done: published on Azure (App Service + Azure Database for MySQL), see [docs/deployment.md](docs/deployment.md). It runs `integration/sprint-3` |
+| Server/cloud deployment | Low | Done: published on Azure (App Service + Azure Database for MySQL), see [docs/deployment.md](docs/deployment.md). It runs `integration/sprint-4` |
 | Performance measurement | Medium | Done: the SRS load test CP-060 (under 3 seconds with 50 concurrent users) passed on December 2, 2026, against the local API (#384). See [CP-060 local load test](#cp-060-local-load-test). Not against the published site: its free plan has 60 CPU minutes a day |
 | API documentation (Swagger/OpenAPI) | Medium | Today the reference is the endpoint table above and [backend/API_REFERENCE.md](backend/API_REFERENCE.md) |
 

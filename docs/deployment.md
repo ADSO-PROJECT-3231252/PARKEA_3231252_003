@@ -29,7 +29,7 @@ Notes:
 
 ## What runs where
 
-- The live site runs the code of the branch that was last deployed. For Sprint 3 that is `integration/sprint-3`.
+- The live site runs the code of the branch that was last deployed. For Sprint 4 that is `integration/sprint-4`.
 - App changes follow the normal flow: personal branch, PR to `frontend` or `backend`, review, merge. To publish them, merge `frontend` and `backend` into the branch you deploy from, then deploy.
 - Changes for the hosted version follow the same flow. The encrypted database connection of `backend/src/config/config.js` is in `backend` too (#380): it is only used when `NODE_ENV` is `production`. A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint.
 
