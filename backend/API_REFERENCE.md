@@ -1,0 +1,514 @@
+# PARKEA API — Endpoint Reference
+
+Base URL: `http://localhost:3000/api`
+
+All protected endpoints require the header `Authorization: Bearer <token>`,
+obtained from `POST /auth/login` or `POST /auth/login-admin`. Tokens expire
+after 1 hour, and stop working as soon as the password of the account changes
+(from the profile or with a recovery link): they answer `401 INVALID_TOKEN`,
+like a token that is not valid or has expired (#378). Only tokens signed with
+HS256 are accepted.
+
+In the Access column, **Authenticated** is any signed-in account, **User**
+only an account with the user role and **Admin** only an administrator. The
+vehicles, reservations and payments belong to users: an administrator gets
+403 `FORBIDDEN_ROLE` there (#316). The role is read from the database on
+every request, not from the token. Creating a reservation and paying it read
+the account again after locking it (#348): if an administrator deactivated it
+or made it administrator while the request waited, it answers 403
+`ACCOUNT_DEACTIVATED` or `FORBIDDEN_ROLE` and saves nothing.
+
+An account that has not accepted the current version of the terms and the
+personal data policy (#376, Ley 1581 de 2012) answers 403
+`TERMS_NOT_ACCEPTED` on every protected endpoint, user or administrator,
+except `GET /users/me` and `POST /users/me/terms`. An account that is
+deactivated, or a token from before a password change, gets its own answer
+first. The current version is `TERMS_VERSION` in
+`src/constants/terms.js`; the web app shows the same one on `/terminos`.
+
+Every error response includes a short `code` field (see
+`src/constants/errorCodes.js`) in addition to the `message`, so the
+frontend can translate messages without comparing English text.
+Validation errors answer 400 `VALIDATION_ERROR` with an `errors` list
+instead of a `message`.
+
+Request bodies are JSON of up to 100 kB. A body that is not valid JSON
+answers 400 `INVALID_JSON`, a larger one 413 `PAYLOAD_TOO_LARGE`, and an
+unsupported `Content-Encoding` or charset 415 `UNSUPPORTED_MEDIA_TYPE`.
+A route that does not exist answers 404 `ROUTE_NOT_FOUND`.
+
+An unexpected error answers 500 `INTERNAL_ERROR` ("Internal server error"),
+the same on every route. The server log gets its method, its path and the
+stack, never the query string or the body (#378). The 503 of the health check
+and the 500 `ROLE_NOT_CONFIGURED` of the sign-up keep their answers, and are
+logged with their method and path too.
+
+---
+
+## Auth
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| POST | `/auth/register` | Public | Register a new user (HU-01). A submitted full name containing a blocked whole word returns 400 `NAME_NOT_ALLOWED` (#281). It needs `acceptTerms: true` (only the value `true`; the checkbox also declares that the person is of age) and `termsVersion`, the version of the terms the web app showed: without them it answers 400 `VALIDATION_ERROR`, and with a version that is not the current one 409 `TERMS_VERSION_OUTDATED` (#376). The account saves the version and the date. With `documentType` `TI` (a minor, from 16 years old, the age of a driving licence) it also needs `guardianConsent: true`, the declaration that the legal representative authorized the processing of the data (Ley 1581, article 7; Decreto 1377 de 2013, article 12); without it 400 `VALIDATION_ERROR`, and its date is saved too. The account is created as not verified and gets a verification email (HU-30). The email and the document of an account that is not verified stay taken while one of its links is valid; after that, a new sign-up takes the place of that account. Two sign-ups with the same data at the same moment answer 201 and 409. Attempt limit, see below |
+| POST | `/auth/login` | Public | Log in and receive a JWT (HU-05). An account that is not verified answers `403 EMAIL_NOT_VERIFIED`, only after the right password (HU-30). `user.termsAccepted` says whether the account accepted the current version of the terms; if it is `false`, the web app shows them before anything else (#376). Attempt limit, see below |
+| POST | `/auth/login-admin` | Public | Log in as administrator; rejects non-admin accounts (HU-06) and accounts that are not verified (HU-30). Answers `user.termsAccepted` like `/auth/login` (#376). Shares the attempt limit of `/auth/login` |
+| POST | `/auth/forgot-password` | Public | Request a password recovery email (HU-07, phase 1). Always responds the same way, and just as fast, whether the email exists or not. A new link makes the previous ones stop working. Attempt limit, see below |
+| POST | `/auth/reset-password` | Public | Set a new password using the emailed token (HU-07, phase 2). Token is single-use, expires in 1 hour. It also verifies an account that was not verified yet, because the link proves the email is the user's (HU-30). The sessions of the account and its other recovery links stop working. The same password as the current one answers `400 PASSWORD_UNCHANGED`, and the link still works after that answer. Attempt limit, see below |
+| POST | `/auth/verify-email` | Public | Verify the email with the token of the link `{ token }` (HU-30). Single-use, expires in 24 hours; a used, expired or unknown token answers `400 VERIFICATION_TOKEN_INVALID` |
+| POST | `/auth/resend-verification` | Public | Send a new verification link `{ email }`; the previous links stop working (HU-30). Always responds the same way whether the email exists or not. Attempt limit, see below |
+
+### Attempt limits
+
+Over a limit the API answers 429 `TOO_MANY_REQUESTS`, and the `RateLimit`
+headers say how many tries are left and when the count starts again. The
+counts are kept per network (IP address) and, where it says so, per email
+on that network or per account, so on a shared Wi-Fi each person has their
+own tries. The sign-up and the recovery link are the exception: they are
+counted only per network, so everyone on that network shares their count
+(the request of the recovery link has no email).
+
+| Route | Limit | What counts |
+|---|---|---|
+| `/auth/login` and `/auth/login-admin` | 10 every 15 minutes per email, and 100 every 15 minutes per network | Only failed sign-ins (not the ones that work, not server errors). The user and admin sign-ins share the counts |
+| `/auth/forgot-password` and `/auth/resend-verification` | 5 every 15 minutes per email, and 20 every hour per network, each route with its own counts | Every request, because each one can send an email |
+| `/auth/register` | 30 every hour per network, and 20 every 15 minutes per network | The 30: only the accounts that are created. The 20: only the sign-ups rejected because the email or the document is already registered (409); not form errors, not an old version of the terms (#376), not created accounts, not server errors (#383) |
+| `/auth/reset-password` | 10 every 15 minutes per network | Only failed tries (a link that is not valid, used or expired, a password that is not valid). Not the ones that work, not server errors |
+| `/users/me/password` | 5 every 15 minutes per account, from any network | Only failed changes (a wrong current password, a new password that is not valid or is the same). Not the ones that work, not server errors |
+
+## Vehicles
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| POST | `/vehicles` | User | Register a vehicle (HU-10). First vehicle is auto-set as default. `vehicleType` is one of `car`, `motorcycle`, `bicycle`, `tricycle` (motocarro) and `truck` (#428, see below). The plate is saved without spaces, hyphens or periods and in capital letters ("ght 42" is `GHT42`). Cars and trucks: 3 letters and 3 digits (`GHT421`). Motorcycles: 3 letters, 2 digits and a letter (`GHT42D`), or no final letter in the old plates (`GHT42`, #427). Motocarros: 3 digits and 3 letters (`123ABC`, #428). Another format answers 400 `INVALID_PLATE_FORMAT`. A bicycle has no plate, needs a `visualDescription` and may have a `frameSerial` (#428, see below). The `brand` is one name of the list of its type, written as the list writes it (#429, see below). Model and color (up to 50 and 30 characters) only accept letters, numbers, spaces, hyphens and periods, with at least one letter or number. The text is checked as it was typed, then saved normalized. A user can have at most 5 active vehicles (a deleted one does not count): with 5, the next one answers 409 `VEHICLE_LIMIT_REACHED` (#299) |
+| GET | `/vehicles/brands` | User or admin | The brands of a vehicle type, for the brand field (#429, see below). `?type=` is one of the vehicle types: without it, or with another one, it answers 400 `VALIDATION_ERROR` on `type` |
+| GET | `/vehicles` | User | List my vehicles (HU-11). Default vehicle always first. Every vehicle has `frameSerial` (`null` except for a bicycle that has one), and the `plate` of a bicycle is `null` (#428) |
+| GET | `/vehicles/:id` | User (owner) | Single vehicle detail, used to prefill the edit form |
+| PUT | `/vehicles/:id` | User (owner) | Edit a vehicle (HU-12): its model, color, `visualDescription` and `frameSerial`. Model and color follow the same rules as when registering, so a vehicle saved with other characters answers 400 until that field is corrected. The plate, the `vehicleType` and the `brand` never change (#429, see below): a `vehicleType` or a `brand` that is not the saved one answers 400 `VEHICLE_FIELD_LOCKED`. So the type of a vehicle with a `Pending` or `Active` reservation never changes either, and its reservation keeps a spot of its type (HU-31 AC-13). A bicycle keeps its `visualDescription` required, and its `frameSerial` can be added, changed or removed (see below) |
+| PATCH | `/vehicles/:id/default` | User (owner) | Set this vehicle as the default one |
+| DELETE | `/vehicles/:id` | User (owner) | Soft-delete a vehicle (HU-13). Blocked if it has a Pending/Active reservation |
+
+### Bicycles and motocarros (#428)
+
+The vehicle types, in the order of every screen, are `car` (Carro),
+`motorcycle` (Moto), `bicycle` (Bicicleta), `tricycle` (Motocarro) and
+`truck` (Vehículo pesado: trucks, buses, busetas and dump trucks).
+
+- A bicycle has no plate. Sent with one, it answers 400 `VALIDATION_ERROR`
+  on `plate`; an empty or `null` plate is no plate. It is saved and sent
+  as `plate: null`. Every other type still needs its plate.
+- Without a plate, the `visualDescription` is how the attendant recognises
+  a bicycle: without one (missing, `null`, empty or only spaces) it
+  answers 400 `VALIDATION_ERROR` on `visualDescription`, when registering
+  and when editing.
+- `frameSerial` is the optional serial number of the frame of a bicycle.
+  It is saved without spaces and in capital letters, and keeps its
+  hyphens (" wtu 123-x " is `WTU123-X`): letters, numbers and hyphens, with
+  at least one letter or number, up to 30 characters. Otherwise it answers
+  400 `VALIDATION_ERROR` on `frameSerial`, and so does a serial sent for
+  another type. Empty or `null` is no serial. In `PUT`, a serial that is
+  not sent is kept, and an empty one removes it.
+- A serial is unique among the vehicles that are not deleted, like the
+  plate: a repeated one answers 409 `FRAME_SERIAL_ALREADY_REGISTERED`, also
+  when two requests send it at the same moment (unique index
+  `vehicles_frame_serial_active_unique`). It can be used again once its
+  bicycle is deleted.
+- In the database, two checks keep these rules even for a row written by
+  hand: `vehicles_plate_unless_bicycle` (no plate only for a bicycle) and
+  `vehicles_frame_serial_only_bicycle`.
+
+### Brands (#429)
+
+Each vehicle type has its list of brands, in `src/constants/vehicleBrands.js`:
+the brands of the FENALCO-ANDI bulletins with RUNT data (2026), the ones of
+the importers, and older brands still on the road. The list of bicycles also
+has "Ensamblada (sin marca)", for one built from parts.
+
+`GET /vehicles/brands?type=car` gives them in alphabetical order, each with
+the other names people use for it (`aliases`), so the brand field can find
+Volkswagen when "VW" is typed. Two of the brands of the answer:
+
+```json
+{
+  "vehicleType": "car",
+  "brands": [
+    { "name": "Audi", "aliases": [] },
+    { "name": "Volkswagen", "aliases": ["VW"] }
+  ]
+}
+```
+
+- `POST /vehicles` takes the `brand` only as one `name` of the list of its
+  `vehicleType`, written as the list writes it (spaces at the ends, repeated
+  spaces and full-width letters do not count). Any other one, an alias
+  included, answers 400 `VALIDATION_ERROR` on `brand`, and its message has
+  the closest names of the list when there are some (a brand found by its
+  name comes before one found only by an alias). "Suzuqui" for a car:
+  `Brand must be one of the list of this vehicle type (GET /api/vehicles/brands?type=car). Did you mean Suzuki?`
+  A brand of more than 50 characters answers `Brand must be at most 50 characters`
+  instead, without looking for close names: every name of the lists has 50 or
+  less.
+- `PUT /vehicles/:id` never changes the `vehicleType` or the `brand`: the
+  plate, or the frame serial and the description of a bicycle, say it is the
+  same vehicle. If they are wrong, the vehicle is deleted and registered
+  again. Both can be sent, as the edit form sends them, and a field that is
+  not sent or is `null` is kept. The `brand` is compared without capitals,
+  accents, spaces, hyphens or periods ("MERCEDES BENZ" is still
+  "Mercedes-Benz"), and the saved one stays. A different one answers 400
+  with the fields that changed:
+
+```json
+{ "code": "VEHICLE_FIELD_LOCKED", "message": "…", "fields": ["vehicleType", "brand"] }
+```
+
+- On an edit, the rules of a bicycle (its `visualDescription` is required,
+  and only a bicycle has a `frameSerial`) go by the saved type, so the body
+  does not need the `vehicleType`.
+- A vehicle saved before #429 keeps its brand. The migration
+  `20261205100000-write-vehicle-brands-as-the-list` writes a brand that is a
+  name of the list of its type, written in another way, as the list writes
+  it ("MERCEDES BENZ" of a car becomes "Mercedes-Benz"), deleted vehicles
+  included. An alias or a misspelling stays as it was, and that vehicle can
+  still be edited.
+
+## Zones
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| GET | `/zones` | Public | List active zones only (HU-09), the ones with the largest share of free spots first. Every zone has `open24h` and its `schedule` (HU-29, see below), its `vehicleTypes` (HU-31, see below), and `totalSlots` and `availableSlots`: all its spots and the ones free now, of the types it accepts (#373, see below) |
+| GET | `/zones/all` | Admin | List every zone, active and inactive (HU-19). Each one also has `activeReservations` (its `Pending` and `Active` reservations) and `spotsInUse` (#373: the spots with a `Pending` or `Active` reservation from now on), and its `vehicleTypes` as the administrator sees them: the ones turned off too, with the counts of each type (HU-31, see below). This is where the edit screen gets them |
+| GET | `/zones/:id` | Public | Single zone detail, with the types it accepts. Not filtered by active status, so admins can reach a deactivated zone to edit/reactivate it |
+| GET | `/zones/:id/availability` | Public | How many spots of one vehicle type of the zone are free for some hours (#375, HU-31): `?vehicleType=&startTime=&endTime=`, or `?vehicleType=&startTime=&openEnded=true` for an open stay. Same checks and rules as `POST /reservations` (see below) |
+| POST | `/zones` | Admin | Create a zone with its vehicle types, auto-generates the parking spots of each type (HU-20, HU-31). Requires valid coordinates inside Colombia (`COORDINATES_OUTSIDE_COLOMBIA` otherwise), its `vehicleTypes` (see below) and its opening hours (HU-29): `open24h: true`, or `open24h: false` with a `schedule`. The name must not belong to another zone, without telling capitals or accents apart: 409 `ZONE_NAME_TAKEN`, also when two admins save the same name at the same time (#304, unique index `zones_name_unique`) |
+| PUT | `/zones/:id` | Admin | Edit a zone and its vehicle types; adjusts the spots of each type whose capacity changes (HU-21, HU-31). Same rules as creation, opening hours included. New hours apply to new reservations and extensions; existing reservations keep their times (HU-29). Lowering the spots of a type disables only spots of that type with no `Pending` or `Active` reservation from now on, the highest numbers first; below the spots of the type in use it answers 400 `CAPACITY_BELOW_IN_USE` with `vehicleType` and `spotsInUse` (#373). A type left out of the list is turned off (see below) |
+| PATCH | `/zones/:id/toggle` | Admin | Activate/deactivate a zone (HU-19). The body says the state wanted, `{ "isActive": true }` or `false` (#304): repeating it changes nothing, so two admins who deactivate it at the same time both leave it inactive. Without a real boolean it answers 400 `VALIDATION_ERROR` |
+
+### Opening hours (HU-29)
+
+A zone is either open 24 hours (`open24h: true`, `schedule: []`) or has its
+own hours (`open24h: false`). `schedule` has one item for each day the zone
+opens, in Colombia time; a day that is not in the list is closed:
+
+```json
+{
+  "open24h": false,
+  "schedule": [
+    { "day": 1, "opensAt": "06:00", "closesAt": "20:00" },
+    { "day": 6, "opensAt": "08:00", "closesAt": "14:00" }
+  ]
+}
+```
+
+- `day` goes from 1 (Monday) to 7 (Sunday), with each day at most once.
+- `opensAt` and `closesAt` are `HH:MM` from `00:00` to `23:59`, with the
+  opening at least 30 minutes before the closing. Hours never cross
+  midnight; for the night there is `open24h: true`.
+- At least one day must be open. When `open24h` is `true`, `schedule` is
+  ignored.
+- A missing or wrong `open24h` answers 400 `VALIDATION_ERROR` on `open24h`.
+  A wrong schedule answers 400 `VALIDATION_ERROR` with one item for each
+  problem on `schedule`; an item about one day also has its `day`.
+- Zones created before HU-29 are open 24 hours.
+
+### Vehicle types (HU-31)
+
+A zone accepts one or more vehicle types (`car`, `motorcycle`, `bicycle`,
+`tricycle`, `truck`; the bicycles and motocarros came with #428),
+each with its own spots and its own hourly rate. The zone has no spots or
+rate of its own: its `totalSlots` is the sum of the types it accepts. The
+body of `POST` and `PUT /zones` has one item for each type the zone
+accepts:
+
+```json
+{
+  "vehicleTypes": [
+    { "vehicleType": "car", "totalSlots": 20, "hourlyRate": 2000 },
+    { "vehicleType": "motorcycle", "totalSlots": 10, "hourlyRate": 1000 }
+  ]
+}
+```
+
+- At least one type, each one at most once. `totalSlots` is a whole number
+  from 1 to 500, and all the types together have at most 500 spots.
+  `hourlyRate` is a number greater than 0 with at most 2 decimals (#316).
+- Every error answers 400 `VALIDATION_ERROR` with one item for each
+  problem, all at once, on its field: `vehicleTypes`,
+  `vehicleTypes[1].totalSlots`, `vehicleTypes[0].hourlyRate`…
+- The spots of each type are numbered from 1 (cars 1 to 20, motorcycles 1
+  to 10). A spot is always of one type, and a reservation gets a spot of
+  the type of its vehicle.
+- In `PUT`, a type the zone accepted that is left out of the list is turned
+  off: it takes no new reservations, and keeps its spots, its rate and the
+  reservations it already has, which go on as they were. Sending it again
+  turns it on with the spots it kept. A new type gets its spots from 1.
+- A reservation keeps the rate of its type at the moment it was made
+  (`appliedHourlyRate`): a new rate is only for new reservations.
+- Zones created before HU-31 accept cars, with their spots and their rate.
+
+Every zone the API sends has `vehicleTypes`, in the order car, motorcycle,
+bicycle, tricycle, truck, with only the types it accepts:
+
+```json
+{
+  "totalSlots": 30,
+  "availableSlots": 22,
+  "vehicleTypes": [
+    { "vehicleType": "car", "totalSlots": 20, "availableSlots": 14, "hourlyRate": 2000 },
+    { "vehicleType": "motorcycle", "totalSlots": 10, "availableSlots": 8, "hourlyRate": 1000 }
+  ]
+}
+```
+
+The administrator gets every type in `GET /zones/all` and in the answers of
+`POST` and `PUT /zones`, the ones turned off too, and each one also has
+`isAccepting`, `spotsInUse` (the spots of the type with a `Pending` or
+`Active` reservation from now on: the least spots it can have) and
+`openReservations` (how many reservations hold those spots from now on).
+The sums of the zone always leave out the types turned off.
+
+### Free spots (#373)
+
+A spot is taken only for the hours of its reservations (see
+[Spots by time range](#spots-by-time-range-373)), so the free spots of a
+zone depend on the hours asked and are not stored.
+
+- Every zone the API sends has `availableSlots`: the spots free now for the
+  shortest stay, 30 minutes from now, of each type and, for the zone, of
+  all the types it accepts (HU-31). A zone with 0 now can still have room
+  for later hours.
+- `GET /zones` orders the zones by `availableSlots / totalSlots`, the
+  largest first, and then by name.
+- The status of a spot only says whether it can be reserved: `Available`
+  or `Disabled` (a spot left out by a lower capacity).
+
+`GET /zones/:id/availability` gives the free spots for other hours (#375),
+so the reserve screen can say whether there is room before sending. HU-31:
+the spots of one `vehicleType`, the type of the chosen vehicle, which is
+required: without it, or with another value, it answers 400
+`VALIDATION_ERROR`. It takes the same `startTime`, `endTime` and
+`openEnded` as `POST /reservations`, as text in the query, and checks them
+the same way and in the same order: `MISSING_REQUIRED_FIELDS`,
+`INVALID_DATE`, `START_TIME_IN_PAST`, `RESERVATION_TOO_FAR_AHEAD`,
+`END_BEFORE_START`, `INVALID_DURATION` (400), then 404 `ZONE_NOT_FOUND`,
+409 `ZONE_INACTIVE`, 409 `VEHICLE_TYPE_NOT_ACCEPTED` (HU-31) and the hours
+of the zone (400 `OUTSIDE_ZONE_HOURS` or `ZONE_CLOSED_THAT_DAY`, with
+`hours`). Each of these errors has the same body as in `POST
+/reservations` for a vehicle of that type. A repeated value, or an
+`openEnded` that is not `true` or `false`, answers 400 `VALIDATION_ERROR`.
+With `openEnded=true`, `endTime` is not needed and is ignored, as in the
+reservation. It needs no session.
+
+```json
+{
+  "zoneId": "…",
+  "vehicleType": "motorcycle",
+  "startTime": "2026-11-23T15:00:00.000Z",
+  "endTime": "2026-11-23T17:00:00.000Z",
+  "openEnded": false,
+  "availableSlots": 3,
+  "totalSlots": 10,
+  "hourlyRate": 1000
+}
+```
+
+- `availableSlots` counts the enabled spots of the type that no reservation
+  holds in those hours, with the 10 minutes before and after: the spots
+  `POST /reservations` could give for that stay. `totalSlots` and
+  `hourlyRate` are the ones of the type. An open stay counts them until
+  its provisional exit, which is the `endTime` of the answer: 24 hours
+  later, or the closing time of the zone that day.
+- It only informs. It holds nothing, so the reservation still decides when
+  it is sent (409 `NO_SPOTS_AVAILABLE` if the room was taken meanwhile).
+
+## Reservations
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| POST | `/reservations` | User | Reserve a spot, assigns one automatically (HU-14): a spot of the type of the vehicle, at the rate of that type, which the reservation keeps (HU-31). A zone that does not accept the type answers 409 `VEHICLE_TYPE_NOT_ACCEPTED` (see below). 30 min–24h duration, up to 48h in advance, no overlap per vehicle. With `openEnded: true` no `endTime` is needed: it is an open stay without an exit time (HU-27). The whole stay must fit the opening hours of the zone (HU-29, see below). A user with an unpaid balance gets 409 `PENDING_BALANCE`. A user can have at most 2 reservations in `Pending` at the same time: with 2, the next one answers 409 `TOO_MANY_PENDING_RESERVATIONS` until one is paid, cancelled or expires (#299) |
+| GET | `/reservations` | User | List my reservations, paginated (HU-18). Optional `?status=` filter: `All` or one of `Pending`, `Active`, `Finished`, `Cancelled`, `Expired`; another one answers 400 `VALIDATION_ERROR` (#378). Optional `?page=&limit=` (at most 100 per page). Each one has `spotVehicleType` (the type of its spot, HU-31), its `vehicle` with `plate` (`null` for a bicycle), `vehicleType` and `frameSerial` (#428), `holdExpiresAt` (until when a `Pending` one can be paid or cancelled, #347; `null` once it is paid), `openEnded`, `latestEndTime` (HU-29), `spotFreeUntil` (#375, see below), `amount` with `amountType` (`estimated`, `paid` or, for an open stay that is running, `so_far`) and `extensions` |
+| GET | `/reservations/:id` | User (owner) | Reservation confirmation details (HU-15), includes `spotVehicleType` (HU-31), its `vehicle` with `plate` (`null` for a bicycle), `vehicleType` and `frameSerial` (#428), `holdExpiresAt`, `latestEndTime` (HU-29), `spotFreeUntil` (#375, see below) and zone coordinates. The rate is the one the reservation keeps, `paymentSummary.hourlyRate`: the zone has none (HU-31). `paymentSummary` has `paidTotal` and `extensions` (HU-28); an open stay that has not ended returns `durationHours: null` and `endTime: null`, and its `paymentSummary.durationHours` is 1, the first hour it charges (HU-27 AC-03) |
+| PATCH | `/reservations/:id/cancel` | User (owner) | Cancel a reservation (HU-16). A `Pending` one (not paid) while its 15 minutes to pay last, even after its start time (#316); once they end it answers 400 `RESERVATION_EXPIRED` and changes nothing, like the payment, even if the job has not marked it `Expired` yet (#347). An `Expired` one answers the same. An `Active` one (paid) only before its start time, otherwise 409 `RESERVATION_ALREADY_STARTED` (#316). A `Cancelled` or `Finished` one answers 409 `RESERVATION_NOT_CANCELLABLE`. What was paid is marked Refunded, extensions included |
+| PATCH | `/reservations/:id/finish` | User (owner) | Finish an open stay when the user leaves (HU-27). Charges every started hour, subtracts what was paid and creates a pending balance if something is still owed. Optional `expectedHours` (the hours shown to the user): if another hour started meanwhile it answers 409 `STAY_AMOUNT_CHANGED` with the new amount |
+| PATCH | `/reservations/:id/extend` | User (owner) | Extend a paid stay that has not ended (HU-28). `{ fromEndTime, newEndTime, paymentMethod, cardLastFour }` pays the added time now; `{ fromEndTime, openEnded: true }` turns it into an open stay, paid when it ends. Never more than 24 hours from the entry, nor past the closing time of the zone (HU-29). If the exit time changed in another tab it answers 409 `RESERVATION_CHANGED`. A stay never changes spot: if another reservation holds it in the added time, it answers 409 `SPOT_RESERVED_LATER` with `freeUntil` (#373) |
+
+### Reservations and vehicle types (HU-31)
+
+- The zone must accept the type of the vehicle (a type turned off does
+  not). Otherwise it answers 409 `VEHICLE_TYPE_NOT_ACCEPTED` with the
+  types the zone accepts, in the order car, motorcycle, bicycle, tricycle,
+  truck, so the screen can say which:
+
+```json
+{ "code": "VEHICLE_TYPE_NOT_ACCEPTED", "message": "…", "vehicleType": "truck", "acceptedTypes": ["car", "motorcycle"] }
+```
+
+- It is checked after `ZONE_NOT_FOUND` and `ZONE_INACTIVE`, and before the
+  limit of `Pending` reservations, the hours of the zone and the spots.
+- The spot is the free one with the lowest number of that type: with every
+  spot of the type taken it answers 409 `NO_SPOTS_AVAILABLE`, even if the
+  zone has free spots of other types.
+- `appliedHourlyRate` is the rate of the type at that moment, and it is
+  what the payment, the extensions and the finish of an open stay charge.
+- The answer, the list and the detail say the type of the spot
+  (`spotVehicleType`), which is the type of the vehicle it was made for
+  (`null` for a reservation without a spot).
+
+### Reservations and opening hours (HU-29)
+
+- The whole stay must fit the hours of the day of the entry: entering at
+  the opening time and leaving at the closing time are allowed, and the
+  entry must be at least 30 minutes before the closing time. Otherwise it
+  answers 400 `OUTSIDE_ZONE_HOURS`; on a closed day, 400
+  `ZONE_CLOSED_THAT_DAY`. Both include `hours`, the hours of that day:
+  `{ "day": 2, "opensAt": "06:00", "closesAt": "20:00" }` or
+  `{ "day": 1, "closed": true }`.
+- An open stay ends at the closing time of its day (entry + 24 hours in a
+  zone open 24 hours).
+- An extension cannot move the exit time past the closing time of the day
+  of the entry, with the hours the zone has now, and switching to an open
+  stay ends it at that closing time. Otherwise it answers 400
+  `OUTSIDE_ZONE_HOURS` or `ZONE_CLOSED_THAT_DAY`.
+- `latestEndTime`, while the reservation is `Pending` or `Active`: when an
+  open stay ends by itself, or how far a stay with an exit time can be
+  extended now. It is `null` once the reservation is over.
+
+### Spots by time range (#373)
+
+- A reservation holds its spot only for its hours: while it is `Active`,
+  or `Pending` with its 15 minutes to pay still running. A `Pending` one
+  whose 15 minutes ended no longer holds it, even before the job marks it
+  `Expired` (#347).
+- Two reservations of the same spot keep 10 minutes between them: a spot
+  reserved until 10:00 can be reserved again from 10:10. A stay that ended
+  keeps those 10 minutes after its exit time too, before and after the job
+  marks it `Finished`.
+- The check of the vehicle (409 `VEHICLE_RESERVATION_OVERLAP`) follows the
+  same rule: a `Pending` reservation whose 15 minutes ended does not block
+  its car.
+- `POST /reservations` gives the spot with the lowest number that is free
+  for the stay. When none is free it answers 409 `NO_SPOTS_AVAILABLE`, even
+  if the zone has free spots at other hours. An open stay needs a spot
+  free until its provisional exit time (entry + 24 hours, or the closing
+  time of the zone).
+- An extension needs the same spot free for the added time, with the 10
+  minutes after it; switching to an open stay, until its provisional exit
+  time. Otherwise it answers 409 `SPOT_RESERVED_LATER`, charges nothing,
+  and `freeUntil` says until when the spot is free:
+
+```json
+{ "code": "SPOT_RESERVED_LATER", "message": "…", "freeUntil": "2026-11-23T15:50:00.000Z" }
+```
+
+- `spotFreeUntil`, in the list and the detail of the reservations (#375):
+  for a stay that can still be extended (`Active`, with an exit time that
+  has not passed), until when its spot is free after that exit time, 10
+  minutes before the next reservation that holds it. It is looked for up to
+  the furthest exit the stay can have (24 hours after the entry, or the
+  closing time of the zone), with the same rule as the extension, so the
+  extension accepts every exit time up to it and answers
+  `SPOT_RESERVED_LATER` with that same `freeUntil` after it. When it equals
+  the exit time, the stay cannot be extended. It is `null` when no
+  reservation holds the spot until then, and for the other reservations.
+
+- Cancelling, expiring or finishing a reservation changes only its status:
+  from then its hours are free again (for a finished one, 10 minutes after
+  its exit time).
+- Every reservation, extension and payment of a zone locks the zone (the
+  payment after its reservation), so they never decide on the same spot at
+  the same time. A payment checks the 15 minutes after that lock: if they
+  ended while it waited, it answers 400 `RESERVATION_EXPIRED`, because a
+  new reservation may already have the spot.
+
+## Payments
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| POST | `/payments/:reservationId` | User (owner) | Pay a pending reservation, simulated (HU-17). Card ending in `0002` simulates a decline. It can be paid until its 15 minutes to pay end, even if its start time has passed (#316); after that it answers 400 `RESERVATION_EXPIRED` (HU-26). An open stay pays only its first hour here (HU-27). The reservation of another user answers 404 `RESERVATION_NOT_FOUND`, like one that does not exist (#378) |
+| POST | `/payments/:reservationId/balance` | User (owner) | Pay the balance a finished open stay still owes (HU-27). Same payment fields and test card; 400 `NO_PENDING_BALANCE` if nothing is owed, and 404 `RESERVATION_NOT_FOUND` for the reservation of another user (#378) |
+
+## User profile
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| GET | `/users/me` | Authenticated | Load my profile (HU-08), with `termsAccepted`, `termsVersion`, `termsAcceptedAt` and `guardianConsentAt` (#376). Also before accepting the terms |
+| POST | `/users/me/terms` | Authenticated | Accept the current version of the terms `{ termsVersion }` (#376), also before accepting them; an account with `TI` also sends `guardianConsent: true` (400 `VALIDATION_ERROR` without it). Answers `{ termsAccepted, termsVersion, termsAcceptedAt, guardianConsentAt }`. A version that is not the current one answers 409 `TERMS_VERSION_OUTDATED` and saves nothing. Accepting again, or twice at the same moment, keeps the date of the first time |
+| PUT | `/users/me` | Authenticated | Edit full name and phone (HU-08). A submitted full name containing a blocked whole word returns 400 `NAME_NOT_ALLOWED` (#281). Email and document are never editable. At least one of the two must come: without both it answers 400 `MISSING_REQUIRED_FIELDS` (#300) |
+| PUT | `/users/me/password` | Authenticated | Change password (HU-08). The other sessions of the account and its recovery links stop working; the answer brings a new `token` so this session goes on. Attempt limit, see [Attempt limits](#attempt-limits) |
+
+## Admin
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| GET | `/admin/dashboard?range=today\|week\|month` | Admin | Summary metrics: active reservations, revenue, active zones and registered users, which is the total number of accounts and not the new ones (HU-22). The active reservations are the `Active` and `Finished` ones whose time crosses the range, so a stay used 3 days ago counts in `week` and `month` like its payment does in the revenue; `Pending`, `Cancelled` and `Expired` never count (#377). Ranges, see below |
+| GET | `/admin/dashboard/reservations-by-zone?range=today\|week\|month` | Admin | Reservation count per active zone (HU-22) |
+| GET | `/admin/dashboard/occupancy` | Admin | Occupied vs. total slots per active zone, now (HU-22): the occupied ones are the ones not free for the next 30 minutes, that is, `totalSlots` minus `availableSlots` (#373). HU-31: of the types the zone accepts, and each type in `vehicleTypes`, as `{ vehicleType, totalSlots, occupiedSlots }` |
+| GET | `/admin/dashboard/payments-status?range=today\|week\|month` | Admin | Payment count by status (HU-22), as `{ Pending, Paid, Cancelled, Refunded }`. No payment is ever saved as `Cancelled`, so it is always 0 and the admin panel shows only the other three (#377) |
+| GET | `/admin/dashboard/recent-payments` | Admin | Last 5 payments (HU-22) |
+| GET | `/admin/dashboard/alerts` | Admin | Operational alerts, e.g. zones at full capacity: a type that an active zone accepts with no spot free now, one alert for each type (HU-22, #373, HU-31). Each alert brings `type` (`zone_full`), `severity`, `zoneId`, `zoneName` and `vehicleType`, and no text: the frontend writes the sentence (#313) |
+| GET | `/admin/users?search=&role=&status=&page=&limit=` | Admin | List users with filters, pagination (at most 100 per page), and reservation count per user (HU-23). `search` looks for `%`, `_` and `\` as written (#304). Each user includes `emailVerified`, which is `true` once the email has been verified and `false` otherwise (#379) |
+| GET | `/admin/users/logs` | Admin | Last 10 role/status changes made by admins (HU-23) |
+| PATCH | `/admin/users/:id/role` | Admin | Grant/revoke admin role (HU-23). Can't self-modify; keeps at least one active admin. The role it already has answers 200 and writes no line in the log (#304). An account with an `Active` reservation, a `Pending` one whose 15 minutes to pay are still running, or a balance to pay answers 409 `USER_HAS_OPEN_RESERVATIONS` (#348). Both accounts (the admin and the one changed) are locked first, in the order of their id; if the other admin deactivated this one or removed its role meanwhile, 403 `ACCOUNT_DEACTIVATED` or `FORBIDDEN_ROLE` |
+| PATCH | `/admin/users/:id/status` | Admin | Activate/deactivate an account (HU-23). Same protections as above. The status it already has answers 200 and writes no line in the log (#304). Deactivating has the same 409 `USER_HAS_OPEN_RESERVATIONS` (#348); activating is never blocked |
+
+### Dashboard ranges (HU-22)
+
+The `range` of the dashboard endpoints is `today`, `week` or `month`. It is
+`today` when it is missing, and any other value answers 400 `INVALID_RANGE`.
+Every range ends at the moment of the request and starts at midnight
+(12:00 a. m.) in Colombia time, whatever the time zone of the server:
+
+| `range` | Name on the screen | Starts at midnight of |
+|---|---|---|
+| `today` | Hoy | today |
+| `week` | Últimos 7 días | 6 days ago (today and the 6 days before) |
+| `month` | Últimos 30 días | 29 days ago (today and the 29 days before) |
+
+- They are rolling days, not calendar periods: `week` does not start on
+  Monday and `month` does not start on day 1.
+- What each endpoint compares with the range: active reservations that
+  overlap it, revenue by payment date (`paidAt`), reservations per zone by
+  start time, and payments by status by creation date.
+- Active zones, registered users, occupancy, recent payments and alerts
+  show the situation right now and do not change with the range.
+
+---
+
+## Health check
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| GET | `/health` | Public | Confirms the server is running and the database answers: 200 `{ "status": "ok", "service": "PARKEA API" }`, or 503 `{ "status": "error", "service": "PARKEA API" }` while the database does not answer (#378) |
+
+---
+
+## Notes
+
+- Deleted resources (vehicles, zones, user accounts) are never actually
+  removed from the database — they're soft-deleted or deactivated, so
+  reservation and payment history always keeps its references intact.
+- Parking spot assignment is fully automatic; there is no endpoint for a
+  user to choose a specific spot.
+- Unpaid (`Pending`) reservations expire automatically 15 minutes after
+  creation, and from then their spot is free for their hours (HU-26).
+  Until then they can be paid or cancelled, even if their start time has
+  passed (#316).
+  The job runs every minute, but the 15 minutes decide: from that moment
+  paying or cancelling answers 400 `RESERVATION_EXPIRED`, even if the job
+  has not marked the reservation `Expired` yet (#347).
+- Paid (`Active`) reservations are automatically marked `Finished` once
+  their end time passes. Their spot is free 10 minutes after that time,
+  before and after the job runs (#373).
+- An open stay keeps a provisional exit time: entry + 24 hours, or the
+  closing time of its zone (HU-29). If it is not finished by then, it
+  closes automatically, the hours up to that time are charged and what was
+  not paid stays as a pending balance (HU-27).
+- Until a pending balance is paid, the user cannot make new reservations.
+- Every user has two limits, each answered with a 409 and its own code: at
+  most 2 reservations in `Pending` at the same time
+  (`TOO_MANY_PENDING_RESERVATIONS`) and at most 5 active vehicles
+  (`VEHICLE_LIMIT_REACHED`). Both are checked in the same transaction that
+  locks the row of the user, so two requests at the same moment cannot go
+  over either limit (#299).
+- Every role/status change made through the admin endpoints is recorded
+  in an internal audit log (`GET /admin/users/logs`).
+- The primary administrator account can never be deactivated or have its
+  role revoked, by anyone, including itself.

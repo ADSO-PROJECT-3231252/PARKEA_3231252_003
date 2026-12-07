@@ -1,0 +1,414 @@
+@import "tailwindcss";
+/* The Jest tests are not part of the app: their words must not become classes */
+@source not "../tests";
+
+@theme {
+    /* Primary green: 600 is the default shade for buttons, links and text */
+    --color-parkea-50: #ECF7F1;
+    --color-parkea-100: #D0EADD;
+    --color-parkea-200: #A5D6BF;
+    --color-parkea-300: #6FBD9B;
+    --color-parkea-400: #3F9E75;
+    --color-parkea-500: #2A8560;
+    --color-parkea-600: #1F6B4D;
+    --color-parkea-700: #17503A;
+    --color-parkea-800: #103728;
+    --color-parkea-900: #0A2318;
+
+    /* Semantic colors: solid shade + soft background */
+    --color-warning: #8A5A0E;
+    --color-warning-soft: #FDF3E2;
+    --color-danger: #B3261E;
+    --color-danger-soft: #FBEBEA;
+    --color-info: #1B5FA8;
+    --color-info-soft: #EAF1FA;
+
+    /* Neutrals */
+    --color-neutral-50: #F6F8F7;
+    --color-neutral-100: #EDEFEE;
+    --color-neutral-200: #DCE0DE;
+    --color-neutral-300: #BFC5C2;
+    --color-neutral-400: #949B98;
+    --color-neutral-500: #6E7572;
+    --color-neutral-600: #545B58;
+    --color-neutral-700: #3D4441;
+    --color-neutral-800: #272C2A;
+    --color-neutral-900: #161A18;
+
+    /* Gold: occasional use */
+    --color-gold-500: #F5C518;
+
+    /* Colombian flag stripes, used on the license plate (VehicleList) */
+    --color-flag-yellow: #FCD116;
+    --color-flag-blue: #003893;
+    --color-flag-red: #CE1126;
+    /* Light green at the edges of the 404 picture, so the page around it blends in (NotFound) */
+    --color-illustration: #F1F8F1;
+
+    /* Font families */
+    --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --font-sans: "Barlow", system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+    /* Type scale */
+    /* #431: every text size is multiplied by the text size chosen in the
+    accessibility panel (--a11y-text-scale, 1 by default). The spacing stays
+    as it is, so the layout does not change. */
+    --text-hero: calc(4rem * var(--a11y-text-scale, 1));
+    /* 64px */
+    --text-hero--line-height: 1.1;
+    --text-hero--font-weight: 900;
+
+    --text-hero-sm: calc(3.25rem * var(--a11y-text-scale, 1));
+    /* 52px */
+    --text-hero-sm--line-height: 1.1;
+    --text-hero-sm--font-weight: 900;
+
+    --text-display: calc(2.125rem * var(--a11y-text-scale, 1));
+    /* 34px */
+    --text-display--line-height: 1.15;
+    --text-display--font-weight: 600;
+
+    --text-title: calc(1.5rem * var(--a11y-text-scale, 1));
+    /* 24px */
+    --text-title--line-height: 1.2;
+    --text-title--font-weight: 600;
+
+    --text-subtitle: calc(1.125rem * var(--a11y-text-scale, 1));
+    /* 18px */
+    --text-subtitle--line-height: 1.3;
+    --text-subtitle--font-weight: 600;
+
+    --text-subtitle-sm: calc(1rem * var(--a11y-text-scale, 1));
+    /* 16px */
+    --text-subtitle-sm--line-height: 1.3;
+    --text-subtitle-sm--font-weight: 600;
+
+    --text-body: calc(0.9375rem * var(--a11y-text-scale, 1));
+    /* 15px */
+    --text-body--line-height: 1.6;
+
+    --text-label: calc(0.84375rem * var(--a11y-text-scale, 1));
+    /* 13.5px */
+    --text-label--line-height: 1.4;
+    --text-label--font-weight: 500;
+
+    --text-caption: calc(0.78125rem * var(--a11y-text-scale, 1));
+    /* 12.5px */
+    --text-caption--line-height: 1.4;
+
+    /* Radii */
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+
+    /* #330: motion of the home. The texts and the cards rise and appear one
+    after the other (fade-up, then -2 and -3). The hero illustration slides
+    in and floats twice, so it stops before 5 seconds (WCAG 2.2.2). They move
+    with translate, not transform, so the transform that centers the
+    illustration stays. motion-safe: leaves all of it out for a person who
+    asked the system to reduce motion. */
+    --animate-fade-up: fade-up 500ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    --animate-fade-up-2: fade-up 500ms cubic-bezier(0.22, 1, 0.36, 1) 120ms backwards;
+    --animate-fade-up-3: fade-up 500ms cubic-bezier(0.22, 1, 0.36, 1) 240ms backwards;
+    --animate-hero-illustration: slide-in 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards, float 2s ease-in-out 700ms 2;
+
+    @keyframes fade-up {
+        from {
+            opacity: 0;
+            translate: 0 0.75rem;
+        }
+    }
+
+    @keyframes slide-in {
+        from {
+            opacity: 0;
+            translate: 2rem 0;
+        }
+    }
+
+    @keyframes float {
+        50% {
+            translate: 0 -0.5rem;
+        }
+    }
+}
+
+@layer base {
+    /* #311: the space of the scroll bar is always kept, so the page does not
+       move sideways when a dialog locks the scroll (useBodyScrollLock) */
+    /* #390: the header is sticky (h-16), so an element that gets the focus
+       stops below it instead of behind it */
+    html {
+        scrollbar-gutter: stable;
+        scroll-padding-top: 6rem;
+    }
+
+    body {
+        background-color: var(--color-neutral-50);
+        color: var(--color-neutral-900);
+        font-family: var(--font-sans);
+        font-size: var(--text-body);
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
+    }
+}
+
+/* #431: the options of the accessibility panel (AccessibilityPanel). They are
+   classes on <html>, put by public/a11y-init.js before React renders. They
+   are outside @layer on purpose: Tailwind keeps its utilities in a cascade
+   layer, and a style outside every layer wins over them (for example over
+   focus:outline-none or leading-tight). */
+
+/* Text size */
+html.a11y-text-115 {
+    --a11y-text-scale: 1.15;
+}
+
+html.a11y-text-130 {
+    --a11y-text-scale: 1.3;
+}
+
+html.a11y-text-150 {
+    --a11y-text-scale: 1.5;
+}
+
+/* With a bigger text or more spacing, a text may no longer fit where it
+   did: the texts kept on one line (whitespace-nowrap) may use two, and a long
+   word breaks before it leaves the screen, so no page scrolls sideways. The
+   word breaks by syllables with a hyphen where the browser knows how (the
+   page is in Spanish, lang="es"). */
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) body * {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+}
+
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) .whitespace-nowrap {
+    white-space: normal;
+}
+
+/* The rows of the vehicle types (ZoneTypeSpots, and the cards of "Gestión de
+   zonas") use three columns from 17.5rem, and from 20rem in the list of
+   "Zonas", whose text is bigger, measured at the normal size with the longest
+   rate the form takes ($ 99.999.999/h). A bigger text or more spacing needs up
+   to 29.5rem (150 % with more spacing), so below 32rem the rate goes under the
+   name, as on a phone, instead of spilling out of the card or breaking letter
+   by letter. A rate too long even for its own line breaks inside it
+   (overflow-wrap: anywhere) instead of going out of the card */
+@container (width < 32rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-type-spots] {
+        grid-template-columns: auto 1fr;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-type-rate] {
+        grid-column: span 2 / span 2;
+        padding-left: 1.25rem;
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+}
+
+/* #465: below 15rem not even the name and the spots fit side by side: at 150 %
+   with more spacing, "Motocarro" and "libres" went 2 px out of the list of
+   zones of "Inicio" at 1024 px (13.2rem). There each datum goes on its own
+   line, under the name, in a column that never grows with its content */
+@container (width < 15rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-type-spots] {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-type-spots] > li > :not(:first-child) {
+        grid-column: auto;
+        padding-left: 1.25rem;
+        text-align: left;
+    }
+}
+
+/* #465: with a bigger text or more spacing, the data of a vehicle card in
+   "Mis vehículos" (VehicleList) take columns of at least 10em, which grow with
+   the text, as many as fit, and the visual description takes the whole row.
+   10em fits the longest words of the brand lists (Diamondback, International)
+   at 150 % with more spacing, so a common brand or model is not split inside
+   the word. With the normal size the card keeps its columns */
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-details] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr));
+}
+
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-details] > * {
+    grid-column: auto;
+    grid-row: auto;
+}
+
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-details] > [data-vehicle-description] {
+    grid-column: 1 / -1;
+}
+
+/* With a bigger text "Marcar como predeterminado" may use two or three lines:
+   on the top border of the card (absolute) it covered the plate, up to 27 px
+   at 320 px with 150 % and more spacing. In the flow it pushes the data down
+   instead, 8 px over them. The other margins keep it where it was: 10 px over
+   the card (the top padding of 32 px, the border of 2 px and 10 px more), 18 px
+   from its left edge, and with the same width to wrap */
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-tag] {
+    position: static;
+    width: fit-content;
+    margin: -2.75rem -1.5rem 0.5rem -0.5rem;
+}
+
+/* A brand or a model is a name: below 1024 px it is not split with a hyphen
+   to fill the line ("Ex-pert"); it goes whole to the next line, and breaks
+   only if it does not fit on a line of its own. data-whole-words marks the
+   brand, the model and the other data of a vehicle on every screen that shows
+   them. The other texts, as the visual description, keep the hyphens of the
+   rule above */
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) :is([data-whole-words], [data-whole-words] *) {
+    hyphens: manual;
+}
+
+/* As the data of a vehicle card, the data of a card of "Mis reservas" (below
+   1024 px) take columns of at least 10em, as many as fit. In its four columns
+   of 140 px at 768 px, brands such as International did not fit at 150 % with
+   more spacing */
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-reservation-details] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr));
+}
+
+/* Below 1024 px "Editar" and "Eliminar" of the card share a row; when they
+   no longer fit side by side, they go one under the other instead of breaking
+   their words (from 1024 px they are already one under the other) */
+@media (width < 64rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-actions] {
+        flex-wrap: wrap;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-actions] > * {
+        overflow-wrap: break-word;
+        hyphens: manual;
+    }
+}
+
+/* From 1024 px there is room: a word breaks only when it does not fit on a
+   line of its own, and without a hyphen, so the tables keep whole words. The
+   titles (h1, h2) keep breaking anywhere with a hyphen. Below 1024 px the rule
+   above stays, because there a whole word would push the tables sideways */
+@media (width >= 64rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) body * {
+        overflow-wrap: break-word;
+        hyphens: manual;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) :is(h1, h2) {
+        overflow-wrap: anywhere;
+        hyphens: auto;
+    }
+}
+
+/* Between 768 and 1023 px a bigger text or more spacing no longer fits in the
+   menu of the header, and its words would break letter by letter: the header
+   uses the menu of a phone there (the attributes data-header-* of Header) */
+@media (48rem <= width < 64rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-header-nav] {
+        display: none;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-header-menu-button] {
+        display: flex;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-header-mobile-nav] {
+        display: block;
+    }
+}
+
+/* At 150 % with more spacing the header of the administrator still does not
+   fit from 1024 px: the page scrolled sideways up to 1052 px and cut the
+   button of the account in half. The menu of a phone stays up to 1087 px */
+@media (64rem <= width < 68rem) {
+    html.a11y-text-150.a11y-spacing [data-header-nav] {
+        display: none;
+    }
+
+    html.a11y-text-150.a11y-spacing [data-header-menu-button] {
+        display: flex;
+    }
+
+    html.a11y-text-150.a11y-spacing [data-header-mobile-nav] {
+        display: block;
+    }
+}
+
+/* The header grows with the text, so the space it leaves above an element
+   that gets the focus grows too (#390) */
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) {
+    scroll-padding-top: 10rem;
+}
+
+/* High contrast: darker secondary text, borders and dividers, and links
+   underlined. Only the borders and the 1 px dividers take the darker grey,
+   because neutral-200 is also the background of the plate of "Mis
+   vehículos", whose dark text must stay readable. */
+html.a11y-contrast {
+    --color-neutral-400: #545B58;
+    --color-neutral-500: #3D4441;
+    --color-neutral-600: #272C2A;
+    --color-neutral-700: #272C2A;
+}
+
+html.a11y-contrast :is(.border-neutral-100, .border-neutral-200, .border-neutral-300),
+html.a11y-contrast :is(.divide-neutral-100, .divide-neutral-200) > * {
+    border-color: var(--color-neutral-500);
+}
+
+html.a11y-contrast :is(.h-px, .w-px).bg-neutral-200 {
+    background-color: var(--color-neutral-500);
+}
+
+/* Underline the links (also part of the high contrast) */
+html:is(.a11y-underline, .a11y-contrast) a {
+    text-decoration-line: underline;
+    text-underline-offset: 0.15em;
+}
+
+/* Text spacing of WCAG 1.4.12 */
+html.a11y-spacing body *:not(.leaflet-container *) {
+    line-height: 1.5;
+    letter-spacing: 0.12em;
+    word-spacing: 0.16em;
+}
+
+/* Stop the animations: the same rule as the reduce motion of the system
+   above. The durations are almost 0 instead of none, so the events at the end
+   of a transition still come (Leaflet waits for them when it zooms). The
+   cards of Reveal are shown at once instead of waiting to be scrolled to. */
+html.a11y-no-motion *,
+html.a11y-no-motion *::before,
+html.a11y-no-motion *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+}
+
+html.a11y-no-motion .motion-safe\:opacity-0 {
+    opacity: 1;
+}
+
+/* A stronger keyboard focus: a thick dark outline with a white edge, seen on
+   light and on dark backgrounds */
+html.a11y-focus :focus-visible {
+    outline: 3px solid var(--color-neutral-900);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px #ffffff;
+}
