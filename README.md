@@ -39,6 +39,7 @@
 **PARKEA** is an intelligent urban parking reservation system that allows users to:
 
 - Create an account and confirm it from their email
+- Read the terms and the personal data policy (Ley 1581 de 2012) and accept them before using their account
 - Explore available parking zones in their city, with their opening hours
 - Reserve a spot in advance to guarantee their space
 - Make simulated payments (no real money is charged)
@@ -140,8 +141,8 @@ PARKEA_3231252_003/
 │   │   ├── 📁 controllers/   # Business logic (one per module)
 │   │   ├── 📁 jobs/          # Background jobs (reservation expiration and finalization)
 │   │   ├── 📁 middlewares/   # Auth, attempt limits (rateLimit.js) and express-validator rules (*.validator.js)
-│   │   ├── 📁 migrations/    # 33 Sequelize migrations: they create the database
-│   │   ├── 📁 models/        # Sequelize models (11 tables)
+│   │   ├── 📁 migrations/    # 40 Sequelize migrations: they create the database
+│   │   ├── 📁 models/        # Sequelize models (12 tables)
 │   │   ├── 📁 routes/        # API route definitions
 │   │   ├── 📁 seeders/       # Demo data: roles, zones and the primary administrator
 │   │   ├── 📁 services/      # Rules shared by controllers (availability.js: the free spots of a zone for some hours)
@@ -162,7 +163,7 @@ PARKEA_3231252_003/
 │   │   ├── App.jsx           # Router + AuthProvider
 │   │   ├── index.css         # Tailwind CSS + PARKEA theme (design tokens via @theme)
 │   │   ├── 📁 assets/        # Images, logos, illustrations
-│   │   ├── 📁 components/    # Shared UI (Header, Footer, Layout, AuthCard, ResendEmailButton, dialogs, FieldRow, MetricCard, ZoneMap, LocationPicker, ZoneFormFields, ZoneScheduleFields)
+│   │   ├── 📁 components/    # Shared UI (Header, Footer, Layout, AuthCard, ResendEmailButton, dialogs, FieldRow, MetricCard, ZoneMap, LocationPicker, ZoneFormFields, ZoneScheduleFields, and the terms: TermsText, TermsConsent, TermsGate, TermsCheck)
 │   │   ├── 📁 context/       # Global state (AuthContext)
 │   │   ├── 📁 hooks/         # Custom React hooks (useAuth, useZoneForm)
 │   │   ├── 📁 pages/         # Route-based views
@@ -179,7 +180,7 @@ PARKEA_3231252_003/
 │   └── vite.config.js
 │
 ├── 📁 database/
-│   ├── schema.sql            # Readable reference of the database design (11 tables)
+│   ├── schema.sql            # Readable reference of the database design (12 tables)
 │   └── README.md
 │
 ├── 📁 docs/
@@ -260,9 +261,9 @@ npx sequelize-cli db:migrate
 npx sequelize-cli db:seed:all
 ```
 
-> The 33 migrations create the 11 tables: roles, users, vehicles, zones, zone_schedules, parking_spots, reservations, payments, password_reset_tokens, email_verification_tokens and admin_action_logs.
-> The seeders add the `admin` and `user` roles, 4 demo zones open 24 hours with their parking spots, and the primary administrator, already verified. It gets the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true` (the value of `.env.example`), it is the demo administrator `admin@parkea.com`, whose password the repository does not keep: demo mode is for the PARKEA team, who knows it, and anyone else sets the two values. With neither, the seeders stop and create no administrator (see Environment Variables).
-> A new account must confirm its email before signing in. On your computer the email arrives in your Mailtrap inbox, so fill in the `MAILTRAP_*` variables (see Environment Variables).
+> The 40 migrations create the 12 tables: roles, users, vehicles, zones, zone_schedules, zone_vehicle_types, parking_spots, reservations, payments, password_reset_tokens, email_verification_tokens and admin_action_logs.
+> The seeders add the `admin` and `user` roles, 4 demo zones open 24 hours with their vehicle types and their parking spots, and the primary administrator, already verified, which accepts the terms the first time it signs in (#376). It gets the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true` (the value of `.env.example`), it is the demo administrator `admin@parkea.com`, whose password the repository does not keep: demo mode is for the PARKEA team, who knows it, and anyone else sets the two values. With neither, the seeders stop and create no administrator (see Environment Variables).
+> A new account accepts the terms with the checkbox of the sign-up, and must confirm its email before signing in. On your computer the email arrives in your Mailtrap inbox, so fill in the `MAILTRAP_*` variables (see Environment Variables).
 
 6. Start the development server:
 
@@ -401,17 +402,18 @@ VITE_API_URL=http://localhost:3000/api
 
 ## API Endpoints
 
-Base URL: `http://localhost:3000/api`. **Public**: no token. **Authenticated**: any signed-in account. **User**: user role only; an administrator gets 403 `FORBIDDEN_ROLE` (#316). **Admin**: administrator role only. Protected routes expect the header `Authorization: Bearer <token>`; a token stops working when the password of its account changes.
+Base URL: `http://localhost:3000/api`. **Public**: no token. **Authenticated**: any signed-in account. **User**: user role only; an administrator gets 403 `FORBIDDEN_ROLE` (#316). **Admin**: administrator role only. Protected routes expect the header `Authorization: Bearer <token>`; a token stops working when the password of its account changes. An account that has not accepted the current version of the terms gets 403 `TERMS_NOT_ACCEPTED` on every protected route except `GET /users/me` and `POST /users/me/terms` (#376).
 
 | Module | Method and route | Access | Story |
 |--------|------------------|--------|-------|
 | Health | `GET /health` | Public | — |
-| Auth | `POST /auth/register` (the account is created as not verified) | Public | HU-01, HU-30 |
+| Auth | `POST /auth/register` (with the acceptance of the terms; the account is created as not verified) | Public | HU-01, HU-30 |
 | Auth | `POST /auth/login` | Public | HU-05, HU-30 |
 | Auth | `POST /auth/login-admin` | Public | HU-06, HU-30 |
 | Auth | `POST /auth/verify-email`, `POST /auth/resend-verification` | Public | HU-30 |
 | Auth | `POST /auth/forgot-password`, `POST /auth/reset-password` | Public | HU-07 |
 | Profile | `GET /users/me`, `PUT /users/me`, `PUT /users/me/password` | Authenticated | HU-08 |
+| Profile | `POST /users/me/terms` (accept the current version of the terms) | Authenticated | #376 |
 | Vehicles | `POST /vehicles`, `GET /vehicles`, `GET /vehicles/:id` | User | HU-10, HU-11 |
 | Vehicles | `PUT /vehicles/:id`, `PATCH /vehicles/:id/default` | User | HU-11, HU-12 |
 | Vehicles | `DELETE /vehicles/:id` (soft delete) | User | HU-13 |
@@ -547,6 +549,10 @@ Each user story is an issue with its acceptance criteria, traceability and Defin
 
 - **HU-03 — Authenticated home:** After signing in, a user can open the home page to see a personal welcome, reservation information and available parking zones. The navigation also gives access to "Mis reservas" and "Mis vehículos".
 - **HU-24 — Sign out:** Open the account menu in the header and select "Cerrar sesión". The home page shows the visitor view again. If another tab has a protected page open, such as "Mis vehículos", that tab returns to the sign-in screen.
+
+### Terms and personal data (#376)
+
+`/terminos`, linked from the footer and the sign-up, has the terms and the personal data policy (Ley 1581 de 2012). The sign-up asks to accept them, and with `TI` also the authorization of the legal representative. An account that has not accepted the current version, user or administrator, sees them with "Aceptar" and "Cerrar sesión" before anything else. Requests about the data go to `contacto@parkeaweb.me` (see [docs/deployment.md](docs/deployment.md)).
 
 ---
 

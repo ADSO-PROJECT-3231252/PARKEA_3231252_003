@@ -1,11 +1,11 @@
 -- PARKEA (SIGMUI) — Official database schema
 -- Written from a database built with the Sequelize migrations in
--- backend/src/migrations (33 migrations, up to
--- 20261123100200-require-api-required-columns), with SHOW CREATE TABLE, so it
--- has the same tables, columns, defaults, indexes, foreign keys and CHECK
--- constraints. The application's database is created with those migrations
--- and seeders (see README); this file is the readable reference of the same
--- design, and the comments explain each table.
+-- backend/src/migrations (40 migrations, up to
+-- 20261203100100-allow-vehicles-without-plate-and-add-frame-serial), with
+-- SHOW CREATE TABLE, so it has the same tables, columns, defaults, indexes,
+-- foreign keys and CHECK constraints. The application's database is created
+-- with those migrations and seeders (see README); this file is the readable
+-- reference of the same design, and the comments explain each table.
 
 CREATE DATABASE IF NOT EXISTS parkea_db;
 USE parkea_db;
@@ -33,6 +33,15 @@ CREATE TABLE `roles` (
 -- issued with an older version stops working (#199)
 -- document_number can be NULL only for that case; phone can be NULL because
 -- the administrator of the seeders has none (#372)
+-- terms_version and terms_accepted_at: the version of the terms and the
+-- personal data policy (Ley 1581 de 2012) that the account accepted, and
+-- when (#376). NULL until it accepts them, like the accounts created before
+-- them and the administrator of the seeders. While it is not the current
+-- version, the API only lets the account read its profile and accept them.
+-- Both are NULL or both have a value (CHECK users_terms_version_with_date)
+-- guardian_consent_at: only for TI, when the person declared that the legal
+-- representative authorized the processing of the data, with the same date
+-- as the terms. It stays when the person turns 18 and the document changes
 CREATE TABLE `users` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `full_name` varchar(100) NOT NULL,
@@ -47,11 +56,15 @@ CREATE TABLE `users` (
     `is_primary_admin` tinyint(1) NOT NULL DEFAULT '0',
     `email_verified_at` datetime DEFAULT NULL,
     `password_version` int NOT NULL DEFAULT '0',
+    `terms_version` varchar(20) DEFAULT NULL,
+    `terms_accepted_at` datetime DEFAULT NULL,
+    `guardian_consent_at` datetime DEFAULT NULL,
     PRIMARY KEY (`id`),
     UNIQUE KEY `email` (`email`),
     UNIQUE KEY `users_document_number_unique` (`document_number`),
     KEY `role_id` (`role_id`),
-    CONSTRAINT `users_ibfk_1` FOREIGN KEY (`role_id`) REFERENCES `roles` (`id`)
+    CONSTRAINT `users_ibfk_1` FOREIGN KEY (`role_id`) REFERENCES `roles` (`id`),
+    CONSTRAINT `users_terms_version_with_date` CHECK (((`terms_version` is null) = (`terms_accepted_at` is null)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 3. Table: vehicles
@@ -61,23 +74,34 @@ CREATE TABLE `users` (
 -- plate_active is NULL for deleted vehicles and MySQL allows several NULLs in
 -- a unique index, so a plate is unique only among vehicles that are not
 -- deleted: the plate of a deleted vehicle can be registered again (HU-10, AC-04)
+-- vehicle_type has bicycle and tricycle (the motocarro) since #428. A bicycle
+-- has no plate, and every other type has one (CHECK
+-- vehicles_plate_unless_bicycle). frame_serial, the serial number of
+-- the frame, is optional and only for bicycles (CHECK
+-- vehicles_frame_serial_only_bicycle), and it is unique among the vehicles
+-- that are not deleted through frame_serial_active, like the plate
 CREATE TABLE `vehicles` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-    `plate` varchar(20) NOT NULL,
+    `plate` varchar(20) DEFAULT NULL,
+    `frame_serial` varchar(30) DEFAULT NULL,
     `brand` varchar(50) NOT NULL,
     `model` varchar(50) NOT NULL,
     `color` varchar(30) NOT NULL,
     `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-    `vehicle_type` enum('car','motorcycle','truck') NOT NULL DEFAULT 'car',
+    `vehicle_type` enum('car','motorcycle','bicycle','tricycle','truck') NOT NULL DEFAULT 'car',
     `visual_description` varchar(255) DEFAULT NULL,
     `is_default` tinyint(1) NOT NULL DEFAULT '0',
     `deleted_at` datetime DEFAULT NULL,
     `created_at` datetime NOT NULL,
     `plate_active` varchar(20) GENERATED ALWAYS AS (if((`deleted_at` is null),`plate`,NULL)) STORED,
+    `frame_serial_active` varchar(30) GENERATED ALWAYS AS (if((`deleted_at` is null),`frame_serial`,NULL)) STORED,
     PRIMARY KEY (`id`),
     UNIQUE KEY `vehicles_plate_active_unique` (`plate_active`),
+    UNIQUE KEY `vehicles_frame_serial_active_unique` (`frame_serial_active`),
     KEY `user_id` (`user_id`),
-    CONSTRAINT `vehicles_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+    CONSTRAINT `vehicles_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `vehicles_frame_serial_only_bicycle` CHECK (((`frame_serial` is null) or (`vehicle_type` = _utf8mb4'bicycle'))),
+    CONSTRAINT `vehicles_plate_unless_bicycle` CHECK ((((`vehicle_type` = _utf8mb4'bicycle') and (`plate` is null)) or ((`vehicle_type` <> _utf8mb4'bicycle') and (`plate` is not null))))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 4. Table: zones
@@ -89,20 +113,18 @@ CREATE TABLE `vehicles` (
 -- zone_schedules (HU-29). Zones created before HU-29 are open 24 hours
 -- The free spots are not stored: they depend on the hours asked, and the API
 -- calculates them from the reservations (#373)
--- hourly_rate must be greater than 0 (CHECK zones_hourly_rate_positive, #372)
+-- The zone has no spots or rate of its own: they are the ones of the vehicle
+-- types it accepts, in zone_vehicle_types (HU-31)
 CREATE TABLE `zones` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `name` varchar(100) NOT NULL,
     `address` varchar(255) NOT NULL,
-    `total_slots` int NOT NULL DEFAULT '0',
-    `hourly_rate` decimal(10,2) NOT NULL,
     `latitude` decimal(10,7) NOT NULL,
     `longitude` decimal(10,7) NOT NULL,
     `is_active` tinyint(1) NOT NULL DEFAULT '1',
     `open_24h` tinyint(1) NOT NULL DEFAULT '1',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `zones_name_unique` (`name`),
-    CONSTRAINT `zones_hourly_rate_positive` CHECK ((`hourly_rate` > 0))
+    UNIQUE KEY `zones_name_unique` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 5. Table: zone_schedules
@@ -130,10 +152,35 @@ CREATE TABLE `zone_schedules` (
     CONSTRAINT `zone_schedules_whole_minutes` CHECK (((second(`opens_at`) = 0) and (second(`closes_at`) = 0)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 6. Table: parking_spots
+-- 6. Table: zone_vehicle_types
+-- Relation: zones (1) - (N) zone_vehicle_types
+-- The vehicle types a zone accepts (HU-31): one row for each type, with its
+-- own spots (1 to 500, CHECK zone_vehicle_types_total_slots_range) and its
+-- own hourly rate (greater than 0, CHECK
+-- zone_vehicle_types_hourly_rate_positive). is_accepting is FALSE for a type
+-- turned off: it takes no new reservations and keeps its spots, its rate and
+-- its reservations. The API never deletes a row
+CREATE TABLE `zone_vehicle_types` (
+    `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `zone_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `vehicle_type` enum('car','motorcycle','bicycle','tricycle','truck') NOT NULL,
+    `total_slots` int NOT NULL,
+    `hourly_rate` decimal(10,2) NOT NULL,
+    `is_accepting` tinyint(1) NOT NULL DEFAULT '1',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `zone_vehicle_types_zone_type_unique` (`zone_id`,`vehicle_type`),
+    CONSTRAINT `zone_vehicle_types_ibfk_1` FOREIGN KEY (`zone_id`) REFERENCES `zones` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `zone_vehicle_types_hourly_rate_positive` CHECK ((`hourly_rate` > 0)),
+    CONSTRAINT `zone_vehicle_types_total_slots_range` CHECK ((`total_slots` between 1 and 500))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 7. Table: parking_spots
 -- Relation: zones (1) - (N) parking_spots
--- One row per physical spot. Created automatically (1..total_slots) when a
--- zone is created, and adjusted when its capacity changes. Spots are never
+-- One row per physical spot. Created automatically when a zone is created,
+-- numbered from 1 in each vehicle type of the zone (HU-31), and adjusted when
+-- the capacity of a type changes. A spot belongs to a type of its zone
+-- (parking_spots_zone_vehicle_type_fk), and a reservation gets a spot of the
+-- type of its vehicle. Spots are never
 -- deleted — a spot that no longer fits the zone's capacity is Disabled
 -- instead, so reservation history keeps its reference intact. A spot is
 -- taken only for the hours of its reservations (#373), so its status only
@@ -141,20 +188,23 @@ CREATE TABLE `zone_schedules` (
 CREATE TABLE `parking_spots` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `zone_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `vehicle_type` enum('car','motorcycle','bicycle','tricycle','truck') NOT NULL,
     `spot_number` int NOT NULL,
     `status` enum('Available','Disabled') NOT NULL DEFAULT 'Available',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `parking_spots_zone_spot_unique` (`zone_id`,`spot_number`),
-    CONSTRAINT `parking_spots_ibfk_1` FOREIGN KEY (`zone_id`) REFERENCES `zones` (`id`) ON DELETE CASCADE
+    UNIQUE KEY `parking_spots_zone_type_spot_unique` (`zone_id`,`vehicle_type`,`spot_number`),
+    CONSTRAINT `parking_spots_ibfk_1` FOREIGN KEY (`zone_id`) REFERENCES `zones` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `parking_spots_zone_vehicle_type_fk` FOREIGN KEY (`zone_id`, `vehicle_type`) REFERENCES `zone_vehicle_types` (`zone_id`, `vehicle_type`) ON DELETE CASCADE ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 7. Table: reservations
+-- 8. Table: reservations
 -- Relations: users (1) - (N) | zones (1) - (N) | vehicles (1) - (N) | parking_spots (1) - (N)
 -- parking_spot_id links the reservation to the exact physical spot assigned
 -- automatically at booking time (spot_number is kept as a denormalized
 -- copy for quick display, sourced from the assigned spot)
--- applied_hourly_rate freezes the zone rate at booking time, so later rate
--- changes never alter the price of an existing reservation
+-- applied_hourly_rate freezes the rate of the vehicle type in the zone at
+-- booking time (HU-31), so later rate changes never alter the price of an
+-- existing reservation
 -- hold_expires_at: an unpaid reservation expires and releases its spot (HU-26)
 -- A reservation holds its spot only for its hours, while it is Active or
 -- Pending with its 15 minutes still running; the index finds the
@@ -197,7 +247,7 @@ CREATE TABLE `reservations` (
     CONSTRAINT `reservations_zone_id_fk` FOREIGN KEY (`zone_id`) REFERENCES `zones` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 8. Table: payments
+-- 9. Table: payments
 -- Relation: reservations (1) - (N) payments
 -- type: the initial payment pays the whole stay, or the first hour of an open
 -- stay (HU-27); later a reservation can get extension payments (HU-28) and
@@ -227,7 +277,7 @@ CREATE TABLE `payments` (
     CONSTRAINT `payments_amount_not_negative` CHECK ((`amount` >= 0))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 9. Table: password_reset_tokens
+-- 10. Table: password_reset_tokens
 -- Relation: users (1) - (N) password_reset_tokens
 -- Single-use tokens, valid for one hour (HU-07)
 -- Only the hash of the token is stored, never the token itself
@@ -247,7 +297,7 @@ CREATE TABLE `password_reset_tokens` (
     CONSTRAINT `password_reset_tokens_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 10. Table: email_verification_tokens
+-- 11. Table: email_verification_tokens
 -- Relation: users (1) - (N) email_verification_tokens
 -- Links of the verification email (HU-30): single-use, valid for 24 hours. A
 -- new link marks the previous ones as used, so only the newest one works. A
@@ -267,7 +317,7 @@ CREATE TABLE `email_verification_tokens` (
     CONSTRAINT `email_verification_tokens_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 11. Table: admin_action_logs
+-- 12. Table: admin_action_logs
 -- Relation: users (1) - (N) admin_action_logs, twice (admin and target)
 -- Audit trail of role and account-status changes made by administrators
 -- (HU-23, AC-14). RESTRICT keeps the trail even if an account is removed
