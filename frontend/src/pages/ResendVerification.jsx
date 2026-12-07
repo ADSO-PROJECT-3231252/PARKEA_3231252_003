@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, ArrowLeft } from 'lucide-react';
 import AuthCard from '../components/AuthCard';
 import { isValidEmail, isNotEmpty } from '../utils/validators';
 import { resendVerification } from '../services/authService';
-import { translateError } from '../utils/errorMessages';
+import { isNoResponse, translateError } from '../utils/errorMessages';
 
 // HU-30 (AC-03 and AC-05): asks for a new verification link when the screen
 // does not know the email (for example, from a link that is no longer valid).
@@ -16,6 +16,11 @@ export default function ResendVerification() {
     const [serverError, setServerError] = useState('');
     const [sent, setSent] = useState(false);
     const [loading, setLoading] = useState(false);
+    // #412: the form disappears when the message appears, so the focus goes to the message
+    const sentRef = useRef(null);
+    useEffect(() => {
+        if (sent) sentRef.current?.focus();
+    }, [sent]);
 
     const handleChange = (e) => {
         setEmail(e.target.value);
@@ -25,6 +30,8 @@ export default function ResendVerification() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        // #412: the button is aria-disabled while it waits, so a second Enter or click still arrives here
+        if (loading) return;
         setServerError('');
         if (!isNotEmpty(email)) {
             setError('El correo es obligatorio.');
@@ -40,8 +47,8 @@ export default function ResendVerification() {
             await resendVerification({ email });
             setSent(true);
         } catch (err) {
-            if (!err.response) {
-                setServerError(translateError('INTERNAL_ERROR'));
+            if (isNoResponse(err)) {
+                setServerError(translateError('NO_RESPONSE'));
             } else if (err.response.data?.code === 'TOO_MANY_REQUESTS') {
                 setServerError(translateError('TOO_MANY_REQUESTS'));
             } else {
@@ -55,7 +62,12 @@ export default function ResendVerification() {
     return (
         <AuthCard pageTitle="Nuevo enlace de confirmación" title="Confirmar correo" icon={Mail}>
             {sent ? (
-                <p role="status" className="text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center">
+                <p
+                    ref={sentRef}
+                    tabIndex={-1}
+                    role="status"
+                    className="text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center focus:outline-none"
+                >
                     Si la cuenta aún no está confirmada, te enviamos un nuevo enlace. Revisa tu correo.
                 </p>
             ) : (
@@ -96,8 +108,8 @@ export default function ResendVerification() {
                         </div>
                         <button
                             type="submit"
-                            disabled={loading}
-                            className="w-full rounded-md bg-parkea-600 text-white font-sans font-medium py-2.5 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition disabled:opacity-60"
+                            aria-disabled={loading || undefined}
+                            className="w-full rounded-md bg-parkea-600 text-white font-sans font-medium py-2.5 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                         >
                             {loading ? 'Enviando...' : 'Enviar nuevo enlace'}
                         </button>

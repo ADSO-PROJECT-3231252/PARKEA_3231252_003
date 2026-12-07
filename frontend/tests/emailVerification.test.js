@@ -85,7 +85,7 @@ describe('Opening the link of the email (HU-30, AC-02 and AC-03)', () => {
     test('if the server does not answer, it can try again', async () => {
         // Arrange
         verifyEmail.mockRejectedValueOnce(new Error('Network Error')).mockResolvedValueOnce({ data: {} });
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         renderAt(`/verify-email?token=${TOKEN}`, <VerifyEmail />);
 
         // Act
@@ -101,7 +101,7 @@ describe('After signing up (HU-30, AC-01 and AC-05)', () => {
     test('says the email was sent to that address and resends it', async () => {
         // Arrange
         resendVerification.mockResolvedValue({ data: {} });
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(
             <MemoryRouter initialEntries={[{ pathname: '/verify-email/sent', state: { email: 'laura@correo.test' } }]}>
                 <CheckEmail />
@@ -120,7 +120,7 @@ describe('After signing up (HU-30, AC-01 and AC-05)', () => {
     test('too many requests shows the limit message', async () => {
         // Arrange
         resendVerification.mockRejectedValue({ response: { status: 429, data: { code: 'TOO_MANY_REQUESTS' } } });
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(
             <MemoryRouter initialEntries={[{ pathname: '/verify-email/sent', state: { email: 'laura@correo.test' } }]}>
                 <CheckEmail />
@@ -152,7 +152,7 @@ describe('Asking for a new link (HU-30, AC-05)', () => {
     test('sends the email and shows the same answer whether or not the account exists', async () => {
         // Arrange
         resendVerification.mockResolvedValue({ data: {} });
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(
             <MemoryRouter>
                 <ResendVerification />
@@ -170,7 +170,7 @@ describe('Asking for a new link (HU-30, AC-05)', () => {
 
     test('an invalid email is not sent', async () => {
         // Arrange
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(
             <MemoryRouter>
                 <ResendVerification />
@@ -193,7 +193,7 @@ describe('Signing up goes to "Revisa tu correo" (HU-30, AC-01)', () => {
         const { register } = jest.requireMock('../src/services/authService');
         register.mockResolvedValue({ data: {} });
         const Register = jest.requireActual('../src/pages/Register').default;
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(
             <MemoryRouter initialEntries={['/register']}>
                 <Routes>
@@ -205,11 +205,18 @@ describe('Signing up goes to "Revisa tu correo" (HU-30, AC-01)', () => {
 
         // Act
         await user.type(document.getElementById('documentNumber'), '1001');
-        await user.type(document.getElementById('fullName'), 'Laura Gómez');
-        await user.type(document.getElementById('email'), 'laura@correo.test');
-        await user.type(document.getElementById('password'), 'Clave123*');
-        await user.type(document.getElementById('confirmPassword'), 'Clave123*');
-        await user.type(document.getElementById('phone'), '3001234567');
+        await user.click(document.getElementById('fullName'));
+        await user.paste('Laura Gómez');
+        await user.click(document.getElementById('email'));
+        await user.paste('laura@correo.test');
+        await user.click(document.getElementById('password'));
+        await user.paste('Clave123*');
+        await user.click(document.getElementById('confirmPassword'));
+        await user.paste('Clave123*');
+        await user.click(document.getElementById('phone'));
+        await user.paste('3001234567');
+        // #376: the checkbox of the terms is required
+        await user.click(screen.getByRole('checkbox', { name: /Leí y acepto/ }));
         await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
 
         // Assert
@@ -222,7 +229,7 @@ describe('Signing up goes to "Revisa tu correo" (HU-30, AC-01)', () => {
         const { register } = jest.requireMock('../src/services/authService');
         register.mockRejectedValue({ response: { status: 409, data: { code: 'EMAIL_ALREADY_REGISTERED' } } });
         const Register = jest.requireActual('../src/pages/Register').default;
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(
             <MemoryRouter initialEntries={['/register']}>
                 <Register />
@@ -231,11 +238,18 @@ describe('Signing up goes to "Revisa tu correo" (HU-30, AC-01)', () => {
 
         // Act
         await user.type(document.getElementById('documentNumber'), '1001');
-        await user.type(document.getElementById('fullName'), 'Laura Gómez');
-        await user.type(document.getElementById('email'), 'laura@correo.test');
-        await user.type(document.getElementById('password'), 'Clave123*');
-        await user.type(document.getElementById('confirmPassword'), 'Clave123*');
-        await user.type(document.getElementById('phone'), '3001234567');
+        await user.click(document.getElementById('fullName'));
+        await user.paste('Laura Gómez');
+        await user.click(document.getElementById('email'));
+        await user.paste('laura@correo.test');
+        await user.click(document.getElementById('password'));
+        await user.paste('Clave123*');
+        await user.click(document.getElementById('confirmPassword'));
+        await user.paste('Clave123*');
+        await user.click(document.getElementById('phone'));
+        await user.paste('3001234567');
+        // #376: the checkbox of the terms is required
+        await user.click(screen.getByRole('checkbox', { name: /Leí y acepto/ }));
         await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
 
         // Assert

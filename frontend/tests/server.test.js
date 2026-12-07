@@ -55,7 +55,15 @@ function rawGet(address) {
 }
 
 afterEach(async () => {
-    await new Promise((resolve) => server.close(resolve));
+    if (!server?.listening) return;
+
+    await new Promise((resolve, reject) => {
+        server.close((error) => {
+            if (error) reject(error);
+            else resolve();
+        });
+        server.closeAllConnections();
+    });
 });
 
 describe('The server of the website (#302)', () => {

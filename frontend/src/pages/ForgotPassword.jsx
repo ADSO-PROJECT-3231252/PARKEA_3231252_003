@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Lock, ArrowLeft } from 'lucide-react';
 import { isValidEmail, isNotEmpty } from '../utils/validators';
 import { forgotPassword } from '../services/authService';
-import { translateError } from '../utils/errorMessages';
+import { isNoResponse, translateError } from '../utils/errorMessages';
 import logo from '../assets/logo.webp';
 export default function ForgotPassword() {
     const [email, setEmail] = useState('');
@@ -43,11 +43,11 @@ export default function ForgotPassword() {
             await forgotPassword({ email });
             setSent(true);
         } catch (err) {
-            if (!err.response) {
-                // No response at all (network down or server off): the request
-                // never reached the backend, so showing an error reveals nothing
-                // about the account.
-                setServerError(translateError('INTERNAL_ERROR'));
+            if (isNoResponse(err)) {
+                // No answer of the API (network down, server off, the timeout or
+                // a page of the hosting, #385): the request never reached the
+                // backend, so showing an error reveals nothing about the account.
+                setServerError(translateError('NO_RESPONSE'));
             } else if (err.response.data?.code === 'TOO_MANY_REQUESTS') {
                 // Card #191: too many requests from this visitor. The limit counts
                 // visitors, not emails, so the message reveals nothing about the
@@ -63,8 +63,10 @@ export default function ForgotPassword() {
             setLoading(false);
         }
     };
+    // #431: pb-20 leaves room at the end of the page for the button of the
+    // accessibility panel, which has no footer to sit over here
     return (
-        <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 py-10">
+        <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 pt-10 pb-20">
             <title>Recuperar contraseña | PARKEA</title>
             <div className="w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200 p-8">
                 <div className="flex flex-col items-center mb-6">

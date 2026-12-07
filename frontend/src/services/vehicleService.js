@@ -4,6 +4,12 @@ export const getVehicles = () => {
     return api.get('/vehicles');
 };
 
+// #429: the brands of a vehicle type, as { vehicleType, brands: [{ name, aliases }] },
+// for the combobox of the brand
+export const getVehicleBrands = (vehicleType, config = {}) => {
+    return api.get('/vehicles/brands', { ...config, params: { type: vehicleType } });
+};
+
 export const getVehicle = (id) => {
     return api.get(`/vehicles/${id}`);
 };

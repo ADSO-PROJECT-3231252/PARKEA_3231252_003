@@ -46,6 +46,11 @@ const paid = row('bbbbbbbb-2222-4222-8222-222222222222', 'Zona Pagada', {
     paymentStatus: 'Paid',
 });
 
+// #395: the values of the card, long words with no spaces that #234 accepts
+const LONG_BRAND = 'MercedesBenzVolkswagenGroupAutomotiveCorporation';
+const LONG_MODEL = 'AMGGLE63S4MATICPlusCoupeEdicionEspecialNegroMate24';
+const LONG_COLOR = 'GrisGrafitoMetalizadoPerladoX';
+
 const answer = (reservations) => {
     getReservations.mockResolvedValue({
         data: { reservations, pagination: { page: 1, limit: 10, total: reservations.length, totalPages: 1 } },
@@ -471,4 +476,129 @@ test.each(['tr', 'li'])('focuses the list heading when a refresh removes the res
     expect(buttons(DETAIL_PENDING)).toHaveLength(0);
     expect(buttons(CANCEL_PAID)).toHaveLength(2);
     expect(screen.getByRole('heading', { name: 'Mis reservas' })).toHaveFocus();
+});
+
+// HU-31 AC-03: the spots are numbered per type, so the list shows each spot
+// with its type, as GET /reservations sends it (spotVehicleType)
+describe('The spot of each reservation (HU-31 AC-03)', () => {
+    test('is shown with its type', async () => {
+        // Arrange
+        answer([{ ...pending, spotVehicleType: 'truck' }, { ...paid, spotNumber: 2, spotVehicleType: 'car' }]);
+
+        // Act
+        renderList();
+
+        // Assert
+        expect((await screen.findAllByText('Cupo 4 · Vehículo pesado')).length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Cupo 2 · Carro').length).toBeGreaterThan(0);
+    });
+
+    test('without its type, only its number, and a dash without a spot', async () => {
+        // Arrange
+        answer([{ ...pending, spotVehicleType: null }, { ...paid, spotNumber: null, spotVehicleType: null }]);
+
+        // Act
+        renderList();
+
+        // Assert
+        expect((await screen.findAllByText('Cupo 4')).length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Cupo —').length).toBeGreaterThan(0);
+    });
+});
+
+describe('A long vehicle in the list (#395)', () => {
+    test('a long brand, model and color break inside the vehicle, and the plate never breaks', async () => {
+        // Arrange: the list shows each reservation twice (the table and the cards)
+        answer([row('cccccccc-3333-4333-8333-333333333333', 'Zona Larga', {
+            status: 'Pending',
+            vehicle: { id: 'vehicle-2', plate: 'LNG123', brand: LONG_BRAND, model: LONG_MODEL, color: LONG_COLOR },
+        })]);
+
+        // Act
+        renderList();
+
+        // Assert
+        for (const line of await screen.findAllByText(new RegExp(LONG_BRAND))) {
+            expect(line).toHaveClass('wrap-anywhere');
+        }
+        for (const plate of screen.getAllByText('LNG123')) {
+            expect(plate).not.toHaveClass('wrap-anywhere');
+            expect(plate.parentElement).not.toHaveClass('wrap-anywhere');
+        }
+    });
+});
+
+// #428: a bicycle has no plate, so its reservation says "Sin placa" in
+// normal text where the plate goes, with its brand, model and color
+describe('The vehicle of a reservation in the list (#428)', () => {
+    test('a bicycle says "Sin placa" in normal text, and a plate stays in the font of the plates', async () => {
+        // Arrange
+        answer([
+            row('cccccccc-3333-4333-8333-333333333333', 'Zona Bici', { status: 'Active', vehicle: { id: 'vehicle-2', plate: null, vehicleType: 'bicycle', frameSerial: 'WTU123-X', brand: 'GW', model: 'Zeus', color: 'Negro' } }),
+            row('dddddddd-4444-4444-8444-444444444444', 'Zona Carro', { status: 'Active' }),
+        ]);
+
+        // Act
+        renderList();
+
+        // Assert
+        // (the list is drawn once for phones and once for wider screens)
+        const noPlate = await screen.findAllByText('Sin placa');
+        expect(noPlate.length).toBeGreaterThan(0);
+        for (const text of noPlate) expect(text).toHaveClass('font-sans');
+        expect(screen.getAllByText('GW Zeus - Negro')).toHaveLength(noPlate.length);
+        for (const text of screen.getAllByText('ABC123')) expect(text).toHaveClass('font-mono');
+    });
+
+    test('each reservation shows the icon of the type of its vehicle: the bicycle one for a bicycle, the car one for a car', async () => {
+        // Arrange
+        answer([
+            row('cccccccc-3333-4333-8333-333333333333', 'Zona Bici', { status: 'Active', vehicle: { id: 'vehicle-2', plate: null, vehicleType: 'bicycle', frameSerial: null, brand: 'GW', model: 'Zeus', color: 'Negro' } }),
+            row('dddddddd-4444-4444-8444-444444444444', 'Zona Carro', { status: 'Active', vehicle: { id: 'vehicle-1', plate: 'ABC123', vehicleType: 'car', frameSerial: null, brand: 'Mazda', model: '2', color: 'Gris' } }),
+        ]);
+
+        // Act
+        renderList();
+        const bicycle = await screen.findAllByText('Sin placa');
+
+        // Assert: the icon is next to the plate, in the box of the vehicle
+        const iconOf = (text) => text.closest('p').parentElement.parentElement.querySelector('svg');
+        for (const text of bicycle) {
+            expect(iconOf(text)).toHaveClass('lucide-bike');
+            expect(iconOf(text)).toHaveAttribute('aria-hidden', 'true');
+        }
+        for (const text of screen.getAllByText('ABC123')) expect(iconOf(text)).toHaveClass('lucide-car');
+    });
+});
+
+// #465: the column of the vehicle in the table is never narrower than the
+// longest word of the brand lists (at 1024 px "International" was split even
+// with the normal size), and the panel does not split the brand or the model
+// with a hyphen
+describe('The brand and the model whole in the list (#465)', () => {
+    test('the line of the vehicle has a minimum width and keeps its words whole, in the table and in the card', async () => {
+        // Arrange
+        answer([row('dddddddd-4444-4444-8444-444444444444', 'Centro', {
+            vehicle: { id: 'vehicle-3', plate: 'TRK987', vehicleType: 'truck', brand: 'International', model: 'Workstar 7600', color: 'Blanco' },
+        })]);
+
+        // Act
+        renderList();
+
+        // Assert
+        const lines = await screen.findAllByText('International Workstar 7600 - Blanco');
+        expect(lines).toHaveLength(2);
+        for (const line of lines) {
+            expect(line).toHaveAttribute('data-whole-words');
+            expect(line).toHaveClass('min-w-22', 'wrap-anywhere');
+        }
+        expect(document.querySelectorAll('[data-whole-words]')).toHaveLength(2);
+        expect(screen.getAllByText('TRK987')[0].closest('[data-whole-words]')).toBeNull();
+        // the panel gives the data of the card wider columns; the table has none
+        const card = lines.map((line) => line.closest('[data-reservation-details]')).filter(Boolean);
+        expect(card).toHaveLength(1);
+        expect(card[0]).toHaveClass('grid', 'grid-cols-1', 'md:grid-cols-4');
+        expect(card[0].children).toHaveLength(4);
+        expect(document.querySelectorAll('[data-reservation-details]')).toHaveLength(1);
+    });
 });

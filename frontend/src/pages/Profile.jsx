@@ -1,10 +1,10 @@
 import { getInitials } from '../utils/format';
 import { useState, useEffect } from 'react';
-import { User, Lock, Eye, EyeOff, Info, Calendar, Save } from 'lucide-react';
+import { User, Lock, Eye, EyeOff, Info, Calendar, Save, AlertCircle, RefreshCw } from 'lucide-react';
 import { isNotEmpty, isValidPassword, normalizePhone, PASSWORD_MESSAGE } from '../utils/validators';
-import { isValidName, isValidPhone, NAME_RULE_MESSAGE, PHONE_RULE_MESSAGE } from '../utils/personRules';
+import { canSubmitName, isValidPhone, NAME_RULE_MESSAGE, PHONE_RULE_MESSAGE } from '../utils/personRules';
 import { getProfile, updateProfile, changePassword } from '../services/userService';
-import { translateError } from '../utils/errorMessages';
+import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import { useAuth } from '../hooks/useAuth';
 
 const DOCUMENT_LABELS = {
@@ -28,6 +28,10 @@ export default function Profile() {
 
     const [profile, setProfile] = useState(null);
     const [loadingProfile, setLoadingProfile] = useState(true);
+    // #385: why the profile could not be read (see loadFailure), and the
+    // counter that "Reintentar" bumps to read it again
+    const [loadError, setLoadError] = useState(false);
+    const [reloadKey, setReloadKey] = useState(0);
     const [saving, setSaving] = useState(false);
 
     const [form, setForm] = useState({ fullName: '', phone: '' });
@@ -51,11 +55,18 @@ export default function Profile() {
                 setProfile(data.user);
                 setForm({ fullName: data.user.fullName || '', phone: data.user.phone || '' });
             })
+            .catch((err) => active && setLoadError(loadFailure(err)))
             .finally(() => active && setLoadingProfile(false));
         return () => {
             active = false;
         };
-    }, []);
+    }, [reloadKey]);
+
+    const handleRetry = () => {
+        setLoadingProfile(true);
+        setLoadError(false);
+        setReloadKey((key) => key + 1);
+    };
 
     // Tracked separately (not just a combined "did anything change") so validation
     // and the save payload can each act only on the field that actually changed —
@@ -88,7 +99,7 @@ export default function Profile() {
         if (nameChanged) {
             if (!isNotEmpty(form.fullName)) {
                 errors.fullName = 'El nombre completo es obligatorio.';
-            } else if (!isValidName(form.fullName)) {
+            } else if (!canSubmitName(form.fullName)) {
                 errors.fullName = NAME_RULE_MESSAGE;
             }
         }
@@ -124,6 +135,9 @@ export default function Profile() {
 
     const handleSaveAll = async (e) => {
         e.preventDefault();
+        // #412: the button is aria-disabled while it waits and while nothing changed,
+        // so it keeps the focus after saving, and Enter or a click still arrives here
+        if (saving || !hasChanges) return;
         setProfileServerError('');
         setProfileSuccess('');
         setPwServerError('');
@@ -177,7 +191,9 @@ export default function Profile() {
                 setProfileSuccess('Perfil actualizado correctamente.');
             } catch (err) {
                 const code = err.response?.data?.code;
-                if (code === 'VALIDATION_ERROR') {
+                if (code === 'NAME_NOT_ALLOWED') {
+                    setProfileErrors((prev) => ({ ...prev, fullName: translateError(code) }));
+                } else if (code === 'VALIDATION_ERROR') {
                     const fieldErrors = {};
                     for (const { path } of err.response.data.errors ?? []) {
                         if (SERVER_FIELD_MESSAGES[path]) fieldErrors[path] = SERVER_FIELD_MESSAGES[path];
@@ -204,6 +220,32 @@ export default function Profile() {
         );
     }
 
+    // #385: without the profile there is nothing to edit, so the form is not shown
+    if (loadError) {
+        return (
+            <div className="min-h-screen bg-neutral-50 px-4 py-8">
+                <title>Mi perfil | PARKEA</title>
+                <div className="max-w-4xl mx-auto">
+                    <h1 className="font-display text-title text-neutral-900 uppercase">Mi perfil</h1>
+                    <div role="alert" className="mt-6 flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
+                        <p className="flex items-center gap-2 text-body text-danger">
+                            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            {loadErrorText('No pudimos cargar tu perfil.', loadError)}
+                        </p>
+                        <button
+                            type="button"
+                            onClick={handleRetry}
+                            className="flex items-center gap-1.5 rounded-md border border-danger px-3 py-1.5 text-label text-danger transition-colors hover:bg-white"
+                        >
+                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                            Reintentar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
     const memberSince = profile?.createdAt
         ? new Date(profile.createdAt).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })
         : null;
@@ -219,8 +261,12 @@ export default function Profile() {
                 </p>
 
                 <form onSubmit={handleSaveAll} noValidate>
+                    {/* #465: minmax(0, 1fr), so a long email never widens its column. With
+                        a bigger text from 1024 px the panel keeps whole words, and a 1fr
+                        column grew to the whole email: the box went up to 302 px out of
+                        the card and the page scrolled sideways */}
                     <div className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6 mb-6 grid grid-cols-1
-                        md:grid-cols-[auto_1fr_1fr] gap-6">
+                        md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] gap-6">
 
                         <div className="flex flex-col items-center text-center md:w-40">
                             <div className="w-20 h-20 rounded-full bg-parkea-600 text-white flex items-center
@@ -411,7 +457,6 @@ export default function Profile() {
                                     name="newPassword"
                                     type={showNew ? 'text' : 'password'}
                                     autoComplete="new-password"
-                                    maxLength={20}
                                     placeholder="Ingresa tu nueva contraseña"
                                     value={pwForm.newPassword}
                                     onChange={handlePwChange}
@@ -455,7 +500,6 @@ export default function Profile() {
                                     name="confirmNewPassword"
                                     type={showConfirm ? 'text' : 'password'}
                                     autoComplete="new-password"
-                                    maxLength={20}
                                     placeholder="Confirma tu nueva contraseña"
                                     value={pwForm.confirmNewPassword}
                                     onChange={handlePwChange}
@@ -491,10 +535,10 @@ export default function Profile() {
                     <div className="flex justify-center mt-6">
                         <button
                             type="submit"
-                            disabled={saving || !hasChanges}
+                            aria-disabled={saving || !hasChanges || undefined}
                             className="inline-flex items-center justify-center gap-2 w-full max-w-md rounded-md
                                 bg-parkea-600 text-white text-label font-medium px-6 py-2.5 hover:bg-parkea-700
-                                disabled:opacity-60 disabled:cursor-not-allowed"
+                                aria-disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-parkea-600"
                         >
                             <Save className="h-4 w-4" aria-hidden="true" />
                             {saving ? 'Guardando...' : 'Guardar cambios'}

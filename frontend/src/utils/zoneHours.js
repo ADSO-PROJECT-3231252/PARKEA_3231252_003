@@ -92,23 +92,71 @@ export function todayHoursLabel(zone, now = Date.now()) {
     const today = hoursOfDay(zone, day);
     if (today) return `Hoy: ${hoursRange(today)}`;
 
+    const next = nextOpening(zone, day);
+    if (!next) return 'Cerrada hoy';
+    const when = next.ahead === 1 ? 'mañana' : `el ${dayName(next.day)}`;
+    return `Cerrada hoy · Abre ${when} a las ${formatHour(next.hours.opensAt)}`;
+}
+
+// The first day after `day` that the zone opens, with its hours and how many
+// days ahead it is, or null when it opens no other day of the week
+function nextOpening(zone, day) {
     for (let ahead = 1; ahead <= 6; ahead++) {
         const next = ((day - 1 + ahead) % 7) + 1;
         const hours = hoursOfDay(zone, next);
-        if (hours) {
-            const when = ahead === 1 ? 'mañana' : `el ${dayName(next)}`;
-            return `Cerrada hoy · Abre ${when} a las ${formatHour(hours.opensAt)}`;
-        }
+        if (hours) return { day: next, hours, ahead };
     }
-    return 'Cerrada hoy';
+    return null;
 }
 
-// AC-06: the hours of the week, Monday to Sunday, for the reserve screen
-export const weekHours = (zone) =>
-    DAYS.map((day) => {
+// #430: the day the hours highlight: the day of the entry (the date and time
+// chosen in the form, or the date alone) or, with no entry, today. `today`
+// says whether that day is today. Both are days in Colombia.
+export function highlightedDay(entry, now = Date.now()) {
+    const today = colombiaDay(now);
+    const valid = entry && !Number.isNaN(new Date(entry).getTime());
+    const chosen = valid ? colombiaDay(entry) : today;
+    return { day: chosen.day, today: chosen.midnight === today.midnight };
+}
+
+// #430: "Lunes", "Sábado y domingo", "Martes a domingo"
+function daysLabel(firstDay, lastDay) {
+    const first = capitalized(dayName(firstDay));
+    if (firstDay === lastDay) return first;
+    return `${first} ${lastDay === firstDay + 1 ? 'y' : 'a'} ${dayName(lastDay)}`;
+}
+
+// AC-06 / #430: the hours of the week as a short list, Monday to Sunday.
+// Consecutive days with the same hours (or closed) go together, except the
+// highlighted day, which always goes on its own so it can be marked.
+// Each item: { key, days: "Martes a domingo", text: "7:00 a. m. – 11:00 p. m."
+// or "Cerrada", open, highlighted }.
+export function groupedWeekHours(zone, highlighted = null) {
+    const groups = [];
+    for (const day of DAYS) {
         const hours = hoursOfDay(zone, day);
-        return { day, name: capitalized(dayName(day)), text: hours ? hoursRange(hours) : 'Cerrada' };
-    });
+        const text = hours ? hoursRange(hours) : 'Cerrada';
+        const last = groups.at(-1);
+        if (last && !last.highlighted && day !== highlighted && last.text === text) {
+            last.lastDay = day;
+        } else {
+            groups.push({ firstDay: day, lastDay: day, text, open: Boolean(hours), highlighted: day === highlighted });
+        }
+    }
+    return groups.map(({ firstDay, lastDay, ...group }) => ({ key: firstDay, days: daysLabel(firstDay, lastDay), ...group }));
+}
+
+// #430: the line under the title about the highlighted day ({ day, today }).
+// "Hoy abre de 7:00 a. m. a 11:00 p. m.", "El sábado abre de …" or, on a
+// closed day, "Hoy está cerrada · abre el martes a las 7:00 a. m."
+export function dayHoursLine(zone, { day, today }) {
+    const who = today ? 'Hoy' : `El ${dayName(day)}`;
+    const hours = hoursOfDay(zone, day);
+    if (hours) return sentence(`${who} abre de ${formatHour(hours.opensAt)} a ${formatHour(hours.closesAt)}`);
+    const next = nextOpening(zone, day);
+    if (!next) return `${who} está cerrada.`;
+    return `${who} está cerrada · abre el ${dayName(next.day)} a las ${formatHour(next.hours.opensAt)}`;
+}
 
 // AC-03: the sentence for the hours of one day, as the API sends them in
 // OUTSIDE_ZONE_HOURS and ZONE_CLOSED_THAT_DAY ({ day, opensAt, closesAt } or

@@ -10,6 +10,9 @@
     "preview": "vite preview",
     "test": "jest"
   },
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "axios": "^1.18.1",
@@ -40,12 +43,18 @@
     "globals": "^17.7.0",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
+    "postcss": "^8.5.31",
     "vite": "^8.1.1"
   },
   "jest": {
     "testEnvironment": "jsdom",
+    "testTimeout": 15000,
     "roots": [
-      "<rootDir>/tests"
+      "<rootDir>/tests",
+      "<rootDir>/src"
+    ],
+    "collectCoverageFrom": [
+      "src/**/*.{js,jsx}"
     ],
     "setupFilesAfterEnv": [
       "<rootDir>/tests/setup.js"

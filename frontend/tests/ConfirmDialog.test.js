@@ -67,3 +67,13 @@ describe('ConfirmDialog while it confirms (#361)', () => {
         expect(screen.getByRole('button', { name: 'Conservar reserva' })).toHaveFocus();
     });
 });
+
+describe('ConfirmDialog with a long word (#395)', () => {
+    test('the title and the message can break a word that does not fit', () => {
+        // Act
+        render(dialog(false));
+
+        // Assert
+        expect(screen.getByRole('heading', { name: 'Cancelar reserva' }).parentElement).toHaveClass('min-w-0', 'wrap-anywhere');
+    });
+});

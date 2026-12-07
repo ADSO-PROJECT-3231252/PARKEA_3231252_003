@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { getUsers, getUserLogs, changeUserRole, changeUserStatus } from '../services/adminService';
-import { translateError } from '../utils/errorMessages';
+import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import { getInitials, formatDate, formatTime } from '../utils/format';
 import { PAGE_SIZE_OPTIONS, ROLE_LABELS, describeLog, getPageWindow } from '../utils/adminUsersHelpers';
 import MetricCard from '../components/MetricCard';
@@ -200,9 +200,9 @@ export default function AdminUsers() {
                 setError(false);
                 setLoading(false);
             })
-            .catch(() => {
+            .catch((err) => {
                 if (!active) return;
-                setError(true);
+                setError(loadFailure(err));
                 setLoading(false);
             });
         return () => {
@@ -219,9 +219,9 @@ export default function AdminUsers() {
                 setLogsError(false);
                 setLogsLoading(false);
             })
-            .catch(() => {
+            .catch((err) => {
                 if (!active) return;
-                setLogsError(true);
+                setLogsError(loadFailure(err));
                 setLogsLoading(false);
             });
         return () => {
@@ -533,7 +533,7 @@ export default function AdminUsers() {
                     <div role="alert" className="flex flex-col items-start gap-3 p-6">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            No pudimos cargar los usuarios. Intenta de nuevo.
+                            {loadErrorText('No pudimos cargar los usuarios.', error)}
                         </p>
                         <button
                             type="button"
@@ -618,7 +618,9 @@ export default function AdminUsers() {
                                     <p className="break-words text-body text-neutral-600">
                                         {u.email.split('@')[0]}@<wbr />{u.email.split('@')[1]}
                                     </p>
-                                    <dl className="grid grid-cols-2 gap-2 rounded-md bg-neutral-50 p-3">
+                                    {/* #465: one column below 360 px: in two, the role
+                                        "Administrador" went 7 px out of its column at 320 px */}
+                                    <dl className="grid grid-cols-1 gap-2 rounded-md bg-neutral-50 p-3 min-[22.5rem]:grid-cols-2">
                                         <div>
                                             <dt className="text-caption text-neutral-600">Documento</dt>
                                             <dd className="break-words font-mono text-body text-neutral-900">{u.documentNumber}</dd>
@@ -767,7 +769,7 @@ export default function AdminUsers() {
                         <div role="alert" className="flex flex-col items-start gap-3">
                             <p className="flex items-center gap-2 text-body text-danger">
                                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                No pudimos cargar el historial de cambios.
+                                {loadErrorText('No pudimos cargar el historial de cambios.', logsError, null)}
                             </p>
                             <button
                                 type="button"

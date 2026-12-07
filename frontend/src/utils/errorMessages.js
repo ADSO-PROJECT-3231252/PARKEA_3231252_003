@@ -3,6 +3,11 @@
 // (which can change wording without notice). See backend's
 // src/constants/errorCodes.js for the source of truth.
 
+// #299: the most active vehicles a user can have (MAX_ACTIVE_VEHICLES in the
+// backend's vehiculo.controller.js). #389: written only here, so the message of
+// the 409 and the notice of "Mis vehículos" say the same number.
+export const MAX_ACTIVE_VEHICLES = 5;
+
 const errorMessages = {
     // Auth
     EMAIL_ALREADY_REGISTERED: 'Este correo ya está registrado',
@@ -17,8 +22,12 @@ const errorMessages = {
     ACCOUNT_DEACTIVATED: 'Tu cuenta ha sido desactivada. Contacta al administrador',
     EMAIL_NOT_VERIFIED: 'Confirma tu correo antes de iniciar sesión. Revisa tu bandeja de entrada',
     VERIFICATION_TOKEN_INVALID: 'Este enlace de confirmación ya no es válido. Pide uno nuevo',
+    // #376
+    TERMS_NOT_ACCEPTED: 'Acepta los términos y la política de tratamiento de datos para continuar',
+    TERMS_VERSION_OUTDATED: 'Los términos cambiaron. Recarga la página para leer la versión nueva y aceptarla',
 
     // Users / profile
+    NAME_NOT_ALLOWED: 'El nombre tiene palabras no permitidas.',
     USER_NOT_FOUND: 'Usuario no encontrado',
     CURRENT_PASSWORD_INCORRECT: 'La contraseña actual es incorrecta',
     PASSWORD_UNCHANGED: 'La nueva contraseña debe ser diferente a la actual',
@@ -33,9 +42,13 @@ const errorMessages = {
     // Vehicles
     VEHICLE_NOT_FOUND: 'Vehículo no encontrado',
     PLATE_ALREADY_REGISTERED: 'Esta placa ya está registrada',
+    // #428: the frame serial of a bicycle is already in another vehicle
+    FRAME_SERIAL_ALREADY_REGISTERED: 'Este número de serie ya está registrado',
     VEHICLE_HAS_ACTIVE_RESERVATION: 'Este vehículo tiene una reserva activa. Cancélala antes de eliminarlo',
     INVALID_PLATE_FORMAT: 'El formato de la placa no corresponde al tipo de vehículo seleccionado',
-    VEHICLE_LIMIT_REACHED: 'Alcanzaste el máximo de 5 vehículos activos. Elimina uno antes de registrar otro',
+    // #429: the type and the brand of a vehicle are not edited
+    VEHICLE_FIELD_LOCKED: 'El tipo y la marca de un vehículo no se pueden cambiar. Si te equivocaste, elimina el vehículo y regístralo de nuevo',
+    VEHICLE_LIMIT_REACHED: `Alcanzaste el máximo de ${MAX_ACTIVE_VEHICLES} vehículos activos. Elimina uno antes de registrar otro`,
 
     // Zones
     ZONE_NOT_FOUND: 'Zona no encontrada',
@@ -48,6 +61,9 @@ const errorMessages = {
     COORDINATES_OUTSIDE_COLOMBIA: 'La ubicación de la zona debe estar dentro de Colombia',
     CAPACITY_BELOW_IN_USE: 'No puedes reducir la capacidad por debajo de los cupos en uso',
     INSUFFICIENT_AVAILABLE_SPOTS: 'No hay suficientes cupos disponibles para reducir la capacidad',
+    // HU-31 AC-12: the zone does not take that type of vehicle (it may have
+    // been turned off since the page opened); the screen names the type
+    VEHICLE_TYPE_NOT_ACCEPTED: 'Esta zona no recibe este tipo de vehículo',
 
     // Reservations
     INVALID_DATE: 'La fecha u hora no es válida',
@@ -80,7 +96,6 @@ const errorMessages = {
     // Payments
     INVALID_PAYMENT_METHOD: 'Método de pago inválido',
     CARD_DIGITS_REQUIRED: 'Ingresa los últimos 4 dígitos de la tarjeta',
-    RESERVATION_NOT_OWNED: 'Esta reserva no te pertenece',
     RESERVATION_NOT_PENDING: 'Esta reserva no está pendiente de pago',
     PAYMENT_ALREADY_EXISTS: 'Esta reserva ya tiene un pago registrado',
     PAYMENT_DECLINED: 'Pago rechazado. Intenta con otro método de pago',
@@ -94,8 +109,34 @@ const errorMessages = {
     TOO_MANY_REQUESTS: 'Hiciste demasiados intentos. Espera unos minutos e intenta de nuevo',
     ROUTE_NOT_FOUND: 'No encontramos lo que buscas',
     INTERNAL_ERROR: 'Ocurrió un error inesperado. Intenta de nuevo',
+    // #385: not sent by the backend. See translateError.
+    NO_RESPONSE: 'El servidor no respondió. Intenta de nuevo en unos segundos',
 };
 
 export function translateError(code) {
+    // Every answer of the API has a code, so an error without one never came
+    // from it: no connection, the 60-second timeout of api.js, or an error
+    // page of the hosting while the API is down or waking up.
+    if (!code) return errorMessages.NO_RESPONSE;
     return errorMessages[code] || errorMessages.INTERNAL_ERROR;
+}
+
+// #385: true when a failed request got no answer from the API (see
+// translateError), for example a 503 page of the hosting while it wakes up
+export function isNoResponse(error) {
+    return !error?.response?.data?.code;
+}
+
+// #385: what a screen keeps when it could not load its data: 'noResponse'
+// when the API did not answer, so the screen can say so, or else true
+export function loadFailure(error) {
+    return isNoResponse(error) ? 'noResponse' : true;
+}
+
+// #385: the text of a screen that could not load its data. `what` says what
+// failed. The message of NO_RESPONSE follows it when the API did not answer,
+// and `retry` (if any) for any other error.
+export function loadErrorText(what, failure, retry = 'Intenta de nuevo.') {
+    const next = failure === 'noResponse' ? `${errorMessages.NO_RESPONSE}.` : retry;
+    return next ? `${what} ${next}` : what;
 }

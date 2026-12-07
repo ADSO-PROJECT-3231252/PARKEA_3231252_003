@@ -34,7 +34,7 @@ function renderAt(path, role) {
     localStorage.clear();
     if (role) {
         localStorage.setItem('token', 'a-token');
-        localStorage.setItem('user', JSON.stringify({ id: 'account-1', fullName: 'Cuenta de prueba', role }));
+        localStorage.setItem('user', JSON.stringify({ id: 'account-1', fullName: 'Cuenta de prueba', role, termsAccepted: true }));
     }
     render(
         <MemoryRouter initialEntries={[path]}>

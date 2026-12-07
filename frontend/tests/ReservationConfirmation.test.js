@@ -239,3 +239,178 @@ describe('Keyboard focus when a paid stay reaches its exit time on the reservati
         expect(screen.getByText('Activa')).toHaveFocus();
     });
 });
+
+// HU-31 AC-03: the spots are numbered per type, so a spot is always shown
+// with its type, as GET /reservations/:id sends it (spotVehicleType)
+describe('The spot of the reservation (HU-31 AC-03)', () => {
+    test('is shown with its type, in the reservation and in its payment summary', async () => {
+        // Arrange
+        answer({ spotVehicleType: 'motorcycle' });
+
+        // Act
+        renderScreen();
+
+        // Assert
+        expect(await screen.findAllByText('4 · Moto')).toHaveLength(2);
+        expect(screen.getAllByText('Cupo asignado')).toHaveLength(2);
+    });
+
+    test('without its type, only its number', async () => {
+        // Arrange
+        answer({ spotVehicleType: null });
+
+        // Act
+        renderScreen();
+
+        // Assert
+        expect(await screen.findAllByText('4')).toHaveLength(2);
+        expect(screen.queryByText(/4 · /)).not.toBeInTheDocument();
+    });
+});
+
+describe('Actions on the reservation confirmation screen (#382)', () => {
+    test('a paid reservation can be cancelled before its entry time', async () => {
+        // Arrange: the entry is two hours after the fixed clock
+        answer({
+            status: 'Active',
+            holdExpiresAt: null,
+            paymentSummary: { ...reservation().paymentSummary, paidTotal: 4000 },
+        });
+
+        // Act
+        renderScreen();
+
+        // Assert
+        expect(await screen.findByRole('button', { name: 'Cancelar reserva' })).toBeEnabled();
+        expect(payLink()).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Terminar estadía' })).not.toBeInTheDocument();
+    });
+
+    test('a running open stay can be finished and can no longer be cancelled', async () => {
+        // Arrange: the user entered half an hour ago and paid the first hour
+        answer({
+            status: 'Active',
+            openEnded: true,
+            holdExpiresAt: null,
+            startTime: at(-30 * MINUTE),
+            endTime: null,
+            durationHours: null,
+            paymentSummary: { ...reservation().paymentSummary, paidTotal: 2000 },
+        });
+
+        // Act
+        renderScreen();
+
+        // Assert
+        expect(await screen.findByRole('button', { name: 'Terminar estadía' })).toBeEnabled();
+        expect(cancelButton()).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Ampliar estadía' })).not.toBeInTheDocument();
+    });
+
+    test('a finished reservation without a balance offers navigation and no payment or stay actions', async () => {
+        // Arrange
+        answer({
+            status: 'Finished',
+            holdExpiresAt: null,
+            startTime: at(-180 * MINUTE),
+            endTime: at(-60 * MINUTE),
+            paymentSummary: { ...reservation().paymentSummary, paidTotal: 4000 },
+        });
+
+        // Act
+        renderScreen();
+
+        // Assert
+        expect(await screen.findByText('Finalizada')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Ver mis reservas' })).toHaveAttribute('href', '/reservations');
+        expect(screen.getByRole('link', { name: 'Hacer otra reserva' })).toHaveAttribute('href', '/zones');
+        expect(payLink()).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: /Pagar saldo/ })).not.toBeInTheDocument();
+        expect(cancelButton()).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Terminar estadía' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Ampliar estadía' })).not.toBeInTheDocument();
+    });
+});
+
+// #428: a bicycle has no plate, so the confirmation says "Sin placa" where
+// the plate goes, with its brand, model and color
+describe('The vehicle of the confirmation (#428)', () => {
+    test('a bicycle says "Sin placa" with its brand, model and color', async () => {
+        // Arrange
+        answer({ vehicle: { id: 'vehicle-2', plate: null, vehicleType: 'bicycle', frameSerial: null, brand: 'GW', model: 'Zeus', color: 'Negro' } });
+
+        // Act
+        renderScreen();
+
+        // Assert
+        expect(await screen.findByText('Sin placa - GW Zeus - Negro')).toBeInTheDocument();
+        expect(screen.queryByText(/null/)).toBeNull();
+    });
+
+    test('the vehicle shows the icon of its type: the bicycle one for a bicycle', async () => {
+        // Arrange
+        answer({ vehicle: { id: 'vehicle-2', plate: null, vehicleType: 'bicycle', frameSerial: null, brand: 'GW', model: 'Zeus', color: 'Negro' } });
+
+        // Act
+        renderScreen();
+        const text = await screen.findByText('Sin placa - GW Zeus - Negro');
+
+        // Assert
+        const icon = text.closest('.flex.items-start').querySelector('svg');
+        expect(icon).toHaveClass('lucide-bike');
+        expect(icon).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    test('a car keeps its plate', async () => {
+        // Arrange
+        answer();
+
+        // Act
+        renderScreen();
+
+        // Assert
+        expect(await screen.findByText('ABC123 - Mazda 2 - Gris')).toBeInTheDocument();
+    });
+});
+
+// #465: with a bigger text, the panel does not split the brand or the model
+// of the vehicle with a hyphen
+describe('The vehicle of the confirmation with a bigger text (#465)', () => {
+    test('the line of the vehicle keeps its words whole', async () => {
+        // Arrange
+        answer({ vehicle: { id: 'vehicle-2', plate: null, vehicleType: 'bicycle', frameSerial: null, brand: 'GW', model: 'Zeus', color: 'Negro' } });
+
+        // Act
+        renderScreen();
+
+        // Assert
+        const vehicle = await screen.findByText('Sin placa - GW Zeus - Negro');
+        expect(vehicle).toHaveAttribute('data-whole-words');
+        expect(document.querySelectorAll('[data-whole-words]')).toHaveLength(1);
+    });
+});
+
+// #465: with a bigger text, the boxes of the confirmation stay inside the card
+describe('The boxes of the confirmation with a bigger text (#465)', () => {
+    test('the spot and the small buttons are never wider than the card, and the total goes under its label when they do not fit', async () => {
+        // Arrange
+        answer();
+
+        // Act
+        renderScreen();
+
+        // Assert
+        const spot = (await screen.findAllByText('Cupo asignado'))[0].closest('.flex');
+        expect(spot).toHaveClass('flex', 'max-w-full', 'shrink-0');
+        expect(screen.getByRole('link', { name: /Ver en el mapa/ })).toHaveClass('max-w-full', 'shrink-0');
+        expect(screen.getByRole('button', { name: /Copiar/ })).toHaveClass('max-w-full', 'shrink-0');
+        const total = screen.getByText('Total a pagar').parentElement;
+        expect(total).toHaveTextContent(/^Total a pagar\$\s4\.000$/);
+        expect(total).toHaveClass('flex-col', 'sm:flex-row', 'sm:flex-wrap', 'sm:gap-x-3');
+        expect(total).not.toHaveClass('sm:gap-3');
+        // and an amount wider than the box breaks inside instead of going out
+        expect(total.lastElementChild).toHaveTextContent(/^\$\s4\.000$/);
+        expect(total.lastElementChild).toHaveClass('min-w-0', 'wrap-anywhere');
+        expect(total.lastElementChild).not.toHaveClass('whitespace-nowrap');
+    });
+});

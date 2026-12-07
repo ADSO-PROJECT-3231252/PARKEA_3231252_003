@@ -31,7 +31,7 @@ export default function VerifyEmail() {
             if (code === 'VERIFICATION_TOKEN_INVALID' || code === 'VALIDATION_ERROR') {
                 setState('invalid');
             } else {
-                setError(translateError(err.response ? code : 'INTERNAL_ERROR'));
+                setError(translateError(code));
                 setState('failed');
             }
         }

@@ -78,8 +78,10 @@ export default function ResetPassword() {
     // AC-09: no token in the URL, or a token the server rejected, shows
     // the message with the link back to phase 1.
     if (!token || tokenInvalid) {
+        // #431: pb-20 leaves room at the end of the page for the button of the
+        // accessibility panel, which has no footer to sit over here
         return (
-            <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 py-10">
+            <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 pt-10 pb-20">
                 <title>Enlace no válido | PARKEA</title>
                 <div
                     className="w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200
@@ -105,7 +107,7 @@ p-8 text-center"
         );
     }
     return (
-        <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 py-10">
+        <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 pt-10 pb-20">
             <title>Crear nueva contraseña | PARKEA</title>
             <div className="w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200 p-8">
                 <div className="flex flex-col items-center mb-6">
@@ -152,7 +154,6 @@ p-8 text-center"
                                 type={showPassword ? 'text' : 'password'}
                                 autoComplete="new-password"
                                 aria-required="true"
-                                maxLength={20}
                                 placeholder="Ingresa tu nueva contraseña"
                                 value={form.newPassword}
                                 onChange={handleChange}
@@ -202,7 +203,6 @@ hover:text-neutral-700"
                                 type={showConfirm ? 'text' : 'password'}
                                 autoComplete="new-password"
                                 aria-required="true"
-                                maxLength={20}
                                 placeholder="Confirma tu nueva contraseña"
                                 value={form.confirmNewPassword}
                                 onChange={handleChange}

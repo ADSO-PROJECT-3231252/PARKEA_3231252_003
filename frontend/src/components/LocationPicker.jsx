@@ -5,6 +5,8 @@ import 'leaflet/dist/leaflet.css';
 import './LocationPicker.css';
 import { LocateFixed, MapPin, AlertCircle } from 'lucide-react';
 import { COLOMBIA_RECTANGLE } from '../utils/zoneForm';
+import { motionStopped } from '../utils/a11yPrefs';
+import { useStillMap } from '../hooks/useStillMap';
 
 // HU-20 / HU-21: map to choose where a zone is. Same base map as HU-25
 // (OpenStreetMap standard tiles: free, no API key, attribution required).
@@ -69,6 +71,8 @@ function LimitToColombia() {
 
 export default function LocationPicker({ position, onPick, focusKey }) {
     const [map, setMap] = useState(null);
+    // #431: no glide after a drag and no animated arrow keys when the animations must stop
+    useStillMap(map);
     const [failed, setFailed] = useState(false);
     // True while the map is being pressed with the mouse or a finger
     const pressing = useRef(false);
@@ -129,7 +133,8 @@ export default function LocationPicker({ position, onPick, focusKey }) {
     );
 
     const centerOnPin = () => {
-        if (map && position) map.setView(position, Math.max(map.getZoom(), PLACE_ZOOM));
+        // #431: without the animation when they must stop
+        if (map && position) map.setView(position, Math.max(map.getZoom(), PLACE_ZOOM), { animate: !motionStopped() });
     };
 
     return (
@@ -182,7 +187,7 @@ export default function LocationPicker({ position, onPick, focusKey }) {
             {failed && (
                 <div
                     role="alert"
-                    className="absolute inset-0 z-[1000] flex flex-col items-center justify-center gap-2 bg-neutral-50 px-6 text-center"
+                    className="absolute inset-0 z-[1000] flex flex-col items-center justify-center gap-2 overflow-y-auto bg-neutral-50 px-6 text-center"
                 >
                     <AlertCircle className="h-6 w-6 text-neutral-600" aria-hidden="true" />
                     <p className="text-body text-neutral-900">No pudimos cargar el mapa.</p>
