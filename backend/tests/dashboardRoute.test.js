@@ -6,6 +6,7 @@ const { Op } = require('sequelize');
 // never reach MySQL)
 const { Usuario, Reserva, Zona, Pago } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-22 AC-03 (#298): the dashboard answers with the range of the request.
 // If the route ignored the range and always used "today", the tests of
@@ -36,7 +37,7 @@ beforeEach(() => {
     });
     // The session of the admin (auth middleware) and the numbers of the dashboard
     jest.spyOn(Usuario, 'findByPk').mockImplementation(async (id) => (
-        id === ADMIN_ID ? { id: ADMIN_ID, isActive: true, passwordVersion: 0, role: { name: 'admin' } } : null
+        id === ADMIN_ID ? { id: ADMIN_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'admin' } } : null
     ));
     jest.spyOn(Reserva, 'count').mockResolvedValue(3);
     jest.spyOn(Zona, 'count').mockResolvedValue(4);
@@ -64,13 +65,19 @@ describe('GET /api/admin/dashboard uses the range of the request (#298)', () => 
         expect(paymentsRange()).toEqual([new Date(start), NOW]);
     });
 
-    test('the active reservations are searched in the same range', async () => {
+    // #377: the reservations that cross the range, running or already used
+    test.each([
+        ['today', '2026-11-10T05:00:00.000Z'],
+        ['week', '2026-11-04T05:00:00.000Z'],
+        ['month', '2026-10-12T05:00:00.000Z'],
+    ])('range=%s counts the Active and Finished reservations that cross %s until now', async (range, start) => {
         // Act
-        await getDashboard('?range=week');
+        await getDashboard(`?range=${range}`);
 
         // Assert
         const { where } = Reserva.count.mock.calls[0][0];
-        expect(where.endTime[Op.gte]).toEqual(new Date('2026-11-04T05:00:00.000Z'));
+        expect(where.status).toEqual({ [Op.in]: ['Active', 'Finished'] });
+        expect(where.endTime[Op.gte]).toEqual(new Date(start));
         expect(where.startTime[Op.lte]).toEqual(NOW);
     });
 

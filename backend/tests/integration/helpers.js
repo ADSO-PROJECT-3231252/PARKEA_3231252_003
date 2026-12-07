@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const request = require('supertest');
 const app = require('../../src/app');
 const { Usuario, Rol, Vehiculo, Zona } = require('../../src/models');
+const { TERMS_VERSION } = require('../../src/constants/terms');
 
 const MINUTE_MS = 60 * 1000;
 
@@ -33,6 +34,9 @@ async function createUser() {
         documentNumber: String(parseInt(id, 16)).padStart(10, '1').slice(0, 10),
         roleId: rol.id,
         emailVerifiedAt: new Date(),
+        // #376: an account that accepted the current terms
+        termsVersion: TERMS_VERSION,
+        termsAcceptedAt: new Date(),
     });
     // A plate from the number of the id: its last 3 digits, and the next
     // digits in base 26 for the 3 letters, so two ids give the same plate
@@ -57,12 +61,18 @@ async function createUser() {
 // administrators and change them
 async function adminToken() {
     const admin = await Usuario.findOne({ where: { isPrimaryAdmin: true }, include: [{ model: Rol, as: 'role', where: { name: 'admin' } }] });
+    // #376: the seeder creates it without the terms, as on the published
+    // site; it accepts them like at its first sign-in
+    if (admin.termsVersion !== TERMS_VERSION) {
+        await admin.update({ termsVersion: TERMS_VERSION, termsAcceptedAt: new Date() });
+    }
     return tokenFor(admin, 'admin');
 }
 
 // A zone open 24 hours, created through the API like the administrator does,
-// so it gets its numbered spots
-async function createZone(totalSlots) {
+// so it gets its numbered spots. HU-31: `totalSlots` car spots at $2000 an
+// hour, or the `vehicleTypes` given.
+async function createZone(totalSlots, { vehicleTypes = [{ vehicleType: 'car', totalSlots, hourlyRate: 2000 }] } = {}) {
     const res = await request(app)
         .post('/api/zones')
         .set('Authorization', `Bearer ${await adminToken()}`)
@@ -71,8 +81,7 @@ async function createZone(totalSlots) {
             address: 'Calle 1 # 2-3',
             latitude: 4.8133,
             longitude: -75.6961,
-            totalSlots,
-            hourlyRate: 2000,
+            vehicleTypes,
             open24h: true,
         });
     if (res.status !== 201) throw new Error(`The zone was not created: ${res.status} ${JSON.stringify(res.body)}`);

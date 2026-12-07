@@ -11,6 +11,7 @@ jest.mock('../src/utils/mailer', () => ({
 const { enviarCorreoVerificacion } = require('../src/utils/mailer');
 const { Usuario, Rol, EmailVerificationToken, PasswordResetToken, AdminActionLog, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 const HOUR = 60 * 60 * 1000;
@@ -50,6 +51,8 @@ describe('Signing up creates the account as not verified (HU-30, AC-01)', () => 
         phone: '3001234567',
         documentType: 'CC',
         documentNumber: '1001',
+        acceptTerms: true,
+        termsVersion: TERMS_VERSION,
     };
 
     let createUser;

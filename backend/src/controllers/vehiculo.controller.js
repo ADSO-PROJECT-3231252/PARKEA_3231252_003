@@ -2,26 +2,40 @@ const { validationResult } = require('express-validator');
 const { Op, UniqueConstraintError } = require('sequelize');
 const { Vehiculo, Reserva, Usuario, sequelize } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
-
-const PLATE_FORMATS = {
-    car: /^[A-Z]{3}[0-9]{3}$/,
-    truck: /^[A-Z]{3}[0-9]{3}$/,
-    motorcycle: /^[A-Z]{3}[0-9]{2}[A-Z]$/,
-};
+const { plateMatchesType } = require('../utils/plateRules');
+const { brandsOf } = require('../constants/vehicleBrands');
+const { brandKey } = require('../utils/brandRules');
 
 // A user can have at most this many active vehicles at the same time
 const MAX_ACTIVE_VEHICLES = 5;
 
-function plateMatchesType(plate, vehicleType) {
-    const regex = PLATE_FORMATS[vehicleType];
-    return regex ? regex.test(plate.toUpperCase()) : false;
-}
+// #428: a bicycle has no plate, and only a bicycle has a frame serial
+const BICYCLE = 'bicycle';
+const FRAME_SERIAL_INDEX = 'vehicles_frame_serial_active_unique';
 
 // Only active vehicles have a unique plate (plate_active index), so a unique
 // violation here always means the plate is already registered. It can happen
 // even after the existence check below when two requests arrive together.
 function plateAlreadyRegistered(res) {
     return res.status(409).json({ code: ErrorCodes.PLATE_ALREADY_REGISTERED, message: 'This plate is already registered' });
+}
+
+// #428: the frame serial is also unique among the active vehicles
+// (frame_serial_active index)
+function frameSerialAlreadyRegistered(res) {
+    return res.status(409).json({ code: ErrorCodes.FRAME_SERIAL_ALREADY_REGISTERED, message: 'This frame serial is already registered' });
+}
+
+// Which of the two unique indexes stopped the write: MySQL names the index in
+// its message, and Sequelize keeps it in `fields`
+function isFrameSerialConflict(error) {
+    const fields = Object.keys(error.fields ?? {});
+    const message = error.parent?.sqlMessage ?? error.original?.sqlMessage ?? '';
+    return fields.some((field) => field.includes(FRAME_SERIAL_INDEX)) || message.includes(FRAME_SERIAL_INDEX);
+}
+
+function uniqueConflict(res, error) {
+    return isFrameSerialConflict(error) ? frameSerialAlreadyRegistered(res) : plateAlreadyRegistered(res);
 }
 
 // HU-10: Register Vehicle
@@ -32,19 +46,36 @@ async function registrar(req, res, next) {
             return res.status(400).json({ code: ErrorCodes.VALIDATION_ERROR, errors: errores.array() });
         }
 
-        const { plate, vehicleType, brand, model, color, visualDescription } = req.body;
+        // The plate already comes normalized from the route (plateRules.js, #427):
+        // without spaces, hyphens or periods, and in capital letters. So does
+        // the frame serial (frameSerialRules.js, #428).
+        const { vehicleType, brand, model, color, visualDescription } = req.body;
         const userId = req.usuario.id;
+        // #428: a bicycle has no plate (the route rejects one), and an empty
+        // serial is no serial (the route accepts one only for a bicycle)
+        const plate = vehicleType === BICYCLE ? null : req.body.plate;
+        const frameSerial = req.body.frameSerial || null;
 
-        if (!plateMatchesType(plate, vehicleType)) {
+        if (vehicleType !== BICYCLE && !plateMatchesType(plate, vehicleType)) {
             return res.status(400).json({
                 code: ErrorCodes.INVALID_PLATE_FORMAT,
                 message: 'The plate format does not match the selected vehicle type',
             });
         }
 
-        const existente = await Vehiculo.findOne({ where: { plate } });
-        if (existente) {
-            return plateAlreadyRegistered(res);
+        // #428: a bicycle has no plate to look for. `where: { plate: null }`
+        // would be IS NULL, and would find the other bicycles.
+        if (plate) {
+            const existente = await Vehiculo.findOne({ where: { plate } });
+            if (existente) {
+                return plateAlreadyRegistered(res);
+            }
+        }
+        if (frameSerial) {
+            const conSerial = await Vehiculo.findOne({ where: { frameSerial } });
+            if (conSerial) {
+                return frameSerialAlreadyRegistered(res);
+            }
         }
 
         // Counting and creating happen in one transaction that holds the user's
@@ -74,7 +105,8 @@ async function registrar(req, res, next) {
             const isDefault = cantidadExistente === 0;
 
             const creado = await Vehiculo.create({
-                plate: plate.toUpperCase(),
+                plate,
+                frameSerial,
                 vehicleType,
                 brand,
                 model,
@@ -102,7 +134,7 @@ async function registrar(req, res, next) {
         });
     } catch (error) {
         if (error instanceof UniqueConstraintError) {
-            return plateAlreadyRegistered(res);
+            return uniqueConflict(res, error);
         }
         next(error);
     }
@@ -127,7 +159,32 @@ async function misVehiculos(req, res, next) {
     }
 }
 
-// HU-12: Edit Vehicle Information
+// An error of one field, written like the ones of express-validator, so the
+// web app shows it under that field like the others
+function fieldError(path, value, msg) {
+    return { type: 'field', value, msg, path, location: 'body' };
+}
+
+// #429: the fields sent with a value that is not the saved one. The type is
+// compared as it is. The brand is compared like the list compares brands
+// (brandRules.js): "MAZDA" is still the brand "Mazda", and the saved spelling
+// stays. A field that is not sent (or is null) is kept.
+function lockedFields(body, vehiculo) {
+    const changed = [];
+    if (body.vehicleType !== undefined && body.vehicleType !== null && body.vehicleType !== vehiculo.vehicleType) {
+        changed.push('vehicleType');
+    }
+    if (body.brand !== undefined && body.brand !== null && brandKey(body.brand) !== brandKey(vehiculo.brand)) {
+        changed.push('brand');
+    }
+    return changed;
+}
+
+// HU-12: Edit Vehicle Information. #429: the type and the brand never change,
+// because the plate (or, for a bicycle, its frame serial and its description)
+// says it is the same vehicle. A wrong type or brand is fixed by deleting the
+// vehicle and registering it again. So the type of a vehicle with a
+// reservation does not change either, and HU-31 AC-13 is always kept.
 async function editar(req, res, next) {
     try {
         const errores = validationResult(req);
@@ -143,26 +200,46 @@ async function editar(req, res, next) {
             return res.status(404).json({ code: ErrorCodes.VEHICLE_NOT_FOUND, message: 'Vehicle not found' });
         }
 
-        const { vehicleType, brand, model, color, visualDescription } = req.body;
-
-        // If the vehicle type changes, the existing plate must still be valid
-        // for the new type (HU-12, AC-05)
-        if (!plateMatchesType(vehiculo.plate, vehicleType)) {
+        const locked = lockedFields(req.body, vehiculo);
+        if (locked.length > 0) {
             return res.status(400).json({
-                code: ErrorCodes.INVALID_PLATE_FORMAT,
-                message: "The current plate does not match the new vehicle type's format",
+                code: ErrorCodes.VEHICLE_FIELD_LOCKED,
+                message: 'The vehicle type and the brand cannot be changed. If they are wrong, delete the vehicle and register it again',
+                fields: locked,
             });
         }
 
-        await vehiculo.update({ vehicleType, brand, model, color, visualDescription });
+        // #428: the rules of a bicycle, with the type saved (#429)
+        const { model, color, visualDescription } = req.body;
+        const esBicicleta = vehiculo.vehicleType === BICYCLE;
+        const erroresBicicleta = [];
+        if (esBicicleta && (visualDescription === undefined || visualDescription === null || visualDescription === '')) {
+            erroresBicicleta.push(fieldError('visualDescription', visualDescription, 'A bicycle needs a visual description'));
+        }
+        if (!esBicicleta && req.body.frameSerial) {
+            erroresBicicleta.push(fieldError('frameSerial', req.body.frameSerial, 'Only a bicycle has a frame serial'));
+        }
+        if (erroresBicicleta.length > 0) {
+            return res.status(400).json({ code: ErrorCodes.VALIDATION_ERROR, errors: erroresBicicleta });
+        }
 
-        return res.status(200).json({
-            message: 'Vehicle updated successfully',
-            vehicle: vehiculo,
-        });
+        const cambios = { model, color, visualDescription };
+        // #428: a serial that is not sent is kept, and an empty one is removed
+        if (Object.hasOwn(req.body, 'frameSerial')) {
+            cambios.frameSerial = req.body.frameSerial || null;
+        }
+        if (cambios.frameSerial) {
+            const conSerial = await Vehiculo.findOne({ where: { frameSerial: cambios.frameSerial, id: { [Op.ne]: id } } });
+            if (conSerial) {
+                return frameSerialAlreadyRegistered(res);
+            }
+        }
+
+        await vehiculo.update(cambios);
+        return res.status(200).json({ message: 'Vehicle updated successfully', vehicle: vehiculo });
     } catch (error) {
         if (error instanceof UniqueConstraintError) {
-            return plateAlreadyRegistered(res);
+            return uniqueConflict(res, error);
         }
         next(error);
     }
@@ -308,6 +385,18 @@ async function eliminar(req, res, next) {
     }
 }
 
+// GET /api/vehicles/brands?type= — #429: the brands of a vehicle type, in
+// alphabetical order, each with its aliases
+function listarMarcas(req, res) {
+    const errores = validationResult(req);
+    if (!errores.isEmpty()) {
+        return res.status(400).json({ code: ErrorCodes.VALIDATION_ERROR, errors: errores.array() });
+    }
+
+    const vehicleType = req.query.type;
+    return res.status(200).json({ vehicleType, brands: brandsOf(vehicleType) });
+}
+
 // GET /api/vehicles/:id — single vehicle detail (needed to prefill the edit form)
 async function obtenerVehiculo(req, res, next) {
     try {
@@ -325,4 +414,4 @@ async function obtenerVehiculo(req, res, next) {
     }
 }
 
-module.exports = { registrar, misVehiculos, obtenerVehiculo, editar, marcarPredeterminado, eliminar };
+module.exports = { registrar, misVehiculos, obtenerVehiculo, editar, marcarPredeterminado, eliminar, listarMarcas };

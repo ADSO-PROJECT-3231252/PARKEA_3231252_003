@@ -10,6 +10,7 @@ jest.mock('../src/utils/mailer', () => ({
 }));
 const { Usuario, PasswordResetToken, EmailVerificationToken, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 const PASSWORD = 'Clave123*';
 const NEW_PASSWORD = 'Nueva123*';
@@ -40,7 +41,7 @@ describe('A session token stops working when the password changes (#199)', () =>
     function accountAtVersion(passwordVersion) {
         jest.spyOn(Usuario, 'findByPk').mockResolvedValue({
             id: 'user-laura', fullName: 'Laura', email: 'laura@correo.test', phone: null, documentType: 'CC',
-            documentNumber: '1001', isActive: true, passwordVersion, role: { name: 'user' },
+            documentNumber: '1001', isActive: true, passwordVersion, termsVersion: TERMS_VERSION, role: { name: 'user' },
         });
     }
     const profile = (token) => request(app).get('/api/users/me').set('Authorization', `Bearer ${token}`);
@@ -56,7 +57,7 @@ describe('A session token stops working when the password changes (#199)', () =>
         expect(res.status).toBe(200);
     });
 
-    test('a token issued before the password changed answers 403 INVALID_TOKEN', async () => {
+    test('a token issued before the password changed answers 401 INVALID_TOKEN', async () => {
         // Arrange
         accountAtVersion(3);
 
@@ -64,7 +65,7 @@ describe('A session token stops working when the password changes (#199)', () =>
         const res = await profile(sessionToken({ pv: 2 }));
 
         // Assert
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(401);
         expect(res.body.code).toBe('INVALID_TOKEN');
     });
 
@@ -87,7 +88,7 @@ describe('A session token stops working when the password changes (#199)', () =>
         const res = await profile(sessionToken({}));
 
         // Assert
-        expect(res.status).toBe(403);
+        expect(res.status).toBe(401);
         expect(res.body.code).toBe('INVALID_TOKEN');
     });
 
@@ -95,7 +96,7 @@ describe('A session token stops working when the password changes (#199)', () =>
         // Arrange
         jest.spyOn(Usuario, 'findOne').mockResolvedValue({
             id: 'user-laura', fullName: 'Laura', email: 'laura@correo.test', password: passwordHash,
-            isActive: true, emailVerifiedAt: new Date(), passwordVersion: 4, role: { name: 'admin' },
+            isActive: true, emailVerifiedAt: new Date(), passwordVersion: 4, termsVersion: TERMS_VERSION, role: { name: 'admin' },
         });
 
         // Act
@@ -119,7 +120,7 @@ describe('Changing the password in the profile (#199)', () => {
     beforeEach(() => {
         account = {
             id: 'user-laura', email: 'laura@correo.test', password: passwordHash, isActive: true,
-            passwordVersion: 1, role: { name: 'user' },
+            passwordVersion: 1, termsVersion: TERMS_VERSION, role: { name: 'user' },
             update: jest.fn(async function update(data) { return { ...this, ...data }; }),
         };
         jest.spyOn(Usuario, 'findByPk').mockResolvedValue(account);

@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const request = require('supertest');
 const { Usuario, Rol, Reserva, Pago, ParkingSpot, AdminActionLog, sequelize } = require('../../src/models');
+const { TERMS_VERSION } = require('../../src/constants/terms');
 const { app, inMinutes, createUser, adminToken, createZone, reserve } = require('./helpers');
 
 const changeRole = async (id, role, token) => request(app)
@@ -30,6 +31,9 @@ async function createAdmin() {
         documentNumber: String(parseInt(id, 16)).padStart(10, '2').slice(0, 10),
         roleId: rol.id,
         emailVerifiedAt: new Date(),
+        // #376: an account that accepted the current terms
+        termsVersion: TERMS_VERSION,
+        termsAcceptedAt: new Date(),
     });
     const token = jwt.sign({ id: usuario.id, email: usuario.email, rol: 'admin', pv: usuario.passwordVersion }, process.env.JWT_SECRET);
     return { usuario, token };

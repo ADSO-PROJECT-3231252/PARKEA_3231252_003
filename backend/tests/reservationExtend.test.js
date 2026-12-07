@@ -6,6 +6,7 @@ const { Op } = require('sequelize');
 // never reach MySQL)
 const { Usuario, Vehiculo, Zona, ZoneSchedule, Reserva, Pago, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-28: extending a stay. The zone is open 24 hours here; the closing time
 // of a zone is tested in reservationHours.test.js. The times are in Colombia
@@ -49,7 +50,7 @@ function arrange(reserva = stay(), overlap = null) {
     findReservation = jest.spyOn(Reserva, 'findOne').mockResolvedValueOnce(reserva).mockResolvedValue(overlap);
     lockVehicle = jest.spyOn(Vehiculo, 'findOne').mockResolvedValue({ id: VEHICLE_ID });
     const zona = Zona.build(
-        { id: ZONE_ID, name: 'Centro', hourlyRate: '2000.00', isActive: true, open24h: true, schedules: [] },
+        { id: ZONE_ID, name: 'Centro', isActive: true, open24h: true, schedules: [] },
         { include: [{ model: ZoneSchedule, as: 'schedules' }] },
     );
     readZone = jest.spyOn(Zona, 'findByPk').mockResolvedValue(zona);
@@ -70,7 +71,7 @@ beforeEach(() => {
     transaction = { LOCK: { UPDATE: 'UPDATE' }, commit: jest.fn(), rollback: jest.fn() };
     jest.spyOn(sequelize, 'transaction').mockResolvedValue(transaction);
     // The session of the user (auth middleware)
-    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, role: { name: 'user' } });
+    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'user' } });
 });
 
 afterEach(() => {

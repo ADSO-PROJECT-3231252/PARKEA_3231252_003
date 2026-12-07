@@ -5,6 +5,7 @@ const request = require('supertest');
 // never reach MySQL)
 const { Usuario, Reserva, Pago, Zona, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-17: paying a reservation, and HU-27: paying the balance of an open stay.
 // The times are in Colombia (UTC-5), "now" is Monday 2026-11-16 at 8:00 a. m.
@@ -65,7 +66,7 @@ beforeEach(() => {
     transaction = { LOCK: { UPDATE: 'UPDATE' }, commit: jest.fn(), rollback: jest.fn() };
     startTransaction = jest.spyOn(sequelize, 'transaction').mockResolvedValue(transaction);
     // The session of the user (auth middleware)
-    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, role: { name: 'user' } });
+    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'user' } });
 });
 
 afterEach(() => {
@@ -124,7 +125,9 @@ describe('When a reservation can be paid (HU-17, HU-26)', () => {
         expect(transaction.rollback).toHaveBeenCalled();
     });
 
-    test('a reservation of another user answers 403 RESERVATION_NOT_OWNED', async () => {
+    // #378: the same answer as a reservation that does not exist, so it never
+    // confirms that the id exists
+    test('a reservation of another user answers 404 RESERVATION_NOT_FOUND, like one that does not exist', async () => {
         // Arrange
         const reserva = arrange(reservation({ userId: OTHER_USER_ID }));
 
@@ -132,8 +135,9 @@ describe('When a reservation can be paid (HU-17, HU-26)', () => {
         const res = await pay(CARD);
 
         // Assert
-        expect(res.status).toBe(403);
-        expect(res.body.code).toBe('RESERVATION_NOT_OWNED');
+        expect(res.status).toBe(404);
+        expect(res.body).toEqual({ code: 'RESERVATION_NOT_FOUND', message: 'Reservation not found' });
+        expect(transaction.rollback).toHaveBeenCalled();
         expect(createPayment).not.toHaveBeenCalled();
         expect(reserva.save).not.toHaveBeenCalled();
     });
@@ -359,7 +363,7 @@ describe('Paying a reservation (HU-17)', () => {
 
 describe('An account that an admin changed while the payment waited (#348)', () => {
     // The session saw an active user; the locked read is the account as it is now
-    const session = { id: USER_ID, isActive: true, passwordVersion: 0, roleId: 'role-user', role: { name: 'user' } };
+    const session = { id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, roleId: 'role-user', role: { name: 'user' } };
 
     test.each([
         ['was deactivated', { isActive: false }, 'ACCOUNT_DEACTIVATED'],
@@ -436,7 +440,7 @@ describe('Paying the balance of an open stay (HU-27, AC-07 and AC-11)', () => {
         expect(balance.update).not.toHaveBeenCalled();
     });
 
-    test('a reservation of another user answers 403 RESERVATION_NOT_OWNED', async () => {
+    test('a reservation of another user answers 404 RESERVATION_NOT_FOUND, like one that does not exist (#378)', async () => {
         // Arrange
         findReservation.mockResolvedValue(reservation({ userId: OTHER_USER_ID, status: 'Finished' }));
 
@@ -444,8 +448,8 @@ describe('Paying the balance of an open stay (HU-27, AC-07 and AC-11)', () => {
         const res = await payBalance(CARD);
 
         // Assert
-        expect(res.status).toBe(403);
-        expect(res.body.code).toBe('RESERVATION_NOT_OWNED');
+        expect(res.status).toBe(404);
+        expect(res.body).toEqual({ code: 'RESERVATION_NOT_FOUND', message: 'Reservation not found' });
         expect(balance.update).not.toHaveBeenCalled();
     });
 

@@ -1,8 +1,13 @@
 const jwt = require('jsonwebtoken');
 const { Usuario, Rol } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
+const { TERMS_VERSION } = require('../constants/terms');
 
-function verificarToken(req, res, next) {
+// Checks the session token and the account behind it. With terms (every route
+// that uses verificarToken), the account must also have accepted the current
+// version of the terms (#376); verificarSesion leaves that out, for the only
+// two routes an account needs before accepting them.
+function checkSession(req, res, next, { terms }) {
     const authHeader = req.headers['authorization'];
     const token = authHeader && authHeader.split(' ')[1];
 
@@ -10,9 +15,12 @@ function verificarToken(req, res, next) {
         return res.status(401).json({ code: ErrorCodes.NO_TOKEN, message: 'No token provided' });
     }
 
-    jwt.verify(token, process.env.JWT_SECRET, async (err, payload) => {
+    // #378: only HS256, the algorithm sessionToken.js signs with, so
+    // a token can never choose how it is checked. A token that is not valid
+    // or has expired is not a lack of permission: 401, like a missing token.
+    jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] }, async (err, payload) => {
         if (err) {
-            return res.status(403).json({ code: ErrorCodes.INVALID_TOKEN, message: 'Invalid or expired token' });
+            return res.status(401).json({ code: ErrorCodes.INVALID_TOKEN, message: 'Invalid or expired token' });
         }
 
         try {
@@ -20,7 +28,7 @@ function verificarToken(req, res, next) {
             // deactivated or its role changed after it was issued, so the
             // current state is read on every request (HU-23, AC-05 and AC-11)
             const usuario = await Usuario.findByPk(payload.id, {
-                attributes: ['isActive', 'passwordVersion', 'roleId'],
+                attributes: ['isActive', 'passwordVersion', 'roleId', 'termsVersion', 'documentType'],
                 include: { model: Rol, as: 'role', attributes: ['name'] },
             });
             if (!usuario || !usuario.isActive) {
@@ -30,18 +38,38 @@ function verificarToken(req, res, next) {
             // #199: the password changed after this token was issued (a
             // token from before the counter existed counts as version 0)
             if ((payload.pv ?? 0) !== usuario.passwordVersion) {
-                return res.status(403).json({ code: ErrorCodes.INVALID_TOKEN, message: 'Invalid or expired token' });
+                return res.status(401).json({ code: ErrorCodes.INVALID_TOKEN, message: 'Invalid or expired token' });
+            }
+
+            // #376: Ley 1581 asks for the authorization before the data is
+            // processed, so an account without the current version can do
+            // nothing else, also calling the API directly. Checked after the
+            // token, so an invalid token never learns about the terms.
+            if (terms && usuario.termsVersion !== TERMS_VERSION) {
+                return res.status(403).json({ code: ErrorCodes.TERMS_NOT_ACCEPTED, message: 'The current terms must be accepted first' });
             }
 
             // verificarRol reads req.usuario.rol: use the role stored now, not the one in the token.
             // #348: roleId lets a request see if the role changed while it waited at a lock
-            req.usuario = { ...payload, rol: usuario.role.name, roleId: usuario.roleId };
+            // #376: documentType tells POST /users/me/terms whether the account
+            // is of a minor (TI), who also declares the authorization of the
+            // legal representative
+            req.usuario = { ...payload, rol: usuario.role.name, roleId: usuario.roleId, documentType: usuario.documentType };
             next();
         } catch (error) {
-            console.error('Error checking the session:', error);
-            return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Internal server error' });
+            // #378: the central handler logs it with the method and the path
+            return next(error);
         }
     });
+}
+
+function verificarToken(req, res, next) {
+    return checkSession(req, res, next, { terms: true });
+}
+
+// #376: only GET /users/me and POST /users/me/terms
+function verificarSesion(req, res, next) {
+    return checkSession(req, res, next, { terms: false });
 }
 
 function verificarRol(...rolesPermitidos) {
@@ -53,4 +81,4 @@ function verificarRol(...rolesPermitidos) {
     };
 }
 
-module.exports = { verificarToken, verificarRol };
+module.exports = { verificarToken, verificarSesion, verificarRol };
