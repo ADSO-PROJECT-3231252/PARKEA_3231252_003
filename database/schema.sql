@@ -1,11 +1,12 @@
 -- PARKEA (SIGMUI) — Official database schema
 -- Written from a database built with the Sequelize migrations in
--- backend/src/migrations (40 migrations, up to
--- 20261203100100-allow-vehicles-without-plate-and-add-frame-serial), with
--- SHOW CREATE TABLE, so it has the same tables, columns, defaults, indexes,
--- foreign keys and CHECK constraints. The application's database is created
--- with those migrations and seeders (see README); this file is the readable
--- reference of the same design, and the comments explain each table.
+-- backend/src/migrations (41 migrations, up to
+-- 20261205100000-write-vehicle-brands-as-the-list), with SHOW CREATE TABLE,
+-- so it has the same tables, columns, defaults, indexes, foreign keys and
+-- CHECK constraints. The 41st migration (#429) only rewrites saved data, so
+-- the tables are the same as after the 40th. The application's database is
+-- created with those migrations and seeders (see README); this file is the
+-- readable reference of the same design, and the comments explain each table.
 
 CREATE DATABASE IF NOT EXISTS parkea_db;
 USE parkea_db;
@@ -80,6 +81,13 @@ CREATE TABLE `users` (
 -- the frame, is optional and only for bicycles (CHECK
 -- vehicles_frame_serial_only_bicycle), and it is unique among the vehicles
 -- that are not deleted through frame_serial_active, like the plate
+-- brand is a name of the list of its vehicle type since #429
+-- (backend/src/constants/vehicleBrands.js). The API checks it, not the
+-- database, so the column is still text: vehicles saved before the list keep
+-- their brand, written as the list writes it when it is one of its names
+-- (migration 20261205100000-write-vehicle-brands-as-the-list). The type and
+-- the brand cannot be changed after the vehicle is registered
+-- (VEHICLE_FIELD_LOCKED)
 CREATE TABLE `vehicles` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `plate` varchar(20) DEFAULT NULL,
