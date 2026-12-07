@@ -255,6 +255,18 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-veh
     grid-column: 1 / -1;
 }
 
+/* With a bigger text "Marcar como predeterminado" may use two or three lines:
+   on the top border of the card (absolute) it covered the plate, up to 27 px
+   at 320 px with 150 % and more spacing. In the flow it pushes the data down
+   instead, 8 px over them. The other margins keep it where it was: 10 px over
+   the card (the top padding of 32 px, the border of 2 px and 10 px more), 18 px
+   from its left edge, and with the same width to wrap */
+html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-tag] {
+    position: static;
+    width: fit-content;
+    margin: -2.75rem -1.5rem 0.5rem -0.5rem;
+}
+
 /* A brand or a model is a name: below 1024 px it is not split with a hyphen
    to fill the line ("Ex-pert"); it goes whole to the next line, and breaks
    only if it does not fit on a line of its own. data-whole-words marks the

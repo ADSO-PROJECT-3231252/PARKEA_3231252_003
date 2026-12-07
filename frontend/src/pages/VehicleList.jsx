@@ -82,7 +82,10 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
             className={`relative rounded-lg border-2 bg-white p-6 pt-8 ${vehicle.isDefault ? 'border-parkea-600' : 'border-neutral-200'
                 }`}
         >
-            <div className="absolute -top-3 left-4">
+            {/* #465: on the top border of the card. With the options of the
+                accessibility panel index.css puts it in the flow, so that in
+                two or three lines it pushes the data down (data-vehicle-tag) */}
+            <div data-vehicle-tag className="absolute -top-3 left-4">
                 {vehicle.isDefault ? (
                     <span
                         id={`default-badge-${vehicle.id}`}

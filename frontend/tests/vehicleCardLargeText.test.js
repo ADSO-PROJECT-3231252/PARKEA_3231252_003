@@ -84,3 +84,27 @@ test('the delete dialog keeps the brand and the model whole, in a sentence that 
     expect(dialog).toHaveAccessibleDescription(sentence);
     expect(dialog.querySelector('#confirm-dialog-message').textContent).toBe(sentence);
 });
+
+test('the tag on the top border of each card, its badge or its button, is the hook of the panel to put it in the flow', async () => {
+    // Arrange: a default vehicle and one that is not
+    const car = { id: 8, plate: 'ABC123', frameSerial: null, brand: 'Mazda', model: '3', color: 'Rojo', vehicleType: 'car', visualDescription: null, isDefault: false };
+    getVehicles.mockResolvedValue({ data: { vehicles: [bicycle, car] } });
+
+    // Act
+    render(
+        <MemoryRouter initialEntries={['/vehicles']}>
+            <VehicleList />
+        </MemoryRouter>,
+    );
+
+    // Assert: the first element of each card, on its top border
+    await screen.findByText('Rockhopper Expert 29');
+    const tags = [...document.querySelectorAll('[data-vehicle-tag]')];
+    expect(tags).toHaveLength(2);
+    for (const tag of tags) {
+        expect(tag).toHaveClass('absolute', '-top-3', 'left-4');
+        expect(tag.parentElement.firstElementChild).toBe(tag);
+    }
+    expect(tags[0]).toHaveTextContent(/^Predeterminado$/);
+    expect(within(tags[1]).getByRole('button', { name: 'Marcar Mazda 3, placa ABC123 como vehículo predeterminado' })).toBeInTheDocument();
+});

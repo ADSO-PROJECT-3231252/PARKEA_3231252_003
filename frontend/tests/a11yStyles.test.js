@@ -119,6 +119,10 @@ test('with a bigger text or more spacing, the data of a vehicle card take column
     expect(rule(`${BIGGER} [data-vehicle-details] > [data-vehicle-description]`)).toEqual({ 'grid-column': '1 / -1' });
 });
 
+test('with a bigger text or more spacing, the tag on the top border of a vehicle card goes in the flow, where it was (#465)', () => {
+    expect(rule(`${BIGGER} [data-vehicle-tag]`)).toEqual({ position: 'static', width: 'fit-content', margin: '-2.75rem -1.5rem 0.5rem -0.5rem' });
+});
+
 test('with a bigger text or more spacing, the data of a vehicle are not split with a hyphen on any screen (#465)', () => {
     expect(rule(`${BIGGER} :is([data-whole-words], [data-whole-words] *)`)).toEqual({ hyphens: 'manual' });
 });
