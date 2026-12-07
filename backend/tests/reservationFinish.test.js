@@ -5,6 +5,7 @@ const request = require('supertest');
 // never reach MySQL)
 const { Usuario, Zona, Reserva, Pago, ParkingSpot, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-27: finishing an open stay. The times are in Colombia (UTC-5), and "now"
 // is Monday 2026-11-16 at 8:00 a. m. The rate is $ 2.000 per hour and the
@@ -62,7 +63,7 @@ beforeEach(() => {
     transaction = { LOCK: { UPDATE: 'UPDATE' }, commit: jest.fn(), rollback: jest.fn() };
     jest.spyOn(sequelize, 'transaction').mockResolvedValue(transaction);
     // The session of the user (auth middleware)
-    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, role: { name: 'user' } });
+    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'user' } });
 });
 
 afterEach(() => {

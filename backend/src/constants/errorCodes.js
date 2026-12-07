@@ -17,8 +17,13 @@ module.exports = {
     ACCOUNT_DEACTIVATED: 'ACCOUNT_DEACTIVATED',
     EMAIL_NOT_VERIFIED: 'EMAIL_NOT_VERIFIED',
     VERIFICATION_TOKEN_INVALID: 'VERIFICATION_TOKEN_INVALID',
+    // #376: the account has not accepted the current version of the terms
+    TERMS_NOT_ACCEPTED: 'TERMS_NOT_ACCEPTED',
+    // #376: the version sent is not the current one (the page was old)
+    TERMS_VERSION_OUTDATED: 'TERMS_VERSION_OUTDATED',
 
     // Users / profile
+    NAME_NOT_ALLOWED: 'NAME_NOT_ALLOWED',
     USER_NOT_FOUND: 'USER_NOT_FOUND',
     CURRENT_PASSWORD_INCORRECT: 'CURRENT_PASSWORD_INCORRECT',
     PASSWORD_UNCHANGED: 'PASSWORD_UNCHANGED',
@@ -32,7 +37,11 @@ module.exports = {
     // Vehicles
     VEHICLE_NOT_FOUND: 'VEHICLE_NOT_FOUND',
     PLATE_ALREADY_REGISTERED: 'PLATE_ALREADY_REGISTERED',
+    // #428: the frame serial of a bicycle is already in another vehicle that is not deleted
+    FRAME_SERIAL_ALREADY_REGISTERED: 'FRAME_SERIAL_ALREADY_REGISTERED',
     VEHICLE_HAS_ACTIVE_RESERVATION: 'VEHICLE_HAS_ACTIVE_RESERVATION',
+    // #429: the type or the brand of a vehicle sent on an edit is not the one saved
+    VEHICLE_FIELD_LOCKED: 'VEHICLE_FIELD_LOCKED',
     INVALID_PLATE_FORMAT: 'INVALID_PLATE_FORMAT',
     // A user cannot have more than 5 active vehicles at the same time
     VEHICLE_LIMIT_REACHED: 'VEHICLE_LIMIT_REACHED',
@@ -45,6 +54,8 @@ module.exports = {
     CAPACITY_BELOW_IN_USE: 'CAPACITY_BELOW_IN_USE',
     INSUFFICIENT_AVAILABLE_SPOTS: 'INSUFFICIENT_AVAILABLE_SPOTS',
     ZONE_INACTIVE: 'ZONE_INACTIVE',
+    // HU-31: the zone does not take reservations for the type of the vehicle
+    VEHICLE_TYPE_NOT_ACCEPTED: 'VEHICLE_TYPE_NOT_ACCEPTED',
 
     // Reservations
     INVALID_DATE: 'INVALID_DATE',
@@ -84,7 +95,6 @@ module.exports = {
     // Payments
     INVALID_PAYMENT_METHOD: 'INVALID_PAYMENT_METHOD',
     CARD_DIGITS_REQUIRED: 'CARD_DIGITS_REQUIRED',
-    RESERVATION_NOT_OWNED: 'RESERVATION_NOT_OWNED',
     RESERVATION_NOT_PENDING: 'RESERVATION_NOT_PENDING',
     PAYMENT_ALREADY_EXISTS: 'PAYMENT_ALREADY_EXISTS',
     PAYMENT_DECLINED: 'PAYMENT_DECLINED',

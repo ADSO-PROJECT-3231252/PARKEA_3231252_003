@@ -4,6 +4,8 @@ const { Usuario, Rol, EmailVerificationToken, AdminActionLog, sequelize } = requ
 const ErrorCodes = require('../constants/errorCodes');
 const { crearEnlaceVerificacion, enviarEnlaceVerificacion } = require('./emailVerification.controller');
 const { createSessionToken } = require('../utils/sessionToken');
+const { TERMS_VERSION } = require('../constants/terms');
+const { logServerError } = require('../utils/logServerError');
 
 const SALT_ROUNDS = 10;
 
@@ -56,7 +58,7 @@ async function releaseDocument(usuario, transaction) {
 // all expired (24 hours) does not keep its email or document: a new sign-up
 // takes its place, so nobody can block the email of another person for good.
 // While its link is still valid, the email and the document stay taken.
-async function register(req, res) {
+async function register(req, res, next) {
     try {
         const { fullName, email, password, phone, documentType, documentNumber } = req.body;
 
@@ -74,10 +76,16 @@ async function register(req, res) {
 
         const defaultRole = await Rol.findOne({ where: { name: 'user' } });
         if (!defaultRole) {
+            // #378: a 500 with its own code, which the web app explains, but
+            // logged like every 5xx
+            logServerError(req, 'The role "user" does not exist: run the seeders (npm run db:seed)');
             return res.status(500).json({ code: ErrorCodes.ROLE_NOT_CONFIGURED, message: 'Default role not configured. Run the roles seed.' });
         }
 
         const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+        // #376: one moment for the terms and the declaration of the legal
+        // representative, so both dates are the same even across a second
+        const acceptedAt = new Date();
         const datos = {
             fullName,
             email,
@@ -86,6 +94,11 @@ async function register(req, res) {
             documentType,
             documentNumber,
             roleId: defaultRole.id,
+            // #376: validateRegister only lets in the current version, accepted,
+            // and with TI also the declaration of the legal representative
+            termsVersion: TERMS_VERSION,
+            termsAcceptedAt: acceptedAt,
+            guardianConsentAt: documentType === 'TI' ? acceptedAt : null,
         };
 
         const result = await sequelize.transaction(async (transaction) => {
@@ -145,13 +158,26 @@ async function register(req, res) {
             const fields = Object.keys(error.fields || {}).join(' ');
             return res.status(409).json(fields.includes('document') ? CONFLICTS.document : CONFLICTS.email);
         }
-        console.error(error);
-        return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Error registering user' });
+        // #378: the central handler logs it with the method and the path
+        return next(error);
     }
 }
 
+// The account that signs in, as the web app keeps it. #376: termsAccepted
+// says whether it accepted the current version of the terms; if not, the web
+// app shows them before anything else (the API refuses the rest meanwhile)
+function sessionUser(usuario) {
+    return {
+        id: usuario.id,
+        fullName: usuario.fullName,
+        email: usuario.email,
+        role: usuario.role.name,
+        termsAccepted: usuario.termsVersion === TERMS_VERSION,
+    };
+}
+
 // HU-05: User Login
-async function login(req, res) {
+async function login(req, res, next) {
     try {
         const { email, password } = req.body;
 
@@ -175,16 +201,15 @@ async function login(req, res) {
         return res.status(200).json({
             message: 'Login successful',
             token,
-            user: { id: usuario.id, fullName: usuario.fullName, email: usuario.email, role: usuario.role.name },
+            user: sessionUser(usuario),
         });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Error logging in' });
+        return next(error);
     }
 }
 
 // HU-06: Administrator Login
-async function loginAdmin(req, res) {
+async function loginAdmin(req, res, next) {
     try {
         const { email, password } = req.body;
 
@@ -214,11 +239,10 @@ async function loginAdmin(req, res) {
         return res.status(200).json({
             message: 'Login successful',
             token,
-            user: { id: usuario.id, fullName: usuario.fullName, email: usuario.email, role: usuario.role.name },
+            user: sessionUser(usuario),
         });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Error logging in' });
+        return next(error);
     }
 }
 

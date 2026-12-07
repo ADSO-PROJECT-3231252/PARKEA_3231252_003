@@ -24,6 +24,8 @@ describe('translateError', () => {
         ['ZONE_CLOSED_THAT_DAY', 'Esta zona no abre ese día'],
         ['TOO_MANY_PENDING_RESERVATIONS', 'Ya tienes 2 reservas pendientes de pago. Paga o cancela una antes de hacer otra'],
         ['VEHICLE_LIMIT_REACHED', 'Alcanzaste el máximo de 5 vehículos activos. Elimina uno antes de registrar otro'],
+        // #429
+        ['VEHICLE_FIELD_LOCKED', 'El tipo y la marca de un vehículo no se pueden cambiar. Si te equivocaste, elimina el vehículo y regístralo de nuevo'],
         ['SPOT_RESERVED_LATER', 'Tu cupo tiene otra reserva más tarde, así que no se puede ampliar hasta esa hora. Elige una hora de salida más temprana'],
     ])('translates %s', (code, text) => {
         expect(translateError(code)).toBe(text);
@@ -33,8 +35,14 @@ describe('translateError', () => {
         expect(translateError('INTERNAL_ERROR')).toBe(GENERIC);
     });
 
-    test.each(['SOMETHING_NEW', '', undefined, null])('returns the generic message for an unknown code (%p)', (code) => {
-        expect(translateError(code)).toBe(GENERIC);
+    test('returns the generic message for an unknown code', () => {
+        expect(translateError('SOMETHING_NEW')).toBe(GENERIC);
+    });
+
+    // #385: every answer of the API has a code, so an error without one never
+    // got an answer from it (no connection or the 60-second timeout)
+    test.each(['', undefined, null])('says the server did not answer when there is no code (%p)', (code) => {
+        expect(translateError(code)).toBe('El servidor no respondió. Intenta de nuevo en unos segundos');
     });
 
     test('does not match by the English message', () => {

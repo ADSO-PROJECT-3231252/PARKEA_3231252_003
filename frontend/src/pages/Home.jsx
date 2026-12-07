@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
     MapPin,
     CalendarCheck,
+    RefreshCw,
     Calendar,
     Map,
     History,
@@ -19,10 +20,13 @@ import { getReservations } from '../services/reservationService';
 import { COLOMBIA_TIME_ZONE, formatDate, formatTime, formatCurrency, formatStay, formatStayHours, keepTogether } from '../utils/format';
 import { getZoneAvailability } from '../utils/zones';
 import DecorativeImage from '../components/DecorativeImage';
+import ZoneTypeSpots from '../components/ZoneTypeSpots';
 import Reveal from '../components/Reveal';
 import { pickHomeReservation } from '../utils/homeReservation';
 import { nextReservationChange, shownStatus } from '../utils/reservationStatus';
 import { MAX_TIMER_MS } from '../utils/extendStay';
+import { spotLabel } from '../utils/vehicleTypes';
+import { loadErrorText, loadFailure } from '../utils/errorMessages';
 
 import heroVisitorIllustration from '../assets/hero-visitor.webp';
 import heroUserIllustration from '../assets/hero-user.webp';
@@ -84,22 +88,44 @@ function LoadingMessage() {
     );
 }
 
-function ErrorMessage() {
-    return (
-        <p role="alert" className="text-body text-danger">
-            No pudimos cargar tu información.
-        </p>
-    );
-}
+function CardShell({ title, icon: Icon, children, footerTo, footerLabel, step, failure, onRetry }) {
+    const contentRef = useRef(null);
+    const errorRef = useRef(null);
 
-function CardShell({ title, icon: Icon, children, footerTo, footerLabel, step }) {
+    function retry() {
+        // This container survives the switch from the retry button to loading and data.
+        contentRef.current.focus();
+        onRetry();
+    }
+
+    useEffect(() => {
+        if (failure && document.activeElement === contentRef.current) errorRef.current?.focus();
+    }, [failure]);
+
     return (
         <Reveal step={step} className={`group flex flex-col rounded-lg border border-neutral-200 bg-white p-5 ${RISE_ON_HOVER}`}>
             <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-title font-display uppercase text-neutral-900">{title}</h2>
                 <Icon className="h-6 w-6 text-parkea-600" aria-hidden="true" />
             </div>
-            <div className="flex-1">{children}</div>
+            <div ref={contentRef} tabIndex={-1} role="group" aria-label={title} className="flex-1">
+                {children}
+                {failure && (
+                    <>
+                        <p ref={errorRef} role="alert" tabIndex={-1} className="text-body text-danger">
+                            {loadErrorText('No pudimos cargar tu información.', failure, null)}
+                        </p>
+                        <button
+                            type="button"
+                            onClick={retry}
+                            className="mt-2 flex items-center gap-1.5 rounded-md border border-parkea-600 px-3 py-1.5 text-label text-parkea-600 transition-colors hover:bg-parkea-50"
+                        >
+                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                            Reintentar
+                        </button>
+                    </>
+                )}
+            </div>
             <Link
                 to={footerTo}
                 className="mt-4 flex items-center justify-center gap-1.5 rounded-md border border-parkea-600 px-4 py-2 text-label text-parkea-600 transition-colors hover:bg-parkea-50"
@@ -181,66 +207,47 @@ function VisitorHome() {
     );
 }
 
-function AuthenticatedHome({ user }) {
-    const [reservations, setReservations] = useState([]);
-    const [reservationsLoading, setReservationsLoading] = useState(true);
-    const [reservationsError, setReservationsError] = useState(false);
-    // The moment the card is decided for (#347): when the reservations arrived,
-    // and again at every moment the card can change by itself
-    const [now, setNow] = useState(null);
+// #306: request all statuses, latest first. The list allows at most 100 entries
+// to find the current stay, upcoming reservations and the latest of any status.
+const loadReservations = async () => (await getReservations({ limit: 100 })).data.reservations;
+const loadZones = async () => (await getZones()).data.zones.slice(0, 3);
+const loadHistory = async () => (await getReservations({ status: 'Finished', limit: 3 })).data.reservations;
 
-    const [zones, setZones] = useState([]);
-    const [zonesLoading, setZonesLoading] = useState(true);
-    const [zonesError, setZonesError] = useState(false);
-
-    const [history, setHistory] = useState([]);
-    const [historyLoading, setHistoryLoading] = useState(true);
-    const [historyError, setHistoryError] = useState(false);
-
+function useCardData(load) {
+    const [attempt, setAttempt] = useState(0);
+    const [result, setResult] = useState({ data: [], failure: null, loadedAt: null, attempt: -1 });
     useEffect(() => {
         let active = true;
+        load().then((data) => {
+            if (active) setResult({ data, failure: null, loadedAt: Date.now(), attempt });
+        }).catch((err) => {
+            if (active) setResult({ data: [], failure: loadFailure(err), loadedAt: null, attempt });
+        });
+        return () => { active = false; };
+    }, [load, attempt]);
 
-        // #306: all of them, the latest first (100 is the most the list gives):
-        // the stay running now, the next ones and the latest of any status
-        getReservations({ limit: 100 })
-            .then((res) => {
-                if (!active) return;
-                setNow(Date.now());
-                setReservations(res.data.reservations);
-            })
-            .catch(() => {
-                if (active) setReservationsError(true);
-            })
-            .finally(() => {
-                if (active) setReservationsLoading(false);
-            });
+    const loading = result.attempt !== attempt;
+    return {
+        data: result.data,
+        loadedAt: result.loadedAt,
+        initialLoading: result.attempt === -1,
+        loading,
+        failure: loading ? null : result.failure,
+        retry: () => setAttempt((previous) => previous + 1),
+    };
+}
 
-        getZones()
-            .then((res) => {
-                if (active) setZones(res.data.zones.slice(0, 3));
-            })
-            .catch(() => {
-                if (active) setZonesError(true);
-            })
-            .finally(() => {
-                if (active) setZonesLoading(false);
-            });
-
-        getReservations({ status: 'Finished', limit: 3 })
-            .then((res) => {
-                if (active) setHistory(res.data.reservations);
-            })
-            .catch(() => {
-                if (active) setHistoryError(true);
-            })
-            .finally(() => {
-                if (active) setHistoryLoading(false);
-            });
-
-        return () => {
-            active = false;
-        };
-    }, []);
+function AuthenticatedHome({ user }) {
+    const summary = useCardData(loadReservations);
+    const zoneList = useCardData(loadZones);
+    const recent = useCardData(loadHistory);
+    const reservations = summary.data;
+    const zones = zoneList.data;
+    const history = recent.data;
+    const [clock, setClock] = useState(null);
+    // #347: decide the card when reservations arrive and again whenever the
+    // displayed reservation can change as time passes.
+    const now = Math.max(clock ?? 0, summary.loadedAt ?? 0) || null;
 
     // #306: the stay running now, else the next one, else the last finished.
     // The last finished one is the first of the history (the latest first).
@@ -256,12 +263,12 @@ function AuthenticatedHome({ user }) {
     useEffect(() => {
         if (nextChangeMs === Infinity) return;
         const delay = Math.max(0, nextChangeMs - Date.now());
-        const timer = setTimeout(() => setNow(Date.now()), Math.min(delay + 100, MAX_TIMER_MS));
+        const timer = setTimeout(() => setClock(Date.now()), Math.min(delay + 100, MAX_TIMER_MS));
         return () => clearTimeout(timer);
     }, [nextChangeMs, now]);
     // #347: from 00:00 a Pending reservation shows as expired, like in "Mis reservas"
     const currentStatus = currentReservation && shownStatus(currentReservation, now);
-    const cardLoading = reservationsLoading || historyLoading;
+    const cardLoading = summary.loading || recent.initialLoading;
 
     return (
         <div className="mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6">
@@ -292,15 +299,16 @@ function AuthenticatedHome({ user }) {
                     footerTo="/reservations"
                     footerLabel="Ver mis reservas"
                     step={0}
+                    failure={cardLoading ? null : summary.failure}
+                    onRetry={summary.retry}
                 >
                     <p className="mb-2 text-label text-neutral-600">Tus reservas</p>
 
                     {cardLoading && <LoadingMessage />}
-                    {!cardLoading && reservationsError && <ErrorMessage />}
-                    {!cardLoading && !reservationsError && !currentReservation && (
+                    {!cardLoading && !summary.failure && !currentReservation && (
                         <p className="text-body text-neutral-600">Aún no tienes reservas registradas.</p>
                     )}
-                    {!cardLoading && !reservationsError && currentReservation && (
+                    {!cardLoading && !summary.failure && currentReservation && (
                         <div className="rounded-md bg-parkea-50 p-3">
                             <div className="flex items-start justify-between gap-2">
                                 {/* #309: a long name goes on to more lines; the pin stays on the first one */}
@@ -338,8 +346,10 @@ function AuthenticatedHome({ user }) {
                                         ? formatStayHours(currentReservation.startTime, currentReservation.endTime)
                                         : `${keepTogether(formatTime(currentReservation.startTime, COLOMBIA_TIME_ZONE))} · Sin hora de salida`}
                                 </p>
-                                <p className="shrink-0 font-mono text-label text-neutral-600">
-                                    Cupo N.º {currentReservation.spotNumber}
+                                {/* HU-31 AC-03. #431: not shrink-0, so with a bigger text it
+                                    can use two lines instead of spilling out of the card */}
+                                <p className="font-mono text-label text-neutral-600">
+                                    {spotLabel(currentReservation.spotNumber, currentReservation.spotVehicleType)}
                                 </p>
                             </div>
                         </div>
@@ -352,39 +362,34 @@ function AuthenticatedHome({ user }) {
                     footerTo="/zones"
                     footerLabel="Explorar zonas"
                     step={1}
+                    failure={zoneList.failure}
+                    onRetry={zoneList.retry}
                 >
                     <p className="mb-2 text-label text-neutral-600">Zonas disponibles</p>
 
-                    {zonesLoading && <LoadingMessage />}
-                    {!zonesLoading && zonesError && <ErrorMessage />}
-                    {!zonesLoading && !zonesError && zones.length === 0 && (
+                    {zoneList.loading && <LoadingMessage />}
+                    {!zoneList.loading && !zoneList.failure && zones.length === 0 && (
                         <p className="text-body text-neutral-600">No hay zonas registradas.</p>
                     )}
-                    {!zonesLoading && !zonesError && zones.length > 0 && (
+                    {!zoneList.loading && !zoneList.failure && zones.length > 0 && (
                         <ul className="space-y-2">
                             {zones.map((zone) => {
                                 const availability = getZoneAvailability(zone.availableSlots, zone.totalSlots);
+                                // HU-31 AC-08: each type with its free spots now and its rate
                                 return (
-                                    <li
-                                        key={zone.id}
-                                        className="flex flex-col gap-1 rounded-md bg-parkea-50 p-3 xl:flex-row xl:items-center xl:justify-between xl:gap-2"
-                                    >
-                                        <p className="flex min-w-0 items-start gap-1 text-body text-neutral-900">
-                                            <span className="flex h-[1lh] shrink-0 items-center">
-                                                <MapPin className="h-3.5 w-3.5 text-parkea-600" aria-hidden="true" />
-                                            </span>
-                                            <span className="min-w-0 break-words">{zone.name}</span>
-                                        </p>
-                                        <div className="flex items-center justify-between gap-3 pl-[18px] xl:shrink-0 xl:justify-end xl:pl-0">
-                                            <span className="flex items-baseline gap-1 font-mono text-caption text-neutral-600">
-                                                <span className="text-right tabular-nums">{zone.availableSlots}</span>
-                                                <span>de</span>
-                                                <span className="text-right tabular-nums">{zone.totalSlots}</span>
-                                            </span>
-                                            <span className={`text-right text-label font-medium ${ZONE_AVAILABILITY_COLORS[availability.state]}`}>
+                                    <li key={zone.id} className="rounded-md bg-parkea-50 p-3">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <p className="flex min-w-0 items-start gap-1 text-body text-neutral-900">
+                                                <span className="flex h-[1lh] shrink-0 items-center">
+                                                    <MapPin className="h-3.5 w-3.5 text-parkea-600" aria-hidden="true" />
+                                                </span>
+                                                <span className="min-w-0 break-words">{zone.name}</span>
+                                            </p>
+                                            <span className={`shrink-0 text-right text-label font-medium ${ZONE_AVAILABILITY_COLORS[availability.state]}`}>
                                                 {availability.text}
                                             </span>
                                         </div>
+                                        <ZoneTypeSpots zone={zone} size="sm" className="mt-1.5 pl-[18px]" />
                                     </li>
                                 );
                             })}
@@ -398,15 +403,16 @@ function AuthenticatedHome({ user }) {
                     footerTo="/reservations"
                     footerLabel="Ver historial completo"
                     step={2}
+                    failure={recent.failure}
+                    onRetry={recent.retry}
                 >
                     <p className="mb-2 text-label text-neutral-600">Últimas reservas</p>
 
-                    {historyLoading && <LoadingMessage />}
-                    {!historyLoading && historyError && <ErrorMessage />}
-                    {!historyLoading && !historyError && history.length === 0 && (
+                    {recent.loading && <LoadingMessage />}
+                    {!recent.loading && !recent.failure && history.length === 0 && (
                         <p className="text-body text-neutral-600">Aún no tienes historial de reservas.</p>
                     )}
-                    {!historyLoading && !historyError && history.length > 0 && (
+                    {!recent.loading && !recent.failure && history.length > 0 && (
                         <ul className="space-y-1.5">
                             {history.map((item) => (
                                 <li key={item.id} className="flex items-center justify-between gap-2 rounded-md bg-parkea-50 px-3 py-2">
@@ -548,5 +554,5 @@ export default function Home() {
 
     if (!user) return <VisitorHome />;
     if (user.role === 'admin') return <AdminHome />;
-    return <AuthenticatedHome user={user} />;
+    return <AuthenticatedHome key={user.id} user={user} />;
 }

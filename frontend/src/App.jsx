@@ -2,6 +2,8 @@ import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import AppRoutes from './routes/AppRoutes';
 import ErrorBoundary from './components/ErrorBoundary';
+import SlowServerNotice from './components/SlowServerNotice';
+import AccessibilityPanel from './components/AccessibilityPanel';
 
 function App() {
     return (
@@ -12,6 +14,10 @@ function App() {
                 <ErrorBoundary>
                     <AppRoutes />
                 </ErrorBoundary>
+                {/* #385: outside the routes, so every page shows it */}
+                <SlowServerNotice />
+                {/* #431: also outside the routes, for the same reason */}
+                <AccessibilityPanel />
             </AuthProvider>
         </BrowserRouter>
     );

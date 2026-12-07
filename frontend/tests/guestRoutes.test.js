@@ -28,7 +28,7 @@ function CurrentPath() {
 function renderAt(path, role) {
     if (role) {
         localStorage.setItem('token', 'test-token');
-        localStorage.setItem('user', JSON.stringify({ id: 'account-1', role, fullName: 'Cuenta de prueba' }));
+        localStorage.setItem('user', JSON.stringify({ id: 'account-1', role, fullName: 'Cuenta de prueba', termsAccepted: true }));
     }
 
     render(

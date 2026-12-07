@@ -59,6 +59,7 @@ const NotFound = lazyPage(() => import('../pages/NotFound'), true);
 const CheckEmail = lazyPage(() => import('../pages/CheckEmail'), true);
 const VerifyEmail = lazyPage(() => import('../pages/VerifyEmail'), true);
 const ResendVerification = lazyPage(() => import('../pages/ResendVerification'), true);
+const Terms = lazyPage(() => import('../pages/Terms'));
 
 // Shown while the file of a page is being downloaded
 function PageFallback() {
@@ -88,6 +89,8 @@ export default function AppRoutes() {
                 {/* Everything else shares the Header via Layout */}
                 <Route element={<Layout />}>
                     <Route path="/" element={<Home />} />
+                    {/* #376: open to everyone, linked from the footer and the sign-up */}
+                    <Route path="/terminos" element={<Terms />} />
                     {/* #316: the zones list is open to visitors and users; an
                         administrator has its own list of zones */}
                     <Route path="/zones" element={<NotForAdminRoute adminPath="/admin/zones"><Zones /></NotForAdminRoute>} />

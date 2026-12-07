@@ -8,6 +8,7 @@ const { Op } = require('sequelize');
 const { Usuario, Zona, ZoneSchedule, Reserva } = require('../src/models');
 const availability = require('../src/services/availability');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // #375: the list and the detail of the reservations send `spotFreeUntil`:
 // until when the spot of a stay that can still be extended is free after its
@@ -25,7 +26,7 @@ const token = jwt.sign({ id: USER_ID, email: 'laura@correo.test', rol: 'user' },
 function zone({ open24h = true } = {}) {
     const schedules = open24h ? [] : [{ dayOfWeek: 1, opensAt: '06:00:00', closesAt: '20:00:00' }];
     return Zona.build(
-        { id: ZONE_ID, name: 'Centro', address: 'Calle 1', totalSlots: 10, hourlyRate: '2000.00', isActive: true, open24h, schedules },
+        { id: ZONE_ID, name: 'Centro', address: 'Calle 1', isActive: true, open24h, schedules },
         { include: [{ model: ZoneSchedule, as: 'schedules' }] },
     );
 }
@@ -58,7 +59,7 @@ let findOne;
 beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
     // The session of the user (auth middleware)
-    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, roleId: 'role-user', role: { name: 'user' } });
+    jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: USER_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, roleId: 'role-user', role: { name: 'user' } });
     findOne = jest.spyOn(Reserva, 'findOne');
 });
 

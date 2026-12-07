@@ -17,10 +17,13 @@ import {
 import { extendStay, getReservation } from '../services/reservationService';
 import { payBalance, payReservation } from '../services/paymentService';
 import { formatCountdown, formatCurrency, formatDate, formatDuration, formatTime } from '../utils/format';
-import { translateError } from '../utils/errorMessages';
+import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import { RESERVATION_STATUS } from '../utils/reservationStatus';
 import { hoursLabel, pendingBalanceOf } from '../utils/openStay';
 import { EXTEND_FINAL_CODES, extendErrorMessage, extensionCharge, extensionProblem, spotFreeUntil, untilText } from '../utils/extendStay';
+import { spotText } from '../utils/vehicleTypes';
+// #428: the plate, or "Sin placa" in normal text for a bicycle
+import PlateText from '../components/PlateText';
 
 // Values the backend expects in paymentMethod (pago.controller.js).
 const METHOD_CARD = 'card';
@@ -262,7 +265,7 @@ export default function PayReservation() {
                 if (err.response?.data?.code === 'RESERVATION_NOT_FOUND') {
                     setNotFound(true);
                 } else {
-                    setLoadError(true);
+                    setLoadError(loadFailure(err));
                 }
             })
             .finally(() => setLoading(false));
@@ -369,7 +372,7 @@ export default function PayReservation() {
                 <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                     <p className="flex items-center gap-2 text-body text-danger">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        No pudimos cargar esta reserva.
+                        {loadErrorText('No pudimos cargar esta reserva.', loadError, null)}
                     </p>
                     <button
                         type="button"
@@ -673,12 +676,14 @@ export default function PayReservation() {
                                     {zone.name}
                                     {zone.address && <span className="block text-caption text-neutral-600">{zone.address}</span>}
                                 </SummaryItem>
+                                {/* HU-31 AC-03 */}
                                 <SummaryItem label="Cupo asignado" groupStart>
-                                    <span className="font-mono">{reservation.spotNumber}</span>
+                                    <span className="font-mono">{spotText(reservation.spotNumber, reservation.spotVehicleType)}</span>
                                 </SummaryItem>
                                 <SummaryItem label="Vehículo">
-                                    <span className="font-mono">
-                                        {vehicle.plate} - {vehicle.brand} {vehicle.model} - {vehicle.color}
+                                    {/* #465: the panel does not split its brand or model with a hyphen */}
+                                    <span data-whole-words className="font-mono">
+                                        <PlateText vehicle={vehicle} /> - {vehicle.brand} {vehicle.model} - {vehicle.color}
                                     </span>
                                 </SummaryItem>
                                 <SummaryItem label="Fecha y hora de entrada">
@@ -746,7 +751,10 @@ export default function PayReservation() {
                                         Ahora pagas la primera hora. El resto se cobra al terminar, por cada hora empezada.
                                     </SummaryItem>
                                 )}
-                                <div className="flex items-center justify-between gap-3 pb-3">
+                                {/* #465: flex-wrap, so a long total goes under its label instead of
+                                    out of the box ($ 299.999.997, 3 hours at the longest rate
+                                    the form takes, went 13 px out at 320 px) */}
+                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-3">
                                     <dt className="text-body text-neutral-900">
                                         {isBalance ? 'Saldo a pagar' : reservation.openEnded ? 'Primera hora a pagar' : 'Total a pagar'}
                                     </dt>
@@ -845,8 +853,10 @@ export default function PayReservation() {
                     <button
                         ref={payButtonRef}
                         type="submit"
-                        disabled={payDisabled}
-                        className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label text-white transition-colors hover:bg-parkea-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        // #412: aria-disabled, so the button keeps the focus when the time
+                        // runs out; handleSubmit returns at once while it is disabled
+                        aria-disabled={payDisabled || undefined}
+                        className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                     >
                         <CreditCard className="h-4 w-4" aria-hidden="true" />
                         Confirmar pago

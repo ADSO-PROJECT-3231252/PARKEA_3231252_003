@@ -13,13 +13,15 @@ import {
     RefreshCw,
 } from 'lucide-react';
 import { getAllZones, toggleZone } from '../services/zoneService';
-import { translateError } from '../utils/errorMessages';
+import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import { formatCurrency } from '../utils/format';
 import { normalizeText } from '../utils/normalizeText';
 import { getZoneAvailability, getZoneToggleDialog, getZoneToggleSuccess } from '../utils/zones';
 import { getPageWindow } from '../utils/adminUsersHelpers';
+import { vehicleTypeLabel } from '../utils/vehicleTypes';
 import ConfirmDialog from '../components/ConfirmDialog';
 import ZoneStatusBadge from '../components/ZoneStatusBadge';
+import VehicleTypeIcon from '../components/VehicleTypeIcon';
 
 // AC-11: the list is paginated when there are more than 10 zones.
 const PAGE_SIZE = 10;
@@ -45,6 +47,48 @@ function Availability({ zone }) {
             </span>
         </span>
     );
+}
+
+// HU-31 AC-07: the vehicle types of the zone, with their spots and rates. A
+// type turned off keeps them, and says that it takes no new reservations.
+// #465: in columns, as ZoneTypeSpots, so the spots and the rates line up
+// whatever the name of the type (in a box of 56 px, "Vehículo pesado" went
+// over its spots). In the table the column grows with them. In a card the
+// three columns need 16.6rem with 496 cupos and the longest rate the form
+// takes ($ 99.999.999/h), so below 17.5rem (as at 375 px) the rate goes under
+// the name; with a bigger text, index.css does it below 32rem (data-type-*).
+function ZoneTypes({ zone, inTable = false }) {
+    const list = (
+        <ul
+            data-type-spots={inTable ? undefined : ''}
+            className={`grid gap-x-3 gap-y-1 text-caption ${inTable ? 'grid-cols-[auto_auto_auto] justify-start' : 'grid-cols-[auto_1fr] @[17.5rem]:grid-cols-[auto_auto_auto] @[17.5rem]:justify-start'}`}
+        >
+            {(zone.vehicleTypes ?? []).map((type) => (
+                <li
+                    key={type.vehicleType}
+                    className={`col-span-full grid grid-cols-subgrid items-center ${type.isAccepting === false ? 'text-neutral-600' : 'text-neutral-900'}`}
+                >
+                    <span className="flex items-center gap-1.5 font-medium">
+                        <VehicleTypeIcon type={type.vehicleType} className="h-4 w-4 shrink-0 text-parkea-600" />
+                        {vehicleTypeLabel(type.vehicleType)}
+                        <span className="sr-only">, </span>
+                    </span>
+                    <span className="whitespace-nowrap text-right">
+                        <span className="font-mono tabular-nums">{type.totalSlots}</span> {type.totalSlots === 1 ? 'cupo' : 'cupos'}
+                        <span className="sr-only">, </span>
+                    </span>
+                    <span
+                        data-type-rate={inTable ? undefined : ''}
+                        className={`whitespace-nowrap font-mono ${inTable ? '' : 'col-span-2 pl-5 @[17.5rem]:col-span-1 @[17.5rem]:pl-0'}`}
+                    >
+                        {formatCurrency(type.hourlyRate)}/h
+                    </span>
+                    {type.isAccepting === false && <span className="col-span-full pl-5">No recibe reservas nuevas</span>}
+                </li>
+            ))}
+        </ul>
+    );
+    return inTable ? list : <div className="@container">{list}</div>;
 }
 
 // AC-05: edit opens the edit form (HU-21). AC-06: activate or deactivate.
@@ -138,7 +182,7 @@ export default function AdminZones() {
                     setSavedZoneId(saved.id);
                 }
             })
-            .catch(() => setError(true))
+            .catch((err) => setError(loadFailure(err)))
             .finally(() => {
                 setLoading(false);
                 // Set once the page is on screen, so the live region already
@@ -357,7 +401,7 @@ export default function AdminZones() {
                     <div role="alert" className="flex flex-col items-start gap-3 p-6">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            No pudimos cargar las zonas. Intenta de nuevo.
+                            {loadErrorText('No pudimos cargar las zonas.', error)}
                         </p>
                         <button
                             type="button"
@@ -381,7 +425,11 @@ export default function AdminZones() {
                 {!loading && !error && filteredZones.length > 0 && (
                     <>
                         {/* AC-01 / AC-02: table on computers */}
-                        <div className="hidden overflow-x-auto lg:block">
+                        {/* #465: relative, so the texts for screen readers of the types
+                            (sr-only, absolute) stay inside this box when the table
+                            scrolls: past its edge they made the page scroll 4 px
+                            sideways at 1024 px with a bigger text */}
+                        <div className="relative hidden overflow-x-auto lg:block">
                             <table className="w-full border-collapse text-left">
                                 <thead>
                                     <tr className="border-b border-neutral-200 bg-neutral-50 text-label text-neutral-900 xl:[&>th]:whitespace-nowrap">
@@ -389,7 +437,7 @@ export default function AdminZones() {
                                         <th scope="col" className="px-4 py-3 font-medium">Dirección</th>
                                         <th scope="col" className="px-4 py-3 text-center font-medium">Capacidad total</th>
                                         <th scope="col" className="px-4 py-3 text-center font-medium">Cupos disponibles</th>
-                                        <th scope="col" className="px-4 py-3 text-right font-medium">Tarifa por hora</th>
+                                        <th scope="col" className="px-4 py-3 font-medium">Tipos de vehículo</th>
                                         <th scope="col" className="px-4 py-3 font-medium">Estado</th>
                                         <th scope="col" className="px-4 py-3 font-medium">Acciones</th>
                                     </tr>
@@ -410,8 +458,8 @@ export default function AdminZones() {
                                             <td className="px-4 py-3 text-center">
                                                 <Availability zone={zone} />
                                             </td>
-                                            <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-body text-neutral-900">
-                                                {formatCurrency(zone.hourlyRate)}
+                                            <td className="px-4 py-3">
+                                                <ZoneTypes zone={zone} inTable />
                                             </td>
                                             <td className="px-4 py-3">
                                                 <ZoneStatusBadge isActive={zone.isActive} />
@@ -437,7 +485,7 @@ export default function AdminZones() {
                                         <ZoneStatusBadge isActive={zone.isActive} />
                                     </div>
                                     {zone.address && <p className="text-body text-neutral-600">{zone.address}</p>}
-                                    <dl className="grid grid-cols-3 gap-2 rounded-md bg-neutral-50 p-3 text-center">
+                                    <dl className="grid grid-cols-2 gap-2 rounded-md bg-neutral-50 p-3 text-center">
                                         <div>
                                             <dt className="text-caption text-neutral-600">Capacidad</dt>
                                             <dd className="font-mono text-body tabular-nums text-neutral-900">{zone.totalSlots}</dd>
@@ -448,10 +496,10 @@ export default function AdminZones() {
                                                 <Availability zone={zone} />
                                             </dd>
                                         </div>
-                                        <div>
-                                            <dt className="text-caption text-neutral-600">Tarifa/hora</dt>
-                                            <dd className="whitespace-nowrap font-mono text-body text-neutral-900">
-                                                {formatCurrency(zone.hourlyRate)}
+                                        <div className="col-span-2 border-t border-neutral-200 pt-2 text-left">
+                                            <dt className="text-caption text-neutral-600">Tipos de vehículo</dt>
+                                            <dd className="mt-1">
+                                                <ZoneTypes zone={zone} />
                                             </dd>
                                         </div>
                                     </dl>

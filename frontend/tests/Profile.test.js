@@ -23,9 +23,12 @@ const renderProfile = () => render(
 );
 
 async function fillPasswords(user) {
-    await user.type(document.getElementById('currentPassword'), 'Clave123*');
-    await user.type(document.getElementById('newPassword'), 'Nueva123*');
-    await user.type(document.getElementById('confirmNewPassword'), 'Nueva123*');
+    await user.click(document.getElementById('currentPassword'));
+    await user.paste('Clave123*');
+    await user.click(document.getElementById('newPassword'));
+    await user.paste('Nueva123*');
+    await user.click(document.getElementById('confirmNewPassword'));
+    await user.paste('Nueva123*');
 }
 
 describe('Changing the password in the profile (#199)', () => {
@@ -41,7 +44,7 @@ describe('Changing the password in the profile (#199)', () => {
     test('keeps the session with the new token of the answer', async () => {
         // Arrange
         changePassword.mockResolvedValue({ data: { message: 'Password updated successfully', token: 'new-token' } });
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         renderProfile();
         await screen.findByDisplayValue('Laura Gómez');
 
@@ -64,7 +67,7 @@ describe('Changing the password in the profile (#199)', () => {
             tokenWhenProfileWasSaved = localStorage.getItem('token');
             return { data: { user: { ...LAURA, fullName: 'Laura Gómez Ríos' } } };
         });
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         renderProfile();
         await user.type(await screen.findByDisplayValue('Laura Gómez'), ' Ríos');
 
@@ -80,7 +83,7 @@ describe('Changing the password in the profile (#199)', () => {
     test('a wrong current password keeps the token it had', async () => {
         // Arrange
         changePassword.mockRejectedValue({ response: { status: 401, data: { code: 'CURRENT_PASSWORD_INCORRECT' } } });
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         renderProfile();
         await screen.findByDisplayValue('Laura Gómez');
 
@@ -91,5 +94,29 @@ describe('Changing the password in the profile (#199)', () => {
         // Assert
         expect(await screen.findByText('La contraseña actual es incorrecta')).toBeInTheDocument();
         expect(localStorage.getItem('token')).toBe('old-token');
+    });
+});
+
+// #465: with a bigger text from 1024 px the panel keeps whole words, and a
+// column of 1fr grew to a long email: its box went up to 302 px out of the card
+describe('A long email in the profile (#465)', () => {
+    const LONG_EMAIL = 'maria.fernanda.restrepo.villegas@correoinstitucional.edu.co';
+
+    beforeEach(() => {
+        localStorage.clear();
+        localStorage.setItem('token', 'old-token');
+        localStorage.setItem('user', JSON.stringify(LAURA));
+        getProfile.mockReset().mockResolvedValue({ data: { user: { ...LAURA, email: LONG_EMAIL } } });
+    });
+
+    test('the columns of the card never grow with their content, and the email breaks inside its box', async () => {
+        // Act
+        renderProfile();
+
+        // Assert
+        const email = await screen.findByText(LONG_EMAIL);
+        expect(email.closest('.grid')).toHaveClass('grid-cols-1', 'md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]');
+        expect(email.closest('.grid')).not.toHaveClass('md:grid-cols-[auto_1fr_1fr]');
+        expect(email).toHaveClass('wrap-anywhere');
     });
 });

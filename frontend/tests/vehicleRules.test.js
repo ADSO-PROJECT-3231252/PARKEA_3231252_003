@@ -1,4 +1,4 @@
-import { normalizeVehicleText, isValidVehicleText, VEHICLE_TEXT_RULE_MESSAGE } from '../src/utils/vehicleRules';
+import { normalizeVehicleText, isValidVehicleText, VEHICLE_TEXT_RULE_MESSAGE, MODEL_HINT } from '../src/utils/vehicleRules';
 
 // The rules of the brand, the model and the color of a vehicle (#234). The
 // backend has a copy of this file with the same cases, because both sides must
@@ -125,13 +125,19 @@ describe('normalizeVehicleText', () => {
 });
 
 describe('VEHICLE_TEXT_RULE_MESSAGE', () => {
-    test('there is one message for the brand, the model and the color, each one names its field and says what is accepted', () => {
-        // Assert
+    test('there is one message for the model and the color, each one names its field and says what is accepted', () => {
+        // Assert: #429, the brand is chosen from a list and has no rule message
         const rule = 'solo puede tener letras, números, espacios, guiones (-) y puntos (.), con al menos una letra o un número.';
         expect(VEHICLE_TEXT_RULE_MESSAGE).toEqual({
-            brand: `La marca ${rule}`,
             model: `El modelo ${rule}`,
             color: `El color ${rule}`,
         });
+    });
+});
+
+describe('MODEL_HINT (#429)', () => {
+    test('gives an example of a car and of a motorcycle, and says the year may go too', () => {
+        // Assert
+        expect(MODEL_HINT).toBe('Ejemplo: CX-30 o V-Strom 650. Puedes agregar el año.');
     });
 });

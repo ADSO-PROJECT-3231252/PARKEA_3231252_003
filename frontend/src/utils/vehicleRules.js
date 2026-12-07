@@ -1,6 +1,8 @@
 // The rules of the brand, the model and the color of a vehicle (#234).
 // The backend has the same rules in backend/src/utils/vehicleRules.js, so a
-// value is accepted or rejected the same way on both sides.
+// value is accepted or rejected the same way on both sides. #429: the brand
+// is chosen from the list of its type (brandRules.js), so of these rules it
+// only takes normalizeVehicleText, like the API.
 
 // Letters (any language, with accents and ñ), numbers, spaces, hyphens and
 // periods: "Chevrolet", "Spark GT", "Mazda 3", "Gris plata", "Mercedes-Benz".
@@ -50,9 +52,13 @@ export function isValidVehicleText(value) {
     return !INVISIBLE.test(text) && VEHICLE_TEXT_PATTERN.test(text) && LETTER_OR_NUMBER.test(text);
 }
 
-// The messages of the forms when a value breaks these rules
+// The messages of the forms when a value breaks these rules. #429: the brand
+// is chosen from a list (brandMessages.js), so it has no rule of its own.
 export const VEHICLE_TEXT_RULE_MESSAGE = {
-    brand: 'La marca solo puede tener letras, números, espacios, guiones (-) y puntos (.), con al menos una letra o un número.',
     model: 'El modelo solo puede tener letras, números, espacios, guiones (-) y puntos (.), con al menos una letra o un número.',
     color: 'El color solo puede tener letras, números, espacios, guiones (-) y puntos (.), con al menos una letra o un número.',
 };
+
+// #429: under the model, where it is read whole even on a phone (an example
+// inside the field is cut at 320 px)
+export const MODEL_HINT = 'Ejemplo: CX-30 o V-Strom 650. Puedes agregar el año.';

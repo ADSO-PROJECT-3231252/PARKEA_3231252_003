@@ -1,8 +1,21 @@
 const { validationResult } = require('express-validator');
 const bcrypt = require('bcrypt');
+const { Op } = require('sequelize');
 const { Usuario, Rol, PasswordResetToken, sequelize } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
 const { createSessionToken } = require('../utils/sessionToken');
+const { TERMS_VERSION } = require('../constants/terms');
+
+// #376: what the account accepted of the terms (the proof of the
+// authorization that article 8 of Ley 1581 lets the person ask for)
+function termsOf(usuario) {
+    return {
+        termsAccepted: usuario.termsVersion === TERMS_VERSION,
+        termsVersion: usuario.termsVersion,
+        termsAcceptedAt: usuario.termsAcceptedAt,
+        guardianConsentAt: usuario.guardianConsentAt,
+    };
+}
 
 // GET /api/users/me — load the authenticated user's profile
 async function obtenerPerfil(req, res, next) {
@@ -26,6 +39,7 @@ async function obtenerPerfil(req, res, next) {
                 documentNumber: usuario.documentNumber,
                 role: usuario.role.name,
                 createdAt: usuario.created_at,
+                ...termsOf(usuario),
             },
         });
     } catch (error) {
@@ -132,4 +146,26 @@ async function cambiarPassword(req, res, next) {
     }
 }
 
-module.exports = { obtenerPerfil, editarPerfil, cambiarPassword };
+// POST /api/users/me/terms — #376: accept the current version of the terms.
+// validateAcceptTerms already checked that the version sent is the current one.
+async function aceptarTerminos(req, res, next) {
+    try {
+        // One statement that only changes an account without the current
+        // version: two acceptances at the same time keep the date of the
+        // first one, and accepting again changes nothing
+        // With TI, validateAcceptTerms already asked for the declaration of
+        // the legal representative, which is saved with the same date
+        const now = new Date();
+        const minor = req.usuario.documentType === 'TI';
+        await Usuario.update(
+            { termsVersion: TERMS_VERSION, termsAcceptedAt: now, ...(minor && { guardianConsentAt: now }) },
+            { where: { id: req.usuario.id, [Op.or]: [{ termsVersion: null }, { termsVersion: { [Op.ne]: TERMS_VERSION } }] } }
+        );
+        const usuario = await Usuario.findByPk(req.usuario.id, { attributes: ['termsVersion', 'termsAcceptedAt', 'guardianConsentAt'] });
+        return res.status(200).json(termsOf(usuario));
+    } catch (error) {
+        next(error);
+    }
+}
+
+module.exports = { obtenerPerfil, editarPerfil, cambiarPassword, aceptarTerminos };

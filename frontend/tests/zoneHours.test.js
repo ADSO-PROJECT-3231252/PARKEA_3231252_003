@@ -2,13 +2,15 @@ import {
     closingOf,
     colombiaDay,
     colombiaTime,
+    dayHoursLine,
     entryProblem,
     exitProblem,
     formatHour,
+    groupedWeekHours,
+    highlightedDay,
     hoursErrorMessage,
     hoursSentence,
     todayHoursLabel,
-    weekHours,
 } from '../src/utils/zoneHours';
 
 // HU-29: the hours are in Colombia time (UTC-5). 2026-11-16 is a Monday.
@@ -77,14 +79,133 @@ describe('todayHoursLabel (AC-06)', () => {
     });
 });
 
-describe('weekHours (AC-06)', () => {
-    test('one line per day, Monday to Sunday', () => {
+describe('groupedWeekHours (AC-06, #430)', () => {
+    // Closed on Monday, open from Tuesday to Sunday from 7:00 a. m. to 11:00 p. m.
+    const tuesdayToSunday = {
+        open24h: false,
+        schedule: [2, 3, 4, 5, 6, 7].map((day) => ({ day, opensAt: '07:00', closesAt: '23:00' })),
+    };
+    const rows = (week) => week.map((group) => `${group.days} · ${group.text}`);
+
+    test('groups consecutive days with the same hours, Monday to Sunday', () => {
         // Act
-        const week = weekHours(custom);
+        const week = groupedWeekHours(tuesdayToSunday);
+
         // Assert
-        expect(week.map((d) => d.name)).toEqual(['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']);
-        expect(week[0].text).toBe(nb('6:00 a. m. – 8:00 p. m.'));
-        expect(week[2].text).toBe('Cerrada');
+        expect(rows(week)).toEqual(['Lunes · Cerrada', nb('Martes a domingo · 7:00 a. m. – 11:00 p. m.')]);
+        expect(week.map((group) => group.open)).toEqual([false, true]);
+        expect(week.some((group) => group.highlighted)).toBe(false);
+    });
+
+    test('two days together say "y", more say "a"; closed days are grouped too', () => {
+        // Act
+        const week = groupedWeekHours(custom);
+
+        // Assert
+        expect(rows(week)).toEqual([
+            nb('Lunes y martes · 6:00 a. m. – 8:00 p. m.'),
+            'Miércoles y jueves · Cerrada',
+            nb('Viernes · 7:00 a. m. – 1:00 p. m.'),
+            'Sábado y domingo · Cerrada',
+        ]);
+    });
+
+    test('days with the same hours that are not next to each other are not grouped', () => {
+        // Arrange: Monday and Wednesday open, Tuesday closed
+        const zone = {
+            open24h: false,
+            schedule: [1, 3].map((day) => ({ day, opensAt: '08:00', closesAt: '18:00' })),
+        };
+
+        // Act + Assert
+        expect(rows(groupedWeekHours(zone)).slice(0, 3)).toEqual([
+            nb('Lunes · 8:00 a. m. – 6:00 p. m.'),
+            'Martes · Cerrada',
+            nb('Miércoles · 8:00 a. m. – 6:00 p. m.'),
+        ]);
+    });
+
+    test('the highlighted day goes on its own, splitting its group', () => {
+        // Act: Thursday is highlighted
+        const week = groupedWeekHours(tuesdayToSunday, 4);
+
+        // Assert
+        expect(rows(week)).toEqual([
+            'Lunes · Cerrada',
+            nb('Martes y miércoles · 7:00 a. m. – 11:00 p. m.'),
+            nb('Jueves · 7:00 a. m. – 11:00 p. m.'),
+            nb('Viernes a domingo · 7:00 a. m. – 11:00 p. m.'),
+        ]);
+        expect(week.map((group) => group.highlighted)).toEqual([false, false, true, false]);
+    });
+
+    test.each([
+        [1, ['Lunes', 'Martes a domingo']],
+        [2, ['Lunes', 'Martes', 'Miércoles a domingo']],
+        [7, ['Lunes', 'Martes a sábado', 'Domingo']],
+    ])('highlighting day %i at either end of a group', (day, days) => {
+        expect(groupedWeekHours(tuesdayToSunday, day).map((group) => group.days)).toEqual(days);
+    });
+
+    test('every item has a different key', () => {
+        // Act
+        const keys = groupedWeekHours(custom, 3).map((group) => group.key);
+
+        // Assert
+        expect(new Set(keys).size).toBe(keys.length);
+    });
+});
+
+describe('highlightedDay (#430)', () => {
+    const now = colombia(MONDAY, '20:00');
+
+    test('with no entry, today is highlighted', () => {
+        expect(highlightedDay(null, now)).toEqual({ day: 1, today: true });
+    });
+
+    test('the day of the entry is highlighted, and says whether it is today', () => {
+        expect(highlightedDay(colombia(MONDAY, '21:00'), now)).toEqual({ day: 1, today: true });
+        expect(highlightedDay(colombia(WEDNESDAY, '09:00'), now)).toEqual({ day: 3, today: false });
+    });
+
+    test('the days are the days in Colombia, not in UTC', () => {
+        // 8:00 p. m. on Monday in Colombia is already Tuesday in UTC
+        expect(highlightedDay(colombia(TUESDAY, '00:30'), now)).toEqual({ day: 2, today: false });
+        expect(highlightedDay(colombia(MONDAY, '23:59'), colombia(MONDAY, '00:00'))).toEqual({ day: 1, today: true });
+    });
+
+    test('an entry that is not a date highlights today', () => {
+        expect(highlightedDay(new Date('nothing'), now)).toEqual({ day: 1, today: true });
+    });
+});
+
+describe('dayHoursLine (#430)', () => {
+    test('today, open', () => {
+        expect(dayHoursLine(custom, { day: 1, today: true })).toBe(nb('Hoy abre de 6:00 a. m. a 8:00 p. m.'));
+    });
+
+    test('another day, open', () => {
+        expect(dayHoursLine(custom, { day: 5, today: false })).toBe(nb('El viernes abre de 7:00 a. m. a 1:00 p. m.'));
+    });
+
+    test('today, closed: when it opens next', () => {
+        expect(dayHoursLine(custom, { day: 3, today: true })).toBe(nb('Hoy está cerrada · abre el viernes a las 7:00 a. m.'));
+    });
+
+    test('another day, closed, opening the next week', () => {
+        expect(dayHoursLine(custom, { day: 6, today: false })).toBe(nb('El sábado está cerrada · abre el lunes a las 6:00 a. m.'));
+    });
+
+    test('the day after names the day, as the card asks', () => {
+        // Arrange: closed on Monday, open on Tuesday
+        const zone = { open24h: false, schedule: [{ day: 2, opensAt: '07:00', closesAt: '23:00' }] };
+
+        // Act + Assert
+        expect(dayHoursLine(zone, { day: 1, today: true })).toBe(nb('Hoy está cerrada · abre el martes a las 7:00 a. m.'));
+    });
+
+    test('a zone that opens no day of the week', () => {
+        expect(dayHoursLine({ open24h: false, schedule: [] }, { day: 1, today: true })).toBe('Hoy está cerrada.');
     });
 });
 

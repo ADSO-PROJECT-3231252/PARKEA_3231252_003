@@ -3,6 +3,8 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const ErrorCodes = require('./constants/errorCodes');
+const { sequelize } = require('./models');
+const { logServerError } = require('./utils/logServerError');
 
 const app = express();
 
@@ -44,9 +46,16 @@ app.use((req, res, next) => {
     next();
 });
 
-// Health check route, useful to confirm the server is running
-app.get('/api/health', (req, res) => {
-    res.status(200).json({ status: 'ok', service: 'PARKEA API' });
+// Health check. #378: it asks the database too, so it answers 503
+// while the API cannot serve anything, instead of "ok"
+app.get('/api/health', async (req, res) => {
+    try {
+        await sequelize.query('SELECT 1');
+        res.status(200).json({ status: 'ok', service: 'PARKEA API' });
+    } catch (error) {
+        logServerError(req, `Health check: the database did not answer: ${error.message}`);
+        res.status(503).json({ status: 'error', service: 'PARKEA API' });
+    }
 });
 
 // Mount all API routes under /api
@@ -98,7 +107,8 @@ app.use((err, req, res, next) => {
         // line is built as Node builds it, so it is not written twice.
         const stack = String(err.stack);
         const header = err.message ? `${err.name}: ${err.message}` : String(err.name);
-        console.error(stack.startsWith(header) ? stack : `${header}\n${stack}`);
+        // #378: with the method and the path first (see logServerError)
+        logServerError(req, stack.startsWith(header) ? stack : `${header}\n${stack}`);
         return res.status(500).json({ code: ErrorCodes.INTERNAL_ERROR, message: 'Internal server error' });
     }
 

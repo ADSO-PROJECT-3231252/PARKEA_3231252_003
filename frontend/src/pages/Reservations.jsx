@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-    Car,
     CalendarDays,
     CreditCard,
     X,
@@ -24,6 +23,11 @@ import { RESERVATION_STATUS, FALLBACK_STATUS, canCancelReservation, canPayReserv
 import { canFinishStay, isRunningStay, pendingBalanceOf, stayEndSoFar } from '../utils/openStay';
 import { paymentLabelOf } from '../utils/paymentStatus';
 import { MAX_TIMER_MS, canExtendStay } from '../utils/extendStay';
+import { spotLabel } from '../utils/vehicleTypes';
+// #428: the plate, or "Sin placa" in normal text for a bicycle
+import PlateText from '../components/PlateText';
+import VehicleTypeIcon from '../components/VehicleTypeIcon';
+import { loadErrorText, loadFailure } from '../utils/errorMessages';
 // AC-10: paginated when there are more than 10 reservations. Filtering,
 // pagination and ordering by start date, most recent first (AC-04), are all
 // done by the backend: GET /reservations?status=&page=&limit=
@@ -57,10 +61,21 @@ function VehicleInfo({ vehicle }) {
     const details = [marcaModelo, vehicle?.color].filter(Boolean).join(' - ');
     return (
         <div className="flex items-start gap-2">
-            <Car className="mt-0.5 h-4 w-4 shrink-0 text-parkea-600" aria-hidden="true" />
-            <div>
-                <p className="font-mono text-label font-medium text-neutral-900">{vehicle?.plate ?? '—'}</p>
-                {details && <p className="text-caption text-neutral-600">{details}</p>}
+            {/* #428: the icon of its type, a bicycle or a motocarro too */}
+            <VehicleTypeIcon type={vehicle?.vehicleType} className="mt-0.5 h-4 w-4 shrink-0 text-parkea-600" />
+            <div className="min-w-0">
+                <p className="text-label font-medium text-neutral-900"><PlateText vehicle={vehicle} /></p>
+                {/* #465: min-w-22, so the column of the table is never narrower than
+                    the longest word of the brand lists (Diamondback, 74 px): with
+                    wrap-anywhere alone it was, and at 1024 px brands such as
+                    International were split even with the normal size. A longer
+                    word still breaks inside (#395). data-whole-words: the panel
+                    does not split them with a hyphen */}
+                {details && (
+                    <p data-whole-words className="min-w-22 text-caption text-neutral-600 wrap-anywhere">
+                        {details}
+                    </p>
+                )}
             </div>
         </div>
     );
@@ -277,7 +292,8 @@ text-neutral-600"
                     {reservation.zone.address}
                 </p>
             )}
-            <p className="text-caption text-neutral-600">Cupo {reservation.spotNumber ?? '—'}</p>
+            {/* HU-31 AC-03 */}
+            <p className="text-caption text-neutral-600">{spotLabel(reservation.spotNumber, reservation.spotVehicleType)}</p>
         </div>
     );
 }
@@ -379,9 +395,9 @@ export default function Reservations() {
                 setPagination({ total: data.pagination?.total ?? data.reservations.length, totalPages });
                 setLoading(false);
             })
-            .catch(() => {
+            .catch((err) => {
                 if (!active) return;
-                setError(true);
+                setError(loadFailure(err));
                 setLoading(false);
             });
         return () => {
@@ -575,7 +591,7 @@ border-danger-soft bg-danger-soft p-5"
                     >
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            No pudimos cargar tu historial de reservas. Intenta de nuevo.
+                            {loadErrorText('No pudimos cargar tu historial de reservas.', error)}
                         </p>
                         <button
                             type="button"
@@ -724,7 +740,10 @@ p-4 ${(RESERVATION_STATUS[shownStatus(r, now)] ?? FALLBACK_STATUS).border}`}
                                         </p>
                                         <StatusInfo reservation={r} now={now} />
                                     </div>
-                                    <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-4">
+                                    {/* #465: with the options of the accessibility panel,
+                                        index.css gives these data wider columns
+                                        (data-reservation-details) */}
+                                    <div data-reservation-details className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-4">
                                         <ZoneInfo reservation={r} />
                                         <DateInfo reservation={r} now={now} />
                                         <VehicleInfo vehicle={r.vehicle} />

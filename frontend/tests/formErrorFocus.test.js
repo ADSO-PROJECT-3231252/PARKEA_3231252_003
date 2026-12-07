@@ -38,10 +38,12 @@ describe('The focus stays when a form gets an error from the API (#311)', () => 
     test('admin sign-in with a wrong password: the button keeps the focus', async () => {
         // Arrange
         const answer = failLater(loginAdmin, apiError(401, 'INVALID_CREDENTIALS'));
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(<MemoryRouter><AuthProvider><AdminLogin /></AuthProvider></MemoryRouter>);
-        await user.type(field('email'), 'admin@example.com');
-        await user.type(field('password'), 'Clave123*');
+        await user.click(field('email'));
+        await user.paste('admin@example.com');
+        await user.click(field('password'));
+        await user.paste('Clave123*');
         const button = screen.getByRole('button', { name: 'Iniciar sesión' });
         button.focus();
 
@@ -65,14 +67,22 @@ describe('The focus stays when a form gets an error from the API (#311)', () => 
     test('sign-up with an email already used: the button keeps the focus', async () => {
         // Arrange
         const answer = failLater(register, apiError(409, 'EMAIL_ALREADY_REGISTERED'));
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(<MemoryRouter><AuthProvider><Register /></AuthProvider></MemoryRouter>);
-        await user.type(field('documentNumber'), '1012345678');
-        await user.type(field('fullName'), 'Ana María Pérez');
-        await user.type(field('email'), 'ana@correo.test');
-        await user.type(field('password'), 'Clave123*');
-        await user.type(field('confirmPassword'), 'Clave123*');
-        await user.type(field('phone'), '3001234567');
+        await user.click(field('documentNumber'));
+        await user.paste('1012345678');
+        await user.click(field('fullName'));
+        await user.paste('Ana María Pérez');
+        await user.click(field('email'));
+        await user.paste('ana@correo.test');
+        await user.click(field('password'));
+        await user.paste('Clave123*');
+        await user.click(field('confirmPassword'));
+        await user.paste('Clave123*');
+        await user.click(field('phone'));
+        await user.paste('3001234567');
+        // #376: the checkbox of the terms is required
+        await user.click(screen.getByRole('checkbox', { name: /Leí y acepto/ }));
         const button = screen.getByRole('button', { name: 'Crear cuenta' });
         button.focus();
 
@@ -96,14 +106,16 @@ describe('The focus stays when a form gets an error from the API (#311)', () => 
     test('password reset when the server fails: the button keeps the focus', async () => {
         // Arrange
         const answer = failLater(resetPassword, apiError(500, 'INTERNAL_ERROR'));
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(
             <MemoryRouter initialEntries={[`/reset-password?token=${'a'.repeat(64)}`]}>
                 <ResetPassword />
             </MemoryRouter>,
         );
-        await user.type(field('newPassword'), 'Clave123*');
-        await user.type(field('confirmNewPassword'), 'Clave123*');
+        await user.click(field('newPassword'));
+        await user.paste('Clave123*');
+        await user.click(field('confirmNewPassword'));
+        await user.paste('Clave123*');
         const button = screen.getByRole('button', { name: 'Guardar nueva contraseña' });
         button.focus();
 
@@ -127,14 +139,16 @@ describe('The focus stays when a form gets an error from the API (#311)', () => 
     test('password reset with a link that is no longer valid: the focus goes to the message', async () => {
         // Arrange
         resetPassword.mockRejectedValue(apiError(400, 'RESET_TOKEN_INVALID'));
-        const user = userEvent.setup();
+        const user = userEvent.setup({ delay: null });
         render(
             <MemoryRouter initialEntries={[`/reset-password?token=${'a'.repeat(64)}`]}>
                 <ResetPassword />
             </MemoryRouter>,
         );
-        await user.type(field('newPassword'), 'Clave123*');
-        await user.type(field('confirmNewPassword'), 'Clave123*');
+        await user.click(field('newPassword'));
+        await user.paste('Clave123*');
+        await user.click(field('confirmNewPassword'));
+        await user.paste('Clave123*');
 
         // Act
         await user.click(screen.getByRole('button', { name: 'Guardar nueva contraseña' }));

@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 
 const { Usuario } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const RESERVATION_ID = '44444444-4444-4444-8444-444444444444';
@@ -27,6 +28,7 @@ beforeEach(() => {
         phone: '3001234567',
         isActive: true,
         passwordVersion: 0,
+        termsVersion: TERMS_VERSION,
         role: { name: 'user' },
         update: jest.fn(),
     };

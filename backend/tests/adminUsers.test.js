@@ -6,6 +6,7 @@ const request = require('supertest');
 const { Op } = require('sequelize');
 const { Usuario, Rol, Reserva, Pago, AdminActionLog, sequelize } = require('../src/models');
 const app = require('../src/app');
+const { TERMS_VERSION } = require('../src/constants/terms');
 
 // HU-23: an administrator changes the role or the status of an account.
 // Every change is written in the log of admin actions.
@@ -55,7 +56,7 @@ beforeEach(() => {
     jest.spyOn(Usuario, 'findByPk').mockImplementation(async (id, options = {}) => {
         if (id === TARGET_ID) return target;
         if (id === ADMIN_ID) {
-            const session = { id: ADMIN_ID, isActive: true, isPrimaryAdmin: false, passwordVersion: 0, roleId: roleId(sessionRole), role: { name: sessionRole } };
+            const session = { id: ADMIN_ID, isActive: true, isPrimaryAdmin: false, passwordVersion: 0, termsVersion: TERMS_VERSION, roleId: roleId(sessionRole), role: { name: sessionRole } };
             return options.lock && adminNow ? { ...session, ...adminNow } : session;
         }
         return null;
@@ -467,7 +468,7 @@ describe('Two administrators at the same moment (#348)', () => {
         target = account({ id: LOWER_ID });
         Usuario.findByPk.mockImplementation(async (id) => {
             if (id === LOWER_ID) return target;
-            if (id === ADMIN_ID) return { id: ADMIN_ID, isActive: true, passwordVersion: 0, roleId: ADMIN_ROLE_ID, role: { name: 'admin' } };
+            if (id === ADMIN_ID) return { id: ADMIN_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, roleId: ADMIN_ROLE_ID, role: { name: 'admin' } };
             return null;
         });
 
@@ -526,5 +527,31 @@ describe('Searching the admin user list (#304)', () => {
                 ],
             },
         }));
+    });
+});
+
+describe('Email verification in the admin user list (#379)', () => {
+    test('returns false for an unverified account and true for a verified account', async () => {
+        // Arrange
+        jest.spyOn(Usuario, 'findAndCountAll').mockResolvedValue({
+            count: 2,
+            rows: [
+                { id: TARGET_ID, role: { name: 'user' }, emailVerifiedAt: null },
+                { id: ADMIN_ID, role: { name: 'admin' }, emailVerifiedAt: new Date('2026-01-15T12:00:00Z') },
+            ],
+        });
+        jest.spyOn(Reserva, 'findAll').mockResolvedValue([]);
+
+        // Act
+        const res = await request(app)
+            .get('/api/admin/users')
+            .set('Authorization', `Bearer ${adminToken}`);
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.users).toEqual(expect.arrayContaining([
+            expect.objectContaining({ id: TARGET_ID, emailVerified: false }),
+            expect.objectContaining({ id: ADMIN_ID, emailVerified: true }),
+        ]));
     });
 });
