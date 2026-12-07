@@ -83,9 +83,9 @@ describe('The types of a zone with their free spots and rates (AC-08)', () => {
     });
 
     test.each([
-        ['md', '17.5rem', '15rem'],
-        ['sm', '15rem', '17.5rem'],
-    ])('the three columns of the size %s start at %s, where the longest names fit beside their spots and rates (#465)', (size, from, other) => {
+        ['md', '20rem', '17.5rem'],
+        ['sm', '17.5rem', '20rem'],
+    ])('the three columns of the size %s start at %s, where the longest names fit beside their spots and the longest rate (#465)', (size, from, other) => {
         // Act
         render(<ZoneTypeSpots zone={ZONE} size={size} />);
 

@@ -77,7 +77,7 @@ describe('The columns of the types in "Gestión de zonas" (#465)', () => {
         // the box of the table holds the texts for screen readers when it scrolls
         expect(table.closest('.overflow-x-auto')).toHaveClass('relative');
         expect(card.closest('td')).toBeNull();
-        expect(card).toHaveClass('grid', 'grid-cols-[auto_1fr]', '@[15rem]:grid-cols-[auto_auto_auto]', '@[15rem]:justify-start');
+        expect(card).toHaveClass('grid', 'grid-cols-[auto_1fr]', '@[17.5rem]:grid-cols-[auto_auto_auto]', '@[17.5rem]:justify-start');
         expect(card.parentElement).toHaveClass('@container');
         for (const list of [table, card]) {
             expect(list.children).toHaveLength(3);
@@ -89,7 +89,7 @@ describe('The columns of the types in "Gestión de zonas" (#465)', () => {
         }
     });
 
-    test('in the card the rate goes under the name below 15rem, and the panel finds the list (data-type-*)', async () => {
+    test('in the card the rate goes under the name below 17.5rem, and the panel finds the list (data-type-*)', async () => {
         // Arrange
         getAllZones.mockResolvedValue({ data: { zones: [{ ...ZONE, activeReservations: 0, vehicleTypes: ADMIN_TYPES }] } });
 
@@ -101,7 +101,7 @@ describe('The columns of the types in "Gestión de zonas" (#465)', () => {
         const rateOf = (list) => within(list).getByText('$ 2.000/h');
         expect(card).toHaveAttribute('data-type-spots');
         expect(rateOf(card)).toHaveAttribute('data-type-rate');
-        expect(rateOf(card)).toHaveClass('col-span-2', 'pl-5', '@[15rem]:col-span-1', '@[15rem]:pl-0');
+        expect(rateOf(card)).toHaveClass('col-span-2', 'pl-5', '@[17.5rem]:col-span-1', '@[17.5rem]:pl-0');
         expect(table).not.toHaveAttribute('data-type-spots');
         expect(rateOf(table)).not.toHaveAttribute('data-type-rate');
         expect(rateOf(table)).not.toHaveClass('col-span-2');

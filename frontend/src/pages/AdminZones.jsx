@@ -53,15 +53,15 @@ function Availability({ zone }) {
 // type turned off keeps them, and says that it takes no new reservations.
 // #465: in columns, as ZoneTypeSpots, so the spots and the rates line up
 // whatever the name of the type (in a box of 56 px, "Vehículo pesado" went
-// over its spots). In the table the column grows with them. In a card, where
-// the three columns do not fit (below 15rem, as at 320 px), the rate goes
-// under the name; with a bigger text, index.css does it below 26rem
-// (data-type-*).
+// over its spots). In the table the column grows with them. In a card the
+// three columns need 16.6rem with 496 cupos and the longest rate the form
+// takes ($ 99.999.999/h), so below 17.5rem (as at 375 px) the rate goes under
+// the name; with a bigger text, index.css does it below 32rem (data-type-*).
 function ZoneTypes({ zone, inTable = false }) {
     const list = (
         <ul
             data-type-spots={inTable ? undefined : ''}
-            className={`grid gap-x-3 gap-y-1 text-caption ${inTable ? 'grid-cols-[auto_auto_auto] justify-start' : 'grid-cols-[auto_1fr] @[15rem]:grid-cols-[auto_auto_auto] @[15rem]:justify-start'}`}
+            className={`grid gap-x-3 gap-y-1 text-caption ${inTable ? 'grid-cols-[auto_auto_auto] justify-start' : 'grid-cols-[auto_1fr] @[17.5rem]:grid-cols-[auto_auto_auto] @[17.5rem]:justify-start'}`}
         >
             {(zone.vehicleTypes ?? []).map((type) => (
                 <li
@@ -79,7 +79,7 @@ function ZoneTypes({ zone, inTable = false }) {
                     </span>
                     <span
                         data-type-rate={inTable ? undefined : ''}
-                        className={`whitespace-nowrap font-mono ${inTable ? '' : 'col-span-2 pl-5 @[15rem]:col-span-1 @[15rem]:pl-0'}`}
+                        className={`whitespace-nowrap font-mono ${inTable ? '' : 'col-span-2 pl-5 @[17.5rem]:col-span-1 @[17.5rem]:pl-0'}`}
                     >
                         {formatCurrency(type.hourlyRate)}/h
                     </span>

@@ -92,13 +92,13 @@ test('between 1024 and 1087 px, 150 % with more spacing still shows the menu of 
     expect(rule(`${both} [data-header-mobile-nav]`, narrowDesktop)).toEqual({ display: 'block' });
 });
 
-test('with a bigger text or more spacing, the rate of a vehicle type goes under its name below 26rem', () => {
+test('with a bigger text or more spacing, the rate of a vehicle type goes under its name below 32rem, and breaks inside if it does not fit (#465)', () => {
     // Arrange
-    const narrow = '(width < 26rem)';
+    const narrow = '(width < 32rem)';
 
     // Assert
     expect(rule(`${BIGGER} [data-type-spots]`, narrow)).toEqual({ 'grid-template-columns': 'auto 1fr' });
-    expect(rule(`${BIGGER} [data-type-rate]`, narrow)).toEqual({ 'grid-column': 'span 2 / span 2', 'padding-left': '1.25rem', 'text-align': 'left' });
+    expect(rule(`${BIGGER} [data-type-rate]`, narrow)).toEqual({ 'grid-column': 'span 2 / span 2', 'padding-left': '1.25rem', 'text-align': 'left', 'overflow-wrap': 'anywhere' });
 });
 
 test('with a bigger text or more spacing, below 15rem each datum of a vehicle type goes on its own line (#465)', () => {
@@ -106,10 +106,11 @@ test('with a bigger text or more spacing, below 15rem each datum of a vehicle ty
     const narrowest = '(width < 15rem)';
     const containers = css.nodes.filter((node) => node.type === 'atrule' && node.name === 'container').map((node) => node.params);
 
-    // Assert: after the rule of 26rem, so the one column wins below 15rem
-    expect(rule(`${BIGGER} [data-type-spots]`, narrowest)).toEqual({ 'grid-template-columns': '1fr' });
+    // Assert: after the rule of 32rem, so the one column wins below 15rem; the
+    // column never grows with its content
+    expect(rule(`${BIGGER} [data-type-spots]`, narrowest)).toEqual({ 'grid-template-columns': 'minmax(0, 1fr)' });
     expect(rule(`${BIGGER} [data-type-spots] > li > :not(:first-child)`, narrowest)).toEqual({ 'grid-column': 'auto', 'padding-left': '1.25rem', 'text-align': 'left' });
-    expect(containers).toEqual(['(width < 26rem)', narrowest]);
+    expect(containers).toEqual(['(width < 32rem)', narrowest]);
 });
 
 test('with a bigger text or more spacing, the data of a vehicle card take columns of 10em, and the description the whole row (#465)', () => {
