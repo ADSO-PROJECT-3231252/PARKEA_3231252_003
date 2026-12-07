@@ -751,7 +751,10 @@ export default function PayReservation() {
                                         Ahora pagas la primera hora. El resto se cobra al terminar, por cada hora empezada.
                                     </SummaryItem>
                                 )}
-                                <div className="flex items-center justify-between gap-3 pb-3">
+                                {/* #465: flex-wrap, so a long total goes under its label instead of
+                                    out of the box ($ 299.999.997, 3 hours at the longest rate
+                                    the form takes, went 13 px out at 320 px) */}
+                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-3">
                                     <dt className="text-body text-neutral-900">
                                         {isBalance ? 'Saldo a pagar' : reservation.openEnded ? 'Primera hora a pagar' : 'Total a pagar'}
                                     </dt>

@@ -408,5 +408,9 @@ describe('The boxes of the confirmation with a bigger text (#465)', () => {
         expect(total).toHaveTextContent(/^Total a pagar\$\s4\.000$/);
         expect(total).toHaveClass('flex-col', 'sm:flex-row', 'sm:flex-wrap', 'sm:gap-x-3');
         expect(total).not.toHaveClass('sm:gap-3');
+        // and an amount wider than the box breaks inside instead of going out
+        expect(total.lastElementChild).toHaveTextContent(/^\$\s4\.000$/);
+        expect(total.lastElementChild).toHaveClass('min-w-0', 'wrap-anywhere');
+        expect(total.lastElementChild).not.toHaveClass('whitespace-nowrap');
     });
 });

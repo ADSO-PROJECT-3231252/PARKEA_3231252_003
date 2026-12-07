@@ -174,4 +174,14 @@ describe('The vehicle on the payment screen with a bigger text (#465)', () => {
         expect(words).toHaveTextContent(/^ABC12D - Yamaha FZ - Negro$/);
         expect(document.querySelectorAll('[data-whole-words]')).toHaveLength(1);
     });
+
+    test('a long total goes under its label instead of out of its box', async () => {
+        // Act
+        renderPayment({});
+
+        // Assert
+        const total = (await screen.findByText('Total a pagar')).parentElement;
+        expect(total).toHaveClass('flex', 'flex-wrap', 'justify-between', 'gap-x-3', 'gap-y-1');
+        expect(total).not.toHaveClass('gap-3');
+    });
 });

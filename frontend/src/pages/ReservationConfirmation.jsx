@@ -744,7 +744,11 @@ export default function ReservationConfirmation() {
                             <Wallet className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {totalLabel}
                         </span>
-                        <span className="whitespace-nowrap font-mono text-title font-bold text-parkea-700">
+                        {/* #465: min-w-0 and wrap-anywhere, so an amount wider than the
+                            box breaks inside instead of going out: $ 299.999.997 (3 hours
+                            at the longest rate the form takes) went 5 px out at 320 px, and
+                            49 px from 1024 px at 150 % with more spacing */}
+                        <span className="min-w-0 font-mono text-title font-bold text-parkea-700 wrap-anywhere">
                             {formatCurrency(totalAmount)}
                         </span>
                     </div>
