@@ -68,10 +68,12 @@ const FLASH_MESSAGES = {
     stayExtended: 'Pago aprobado. Tu estadía quedó ampliada con la nueva hora de salida.',
 };
 
-// Shared class strings, so the same look is written once.
+// Shared class strings, so the same look is written once. #465: max-w-full,
+// so with a bigger text a small button that does not shrink is never wider than
+// the card ("Ver en el mapa" went 19 px out of it at 320 px)
 const ICON_CIRCLE = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600';
 const OUTLINE_BUTTON_SM =
-    'flex shrink-0 items-center gap-1.5 rounded-md border border-neutral-200 px-3 py-1.5 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600';
+    'flex max-w-full shrink-0 items-center gap-1.5 rounded-md border border-neutral-200 px-3 py-1.5 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600';
 const OUTLINE_ACTION =
     'flex items-center justify-center gap-1.5 rounded-md border border-neutral-200 px-5 py-2 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600 sm:flex-1';
 // Same size as the other actions, in the danger colors of the "Cancelar" button
@@ -583,7 +585,9 @@ export default function ReservationConfirmation() {
                                     )}
                                 </div>
                             </div>
-                            <div className="flex shrink-0 items-center gap-3">
+                            {/* #465: max-w-full, as the exit below: with a bigger text the
+                                spot went up to 67 px out of the card at 320 px */}
+                            <div className="flex max-w-full shrink-0 items-center gap-3">
                                 <span className={ICON_CIRCLE}>
                                     <SquareParking className="h-4 w-4" aria-hidden="true" />
                                 </span>
@@ -604,7 +608,8 @@ export default function ReservationConfirmation() {
                             </span>
                             <div className="min-w-0">
                                 <p className="text-caption text-neutral-600">Vehículo</p>
-                                <p className="break-words text-body font-medium text-neutral-900">
+                                {/* #465: the panel does not split its brand or model with a hyphen */}
+                                <p data-whole-words className="break-words text-body font-medium text-neutral-900">
                                     {plateText(reservation.vehicle)} - {reservation.vehicle.brand} {reservation.vehicle.model} - {reservation.vehicle.color}
                                 </p>
                             </div>
@@ -731,12 +736,19 @@ export default function ReservationConfirmation() {
                         </div>
                     </div>
 
-                    <div className="mt-4 flex flex-col items-start gap-1 rounded-lg bg-parkea-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                    {/* #465: flex-wrap, so with a bigger text the amount goes under its
+                        label when they no longer fit side by side (it went 22 px out of
+                        the box from 1024 px, at 150 % with more spacing) */}
+                    <div className="mt-4 flex flex-col items-start gap-1 rounded-lg bg-parkea-50 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-3">
                         <span className="flex items-center gap-2 text-body font-medium text-parkea-700">
                             <Wallet className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {totalLabel}
                         </span>
-                        <span className="whitespace-nowrap font-mono text-title font-bold text-parkea-700">
+                        {/* #465: min-w-0 and wrap-anywhere, so an amount wider than the
+                            box breaks inside instead of going out: $ 299.999.997 (3 hours
+                            at the longest rate the form takes) went 5 px out at 320 px, and
+                            49 px from 1024 px at 150 % with more spacing */}
+                        <span className="min-w-0 font-mono text-title font-bold text-parkea-700 wrap-anywhere">
                             {formatCurrency(totalAmount)}
                         </span>
                     </div>

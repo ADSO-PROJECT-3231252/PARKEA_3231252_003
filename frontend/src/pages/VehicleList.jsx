@@ -82,7 +82,10 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
             className={`relative rounded-lg border-2 bg-white p-6 pt-8 ${vehicle.isDefault ? 'border-parkea-600' : 'border-neutral-200'
                 }`}
         >
-            <div className="absolute -top-3 left-4">
+            {/* #465: on the top border of the card. With the options of the
+                accessibility panel index.css puts it in the flow, so that in
+                two or three lines it pushes the data down (data-vehicle-tag) */}
+            <div data-vehicle-tag className="absolute -top-3 left-4">
                 {vehicle.isDefault ? (
                     <span
                         id={`default-badge-${vehicle.id}`}
@@ -107,9 +110,13 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
             </div>
 
             <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[auto_1fr_auto] lg:items-center">
+                {/* #465: below 360 px the card has 197 px inside: the plate
+                    (128 px), the gap and a circle of 64 px went 7 px out of
+                    it, so the circle is 56 px there, and the buttons have less
+                    padding so "Eliminar" fits */}
                 <div className="flex items-center gap-3">
                     {isBicycle(vehicle) ? <FrameReference frameSerial={vehicle.frameSerial} /> : <LicensePlate plate={vehicle.plate} />}
-                    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600 min-[22.5rem]:h-16 min-[22.5rem]:w-16">
                         <VehicleTypeIcon type={vehicle.vehicleType} className="h-7 w-7" />
                     </span>
                 </div>
@@ -120,25 +127,34 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
                     broke in the middle of the word. From 360 px two columns
                     fit them (a name with a hyphen, like Harley-Davidson, breaks
                     at its hyphen). */}
-                <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-2 min-[22.5rem]:grid-cols-2 lg:grid-cols-[130px_140px_minmax(0,1fr)]">
-                    <div className="min-w-0 wrap-anywhere lg:col-start-1 lg:row-start-1">
+                {/* #465: with the options of the accessibility panel, index.css
+                    gives these data and the buttons more room (data-vehicle-*),
+                    and does not split their words with a hyphen (data-whole-words) */}
+                <div
+                    data-vehicle-details
+                    className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-2 min-[22.5rem]:grid-cols-2 lg:grid-cols-[130px_140px_minmax(0,1fr)]"
+                >
+                    <div data-whole-words className="min-w-0 wrap-anywhere lg:col-start-1 lg:row-start-1">
                         <p className="text-caption text-neutral-600">Marca</p>
                         <p className="text-body font-medium text-neutral-900">{vehicle.brand}</p>
                     </div>
-                    <div className="min-w-0 wrap-anywhere lg:col-start-2 lg:row-start-1">
+                    <div data-whole-words className="min-w-0 wrap-anywhere lg:col-start-2 lg:row-start-1">
                         <p className="text-caption text-neutral-600">Modelo</p>
                         <p className="text-body font-medium text-neutral-900">{vehicle.model}</p>
                     </div>
-                    <div className="min-w-0 wrap-anywhere lg:col-start-1 lg:row-start-2">
+                    <div data-whole-words className="min-w-0 wrap-anywhere lg:col-start-1 lg:row-start-2">
                         <p className="text-caption text-neutral-600">Color</p>
                         <p className="text-body font-medium text-neutral-900">{vehicle.color}</p>
                     </div>
-                    <div className="min-w-0 wrap-anywhere lg:col-start-2 lg:row-start-2">
+                    <div data-whole-words className="min-w-0 wrap-anywhere lg:col-start-2 lg:row-start-2">
                         <p className="text-caption text-neutral-600">Tipo</p>
                         <p className="text-body font-medium text-neutral-900">{typeLabel}</p>
                     </div>
                     {vehicle.visualDescription && (
-                        <div className="min-w-0 min-[22.5rem]:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-span-2 lg:row-start-1">
+                        <div
+                            data-vehicle-description
+                            className="min-w-0 min-[22.5rem]:col-span-2 lg:col-span-1 lg:col-start-3 lg:row-span-2 lg:row-start-1"
+                        >
                             <p className="text-caption text-neutral-600">Descripción visual</p>
                             <p className="text-body font-medium break-words text-neutral-900">
                                 {vehicle.visualDescription}
@@ -147,12 +163,12 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
                     )}
                 </div>
 
-                <div className="flex shrink-0 gap-2 lg:flex-col">
+                <div data-vehicle-actions className="flex shrink-0 gap-2 lg:flex-col">
                     <button
                         type="button"
                         onClick={() => onEdit(vehicle.id)}
                         aria-label={`Editar ${vehicleDescription}`}
-                        className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-200 px-4 py-1.5 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600 lg:flex-none"
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-neutral-200 px-3 py-1.5 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600 min-[22.5rem]:px-4 lg:flex-none"
                     >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                         Editar
@@ -161,7 +177,7 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
                         type="button"
                         onClick={() => onDelete(vehicle)}
                         aria-label={`Eliminar ${vehicleDescription}`}
-                        className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-danger px-4 py-1.5 text-label text-danger transition-colors hover:bg-danger-soft lg:flex-none"
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-danger px-3 py-1.5 text-label text-danger transition-colors hover:bg-danger-soft min-[22.5rem]:px-4 lg:flex-none"
                     >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Eliminar
@@ -485,12 +501,14 @@ export default function VehicleList() {
                 variant="danger"
                 title="Eliminar vehículo"
                 message={
-                    deleteTarget
-                        ? `¿Estás seguro de que deseas eliminar tu ` +
-                        `${deleteTarget.brand} ${deleteTarget.model} ` +
-                        `(${vehicleIdText(deleteTarget)})? Esta acción no ` +
-                        `se puede deshacer.`
-                        : ''
+                    deleteTarget ? (
+                        <>
+                            ¿Estás seguro de que deseas eliminar tu{' '}
+                            {/* #465: the panel does not split the brand or the model with a hyphen */}
+                            <span data-whole-words>{`${deleteTarget.brand} ${deleteTarget.model}`}</span>{' '}
+                            ({vehicleIdText(deleteTarget)})? Esta acción no se puede deshacer.
+                        </>
+                    ) : ''
                 }
                 confirmLabel="Confirmar"
                 cancelLabel="Cancelar"

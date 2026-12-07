@@ -338,7 +338,8 @@ focus:ring-2 focus:ring-parkea-600 ${errors.frameSerial ? 'border-danger' : 'bor
                         </FieldRow>
                     )}
                     <LockedValue icon={Tag} id="brand" label="Marca" note={LOCKED_NOTE}>
-                        {brand}
+                        {/* #465: the panel does not split the brand with a hyphen */}
+                        <span data-whole-words>{brand}</span>
                     </LockedValue>
                     <FieldRow icon={Layers}>
                         <label htmlFor="model" className="block text-label text-neutral-700">

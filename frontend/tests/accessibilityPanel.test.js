@@ -62,6 +62,17 @@ describe('the button', () => {
         expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+
+    test('shows the person figure of universal access, not the wheelchair (#465)', () => {
+        // Act
+        render(<AccessibilityPanel />);
+
+        // Assert: one icon, lucide PersonStanding, the size of before
+        const icons = screen.getByRole('button', { name: 'Accesibilidad' }).querySelectorAll('svg');
+        expect(icons).toHaveLength(1);
+        expect(icons[0]).toHaveClass('lucide-person-standing', 'h-6', 'w-6');
+        expect(icons[0]).not.toHaveClass('lucide-accessibility');
+    });
 });
 
 describe('the panel', () => {

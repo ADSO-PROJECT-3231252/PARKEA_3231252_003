@@ -261,8 +261,12 @@ export default function Profile() {
                 </p>
 
                 <form onSubmit={handleSaveAll} noValidate>
+                    {/* #465: minmax(0, 1fr), so a long email never widens its column. With
+                        a bigger text from 1024 px the panel keeps whole words, and a 1fr
+                        column grew to the whole email: the box went up to 302 px out of
+                        the card and the page scrolled sideways */}
                     <div className="bg-white rounded-lg shadow-sm border border-neutral-200 p-6 mb-6 grid grid-cols-1
-                        md:grid-cols-[auto_1fr_1fr] gap-6">
+                        md:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] gap-6">
 
                         <div className="flex flex-col items-center text-center md:w-40">
                             <div className="w-20 h-20 rounded-full bg-parkea-600 text-white flex items-center

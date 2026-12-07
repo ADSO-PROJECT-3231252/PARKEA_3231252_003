@@ -372,3 +372,45 @@ describe('The vehicle of the confirmation (#428)', () => {
         expect(await screen.findByText('ABC123 - Mazda 2 - Gris')).toBeInTheDocument();
     });
 });
+
+// #465: with a bigger text, the panel does not split the brand or the model
+// of the vehicle with a hyphen
+describe('The vehicle of the confirmation with a bigger text (#465)', () => {
+    test('the line of the vehicle keeps its words whole', async () => {
+        // Arrange
+        answer({ vehicle: { id: 'vehicle-2', plate: null, vehicleType: 'bicycle', frameSerial: null, brand: 'GW', model: 'Zeus', color: 'Negro' } });
+
+        // Act
+        renderScreen();
+
+        // Assert
+        const vehicle = await screen.findByText('Sin placa - GW Zeus - Negro');
+        expect(vehicle).toHaveAttribute('data-whole-words');
+        expect(document.querySelectorAll('[data-whole-words]')).toHaveLength(1);
+    });
+});
+
+// #465: with a bigger text, the boxes of the confirmation stay inside the card
+describe('The boxes of the confirmation with a bigger text (#465)', () => {
+    test('the spot and the small buttons are never wider than the card, and the total goes under its label when they do not fit', async () => {
+        // Arrange
+        answer();
+
+        // Act
+        renderScreen();
+
+        // Assert
+        const spot = (await screen.findAllByText('Cupo asignado'))[0].closest('.flex');
+        expect(spot).toHaveClass('flex', 'max-w-full', 'shrink-0');
+        expect(screen.getByRole('link', { name: /Ver en el mapa/ })).toHaveClass('max-w-full', 'shrink-0');
+        expect(screen.getByRole('button', { name: /Copiar/ })).toHaveClass('max-w-full', 'shrink-0');
+        const total = screen.getByText('Total a pagar').parentElement;
+        expect(total).toHaveTextContent(/^Total a pagar\$\s4\.000$/);
+        expect(total).toHaveClass('flex-col', 'sm:flex-row', 'sm:flex-wrap', 'sm:gap-x-3');
+        expect(total).not.toHaveClass('sm:gap-3');
+        // and an amount wider than the box breaks inside instead of going out
+        expect(total.lastElementChild).toHaveTextContent(/^\$\s4\.000$/);
+        expect(total.lastElementChild).toHaveClass('min-w-0', 'wrap-anywhere');
+        expect(total.lastElementChild).not.toHaveClass('whitespace-nowrap');
+    });
+});

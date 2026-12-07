@@ -70,3 +70,22 @@ describe('An account with open reservations in "Usuarios" (#348)', () => {
         expect(screen.queryByText(/correctamente|Se actualizó el rol/)).not.toBeInTheDocument();
     });
 });
+
+// #465: on a phone the data of a user are in two columns. At 320 px each one
+// had 100 px, and the role "Administrador" went 7 px out of its column
+describe('The card of a user on a phone (#465)', () => {
+    test('its data use one column below 360 px, and two from there', async () => {
+        // Arrange
+        getUsers.mockResolvedValue({ data: { users: [{ ...LAURA, role: 'admin' }], pagination: { total: 1, totalPages: 1 }, summary: { total: 1, active: 1, inactive: 0, admins: 1 } } });
+
+        // Act
+        renderScreen();
+
+        // Assert: the one of the card, not the header of the table
+        const data = (await screen.findAllByText('N.º de reservas')).map((term) => term.closest('dl')).filter(Boolean);
+        expect(data).toHaveLength(1);
+        expect(data[0]).toHaveClass('grid', 'grid-cols-1', 'min-[22.5rem]:grid-cols-2');
+        expect(data[0]).not.toHaveClass('grid-cols-2');
+        expect(within(data[0]).getByText('Administrador')).toBeInTheDocument();
+    });
+});

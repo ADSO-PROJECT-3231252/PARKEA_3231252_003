@@ -122,6 +122,8 @@ describe('A bicycle in "Mis vehículos" (#428)', () => {
         await user.click(screen.getByRole('button', { name: new RegExp(`^Eliminar ${vehicle.brand}`) }));
 
         // Assert
-        expect(within(screen.getByRole('alertdialog')).getByText(message)).toBeInTheDocument();
+        // #465: the brand and the model are an element of their own, so the
+        // sentence is checked as a screen reader hears it
+        expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(message);
     });
 });
