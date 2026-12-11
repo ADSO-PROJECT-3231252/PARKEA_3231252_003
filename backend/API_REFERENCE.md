@@ -192,10 +192,10 @@ Volkswagen when "VW" is typed. Two of the brands of the answer:
 |---|---|---|---|
 | GET | `/zones` | Public | List active zones only (HU-09), the ones with the largest share of free spots first. Every zone has `open24h` and its `schedule` (HU-29, see below), its `vehicleTypes` (HU-31, see below), and `totalSlots` and `availableSlots`: all its spots and the ones free now, of the types it accepts (#373, see below) |
 | GET | `/zones/all` | Admin, zone admin | List every zone, active and inactive (HU-19); a zone admin gets only their zones, or an empty list (HU-32). Each one also has `activeReservations` (its `Pending` and `Active` reservations) and `spotsInUse` (#373: the spots with a `Pending` or `Active` reservation from now on), and its `vehicleTypes` as the administrator sees them: the ones turned off too, with the counts of each type (HU-31, see below). This is where the edit screen gets them |
-| GET | `/zones/:id` | Public | Single zone detail, with the types it accepts. Not filtered by active status, so admins can reach a deactivated zone to edit/reactivate it |
+| GET | `/zones/:id` | Public | Single zone detail, with the types it accepts and its `contactPhone` (HU-33, `null` without one; `GET /zones` sends it too). Not filtered by active status, so admins can reach a deactivated zone to edit/reactivate it |
 | GET | `/zones/:id/availability` | Public | How many spots of one vehicle type of the zone are free for some hours (#375, HU-31): `?vehicleType=&startTime=&endTime=`, or `?vehicleType=&startTime=&openEnded=true` for an open stay. Same checks and rules as `POST /reservations` (see below) |
-| POST | `/zones` | Admin | Create a zone with its vehicle types, auto-generates the parking spots of each type (HU-20, HU-31). Requires valid coordinates inside Colombia (`COORDINATES_OUTSIDE_COLOMBIA` otherwise), its `vehicleTypes` (see below) and its opening hours (HU-29): `open24h: true`, or `open24h: false` with a `schedule`. The name must not belong to another zone, without telling capitals or accents apart: 409 `ZONE_NAME_TAKEN`, also when two admins save the same name at the same time (#304, unique index `zones_name_unique`) |
-| PUT | `/zones/:id` | Admin, zone admin | Edit a zone and its vehicle types (a zone admin: see below); adjusts the spots of each type whose capacity changes (HU-21, HU-31). Same rules as creation, opening hours included. New hours apply to new reservations and extensions; existing reservations keep their times (HU-29). Lowering the spots of a type disables only spots of that type with no `Pending` or `Active` reservation from now on, the highest numbers first; below the spots of the type in use it answers 400 `CAPACITY_BELOW_IN_USE` with `vehicleType` and `spotsInUse` (#373). A type left out of the list is turned off (see below) |
+| POST | `/zones` | Admin | Create a zone with its vehicle types, auto-generates the parking spots of each type (HU-20, HU-31). Requires valid coordinates inside Colombia (`COORDINATES_OUTSIDE_COLOMBIA` otherwise), its `vehicleTypes` (see below) and its opening hours (HU-29): `open24h: true`, or `open24h: false` with a `schedule`. `contactPhone` is optional (HU-33): the phone of the parking lot, a mobile of 10 digits starting with 3, or `null`; another value answers 400 `VALIDATION_ERROR` with the field. The name must not belong to another zone, without telling capitals or accents apart: 409 `ZONE_NAME_TAKEN`, also when two admins save the same name at the same time (#304, unique index `zones_name_unique`) |
+| PUT | `/zones/:id` | Admin, zone admin | Edit a zone and its vehicle types (a zone admin: see below); adjusts the spots of each type whose capacity changes (HU-21, HU-31). Same rules as creation, opening hours included. New hours apply to new reservations and extensions; existing reservations keep their times (HU-29). `contactPhone` (HU-33) changes only when it comes in the body (`null` removes it), also from a zone admin. Lowering the spots of a type disables only spots of that type with no `Pending` or `Active` reservation from now on, the highest numbers first; below the spots of the type in use it answers 400 `CAPACITY_BELOW_IN_USE` with `vehicleType` and `spotsInUse` (#373). A type left out of the list is turned off (see below) |
 | PATCH | `/zones/:id/toggle` | Admin, zone admin | Activate/deactivate a zone (HU-19). The body says the state wanted, `{ "isActive": true }` or `false` (#304): repeating it changes nothing, so two admins who deactivate it at the same time both leave it inactive. Without a real boolean it answers 400 `VALIDATION_ERROR` |
 
 ### Zone administrators (HU-32)
@@ -354,6 +354,28 @@ reservation. It needs no session.
   later, or the closing time of the zone that day.
 - It only informs. It holds nothing, so the reservation still decides when
   it is sent (409 `NO_SPOTS_AVAILABLE` if the room was taken meanwhile).
+
+## Parking requests (HU-33)
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| POST | `/zone-requests` | User (a zone admin too) | Ask to register a parking lot. 201 with the `request` |
+| GET | `/zone-requests/mine` | User (a zone admin too) | My requests, newest first, each with its `status` and its `rejectionReason` |
+| GET | `/admin/zone-requests?status=&page=&limit=` | Admin | The requests, newest first (at most 100 per page), each with `user` (`{ id, fullName, email, phone }`), and `total` and `pendingCount`. `status` is `Pending`, `Approved` or `Rejected`; another value is left out |
+| POST | `/admin/zone-requests/:id/approve` | Admin | Approve it: creates the zone |
+| POST | `/admin/zone-requests/:id/reject` | Admin | Reject it with `{ reason }`, 20 to 500 characters (400 `VALIDATION_ERROR` otherwise) |
+
+The body of a request is the one of `POST /zones` (`name`, `address`, `latitude`, `longitude`, `vehicleTypes`, `open24h`, `schedule`, with the same rules and errors), plus:
+
+| Field | Rule |
+|---|---|
+| `contactPhone` | Optional: the phone of the parking lot, a mobile of 10 digits starting with 3, or `null` or empty |
+| `nit` | Optional: the NIT or RUT with its check digit (DIAN), with or without dots, spaces and the hyphen before the check digit. Kept as `900123456-8` |
+| `description` | Required, at most 500 characters |
+
+A wrong `contactPhone` or `nit`, a missing or long `description`, or an offensive word in the name or the description (#281) answer 400 `VALIDATION_ERROR`, with every field in `errors`. A name of a zone that exists answers 409 `ZONE_NAME_TAKEN`. An account has at most one `Pending` request: another one answers 409 `ZONE_REQUEST_PENDING`, also when two are sent at the same moment (the account is locked first, and a unique index keeps it). After a rejection a new one can be sent. Each account can send 10 every hour; then 429 `TOO_MANY_REQUESTS`.
+
+Approving does, in one transaction: the zone with its vehicle types, spots, opening hours and phone; the account as its administrator (`zone_admins`, with the super admin in `added_by`); the role `user` becomes `zone_admin` (a zone admin keeps it and gets one more zone); the request `Approved` with its `zoneId`; and `request_approved` in the change log. The vehicles, reservations and sessions of the person are not touched. If one step fails, nothing changes. Rejecting saves the reason and logs `request_rejected`. Both lock the two accounts (in the order of their id, like `PATCH /admin/users/:id/role`) and then the request, so two answers at the same moment give one, and the other answers 409 `ZONE_REQUEST_ALREADY_REVIEWED`. Other answers: 404 `ZONE_REQUEST_NOT_FOUND`, 409 `ZONE_REQUEST_ACCOUNT_DEACTIVATED` (the account of the request is deactivated: it cannot be approved), and 409 `ZONE_NAME_TAKEN` if a zone took the name after the request. After the answer, an email tells the person: the approval with a link to the administrator login, the rejection with the reason and a link to `/parking-request`. An email that fails only goes to the server log.
 
 ## Reservations
 
