@@ -140,13 +140,17 @@ export default function Header() {
                     {user && !isAdminSession ? (
                         <img src={logo} alt="PARKEA" className="h-10 w-auto sm:h-15" />
                     ) : (
-                        <>
-                            {/* HU-02 and HU-04 AC-08: below 400px the full logo leaves no room
-                                for the visitor actions or the administrator badge, so only
-                                the mark is shown there. */}
-                            <img src={logoMark} alt="PARKEA" className="h-10 w-10 min-[400px]:hidden" />
-                            <img src={logo} alt="PARKEA" className="hidden h-10 w-auto min-[400px]:block sm:h-15" />
-                        </>
+                        // HU-02 and HU-04 AC-08: below 400px the full logo leaves no room
+                        // for the visitor actions or the administrator badge, so only
+                        // the mark is shown there. #507: one <picture>, so the browser
+                        // downloads only the logo it shows (hiding an <img> with CSS
+                        // does not stop its download), as DecorativeImage does (#337).
+                        // The picture has display: contents and the source is hidden,
+                        // so the img keeps its place in the flex link.
+                        <picture className="contents">
+                            <source media="(min-width: 400px)" srcSet={logo} className="hidden" />
+                            <img src={logoMark} alt="PARKEA" className="h-10 w-10 min-[400px]:w-auto sm:h-15" />
+                        </picture>
                     )}
                 </NavLink>
 
