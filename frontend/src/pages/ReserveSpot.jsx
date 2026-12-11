@@ -336,7 +336,9 @@ export default function ReserveSpot() {
         durationLabel = formatDuration(startDateTime, endDateTime);
         const totalMinutes = Math.round((endDateTime - startDateTime) / 60000);
         hoursDecimal = totalMinutes / 60;
-        hoursLabel = Number.isInteger(hoursDecimal) ? String(hoursDecimal) : hoursDecimal.toFixed(1);
+        hoursLabel = Number.isInteger(hoursDecimal)
+            ? `${hoursDecimal} ${hoursDecimal === 1 ? 'hora' : 'horas'}`
+            : durationLabel;
     }
 
     // HU-27 AC-03: an open stay shows its summary as soon as the entry is set;
@@ -902,7 +904,7 @@ export default function ReserveSpot() {
                                                 <p className="text-caption text-neutral-600">Costo total estimado</p>
                                                 <p className="font-mono text-body font-medium text-neutral-900">{formatCurrency(estimatedCost)}</p>
                                                 <p className="text-caption text-neutral-600">
-                                                    (Tarifa: {formatCurrency(hourlyRate)} x {hoursLabel} {hoursLabel === '1' ? 'hora' : 'horas'})
+                                                    (Tarifa: {formatCurrency(hourlyRate)} x {hoursLabel})
                                                 </p>
                                             </>
                                         )}
