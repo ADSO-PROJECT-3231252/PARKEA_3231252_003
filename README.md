@@ -142,7 +142,7 @@ PARKEA_3231252_003/
 │   │   ├── 📁 jobs/          # Background jobs (reservation expiration and finalization)
 │   │   ├── 📁 middlewares/   # Auth, attempt limits (rateLimit.js) and express-validator rules (*.validator.js)
 │   │   ├── 📁 migrations/    # 41 Sequelize migrations: they create the database
-│   │   ├── 📁 models/        # Sequelize models (12 tables)
+│   │   ├── 📁 models/        # Sequelize models (13 tables)
 │   │   ├── 📁 routes/        # API route definitions
 │   │   ├── 📁 seeders/       # Demo data: roles, zones and the primary administrator
 │   │   ├── 📁 services/      # Rules shared by controllers (availability.js: the free spots of a zone for some hours)
@@ -181,7 +181,7 @@ PARKEA_3231252_003/
 │   └── vite.config.js
 │
 ├── 📁 database/
-│   ├── schema.sql            # Readable reference of the database design (12 tables)
+│   ├── schema.sql            # Readable reference of the database design (13 tables)
 │   └── README.md
 │
 ├── 📁 docs/
@@ -262,8 +262,8 @@ npx sequelize-cli db:migrate
 npx sequelize-cli db:seed:all
 ```
 
-> The 41 migrations create the 12 tables: roles, users, vehicles, zones, zone_schedules, zone_vehicle_types, parking_spots, reservations, payments, password_reset_tokens, email_verification_tokens and admin_action_logs.
-> The seeders add the `admin` and `user` roles, 4 demo zones open 24 hours with their vehicle types and their parking spots, and the primary administrator, already verified, which accepts the terms the first time it signs in (#376). It gets the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true` (the value of `.env.example`), it is the demo administrator `admin@parkea.com`, whose password the repository does not keep: demo mode is for the PARKEA team, who knows it, and anyone else sets the two values. With neither, the seeders stop and create no administrator (see Environment Variables).
+> The 45 migrations create the 13 tables: roles, users, vehicles, zones, zone_schedules, zone_vehicle_types, parking_spots, reservations, payments, password_reset_tokens, email_verification_tokens, admin_action_logs and zone_admins.
+> The seeders add the `admin`, `user` and `zone_admin` roles, 4 demo zones open 24 hours with their vehicle types and their parking spots, and the primary administrator, already verified, which accepts the terms the first time it signs in (#376). It gets the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true` (the value of `.env.example`), it is the demo administrator `admin@parkea.com`, whose password the repository does not keep: demo mode is for the PARKEA team, who knows it, and anyone else sets the two values. Demo mode also adds the demo zone administrator `zona@parkea.com`, of the zone Centro, with the same password (HU-32). With neither, the seeders stop and create no administrator (see Environment Variables).
 > A new account accepts the terms with the checkbox of the sign-up, and must confirm its email before signing in. On your computer the email arrives in your Mailtrap inbox, so fill in the `MAILTRAP_*` variables (see Environment Variables).
 
 6. Start the development server:
@@ -360,7 +360,7 @@ SEED_DEMO_ADMIN=true
 | `MAILTRAP_*` | SMTP account for the verification and password recovery emails. On your computer, the Mailtrap sandbox: without it a new account cannot be confirmed. The published site uses Resend with the same names (see [docs/deployment.md](docs/deployment.md)) |
 | `MAIL_FROM` | Sender of the emails. Leave it empty on your computer; the published site uses `no-reply@parkeaweb.me` |
 | `PRIMARY_ADMIN_EMAIL` / `PRIMARY_ADMIN_PASSWORD` | Email and password of the primary administrator that the seeders create on a new database. Set both or neither. The password needs 8 to 20 characters, an uppercase letter, a number and a special character. Write it between single quotes, as in `.env.example`: without them, dotenv cuts it at a `#`, and it cannot have a single quote itself |
-| `SEED_DEMO_ADMIN` | With `true` and both values above empty, the seeders create the demo administrator `admin@parkea.com`, only on a database of your computer (`localhost`, `127.0.0.1` or `::1`). It is for the PARKEA team, who knows its password: anyone else sets the two values above |
+| `SEED_DEMO_ADMIN` | With `true` and both values above empty, the seeders create the demo administrator `admin@parkea.com`, only on a database of your computer (`localhost`, `127.0.0.1` or `::1`). With `true` they also create the demo zone administrator `zona@parkea.com`, of the zone Centro, with the same password (HU-32). It is for the PARKEA team, who knows its password: anyone else sets the two values above |
 
 > If the MySQL password has special characters, encode them in `DATABASE_URL` (for example `$` → `%24`, `@` → `%40`).
 
