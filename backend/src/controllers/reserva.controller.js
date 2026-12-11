@@ -454,7 +454,8 @@ async function cancelar(req, res, next) {
         // #316: a Pending reservation was not paid, so it can be cancelled
         // while it waits for its payment, even after its entry time. A paid
         // one (Active) only before its entry time.
-        const yaEmpezo = new Date(reserva.startTime) <= new Date();
+        const ahora = new Date();
+        const yaEmpezo = new Date(reserva.startTime) <= ahora;
         if (reserva.status === 'Active' && yaEmpezo) {
             await t.rollback();
             return res.status(409).json({ code: ErrorCodes.RESERVATION_ALREADY_STARTED, message: 'This reservation has already started and cannot be cancelled' });
@@ -463,13 +464,14 @@ async function cancelar(req, res, next) {
         // #373: a Cancelled reservation no longer holds its spot, so its
         // hours are free again with this change alone: no spot or counter of
         // the zone is changed
-        await reserva.update({ status: 'Cancelled' }, { transaction: t });
+        // #391: the moment of the cancellation and of its refunds
+        await reserva.update({ status: 'Cancelled', cancelledAt: ahora }, { transaction: t });
         // Before the entry, what was paid is refunded: the initial payment and
         // any extension paid in advance (HU-27 AC-14, HU-28). A balance only
         // exists after the stay ends, so there is none here.
         const reembolsables = reserva.payments.filter((p) => ['initial', 'extension'].includes(p.type) && p.paymentStatus === 'Paid');
         for (const pago of reembolsables) {
-            await pago.update({ paymentStatus: 'Refunded' }, { transaction: t });
+            await pago.update({ paymentStatus: 'Refunded', refundedAt: ahora }, { transaction: t });
         }
         await t.commit();
         return res.status(200).json({ message: 'Reservation cancelled successfully' });

@@ -134,7 +134,7 @@ describe('When a reservation can be cancelled (HU-16)', () => {
 
         // Assert
         expect(res.status).toBe(200);
-        expect(reserva.update).toHaveBeenCalledWith({ status: 'Cancelled' }, { transaction });
+        expect(reserva.update).toHaveBeenCalledWith({ status: 'Cancelled', cancelledAt: NOW }, { transaction });
     });
 
     test.each([
@@ -149,7 +149,7 @@ describe('When a reservation can be cancelled (HU-16)', () => {
 
         // Assert
         expect(res.status).toBe(200);
-        expect(reserva.update).toHaveBeenCalledWith({ status: 'Cancelled' }, { transaction });
+        expect(reserva.update).toHaveBeenCalledWith({ status: 'Cancelled', cancelledAt: NOW }, { transaction });
         expect(transaction.commit).toHaveBeenCalled();
     });
 });
@@ -217,7 +217,7 @@ describe('When the 15 minutes to pay end (#347)', () => {
 
         // Assert
         expect(res.status).toBe(200);
-        expect(reserva.update).toHaveBeenCalledWith({ status: 'Cancelled' }, { transaction });
+        expect(reserva.update).toHaveBeenCalledWith({ status: 'Cancelled', cancelledAt: NOW }, { transaction });
         expect(transaction.commit).toHaveBeenCalled();
     });
 
@@ -231,7 +231,7 @@ describe('When the 15 minutes to pay end (#347)', () => {
 
         // Assert
         expect(res.status).toBe(200);
-        expect(reserva.update).toHaveBeenCalledWith({ status: 'Cancelled' }, { transaction });
+        expect(reserva.update).toHaveBeenCalledWith({ status: 'Cancelled', cancelledAt: NOW }, { transaction });
     });
 });
 
@@ -245,7 +245,7 @@ describe('Cancelling a reservation (HU-16)', () => {
 
         // Assert: no spot and no zone change, and none is locked
         expect(res.status).toBe(200);
-        expect(reserva.update).toHaveBeenCalledWith({ status: 'Cancelled' }, { transaction });
+        expect(reserva.update).toHaveBeenCalledWith({ status: 'Cancelled', cancelledAt: NOW }, { transaction });
         expect(ParkingSpot.findByPk).not.toHaveBeenCalled();
         expect(Zona.findByPk).not.toHaveBeenCalled();
         expect(transaction.commit).toHaveBeenCalled();
@@ -262,8 +262,8 @@ describe('Cancelling a reservation (HU-16)', () => {
         await cancel();
 
         // Assert
-        expect(initial.update).toHaveBeenCalledWith({ paymentStatus: 'Refunded' }, { transaction });
-        expect(extension.update).toHaveBeenCalledWith({ paymentStatus: 'Refunded' }, { transaction });
+        expect(initial.update).toHaveBeenCalledWith({ paymentStatus: 'Refunded', refundedAt: NOW }, { transaction });
+        expect(extension.update).toHaveBeenCalledWith({ paymentStatus: 'Refunded', refundedAt: NOW }, { transaction });
     });
 
     test('a payment that was not approved is not refunded', async () => {
@@ -276,5 +276,40 @@ describe('Cancelling a reservation (HU-16)', () => {
 
         // Assert
         expect(notApproved.update).not.toHaveBeenCalled();
+    });
+});
+
+describe('The dates of a cancellation (#391)', () => {
+    test('the reservation and each refunded payment save the same moment, the one of the request', async () => {
+        // Arrange: a paid reservation with an extension paid in advance, and
+        // a balance that was never approved
+        const initial = payment('initial', 'Paid');
+        const extension = payment('extension', 'Paid');
+        const notApproved = payment('extension', 'Pending');
+        const reserva = arrange(reservation({ payments: [initial, extension, notApproved] }));
+
+        // Act
+        const res = await cancel();
+
+        // Assert: one moment for all of them, inside the same transaction
+        expect(res.status).toBe(200);
+        expect(reserva.update.mock.calls[0][0].cancelledAt).toEqual(NOW);
+        expect(initial.update.mock.calls[0][0].refundedAt).toEqual(NOW);
+        expect(extension.update.mock.calls[0][0].refundedAt).toEqual(NOW);
+        expect(notApproved.update).not.toHaveBeenCalled();
+    });
+
+    test('a cancellation that is refused saves no date', async () => {
+        // Arrange: a paid reservation that already started (#316)
+        const initial = payment('initial', 'Paid');
+        const reserva = arrange(reservation({ startTime: colombia('07:00'), payments: [initial] }));
+
+        // Act
+        const res = await cancel();
+
+        // Assert
+        expect(res.status).toBe(409);
+        expect(reserva.update).not.toHaveBeenCalled();
+        expect(initial.update).not.toHaveBeenCalled();
     });
 });
