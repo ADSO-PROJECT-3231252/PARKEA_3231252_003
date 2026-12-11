@@ -77,6 +77,35 @@ describe('Sending a request (HU-33 AC-01 to AC-04)', () => {
         expect(mias.body.requests.map((r) => [r.id, r.status])).toEqual([[res.body.request.id, 'Pending']]);
     });
 
+    test('the description is kept without the spaces around it', async () => {
+        // Act
+        const res = await enviar(await createUser(), solicitud({ description: '  Cubierto y con cámaras.  ' }));
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(res.body.request.description).toBe('Cubierto y con cámaras.');
+        expect((await ZoneRequest.findByPk(res.body.request.id)).description).toBe('Cubierto y con cámaras.');
+    });
+
+    test('an account can send 30 every hour; the 31st answers 429, also after errors', async () => {
+        // Arrange: one request, and 29 that answer 409 because it is Pending
+        const cuenta = await createUser();
+        const respuestas = [];
+        for (let i = 0; i < 30; i++) {
+            respuestas.push((await enviar(cuenta, solicitud())).status);
+        }
+
+        // Act
+        const otra = await enviar(cuenta, solicitud());
+        const deOtraCuenta = await enviar(await createUser(), solicitud());
+
+        // Assert
+        expect(respuestas).toEqual([201, ...Array(29).fill(409)]);
+        expect(otra.status).toBe(429);
+        expect(otra.body.code).toBe('TOO_MANY_REQUESTS');
+        expect(deOtraCuenta.status).toBe(201);
+    });
+
     test('without phone and NIT they are kept empty', async () => {
         // Act
         const res = await enviar(await createUser(), solicitud({ contactPhone: '', nit: null }));
@@ -453,6 +482,39 @@ describe('Rejecting a request (HU-33 AC-07 and AC-08)', () => {
 });
 
 describe('The phone of a zone (HU-33 AC-09)', () => {
+    const NUEVA = (cambios) => ({
+        name: `Zona ${unique()}`, address: 'Calle 3 # 4-5', latitude: 4.81, longitude: -75.69, open24h: true,
+        vehicleTypes: [{ vehicleType: 'car', totalSlots: 2, hourlyRate: 2000 }], ...cambios,
+    });
+    const crear = async (body) => request(app).post('/api/zones').set(bearer(await adminToken())).send(body);
+
+    test('POST /zones saves a valid phone, and without one it is null', async () => {
+        // Act
+        const con = await crear(NUEVA({ contactPhone: '3205556677' }));
+        const sin = await crear(NUEVA());
+
+        // Assert
+        expect([con.status, con.body.zone.contactPhone]).toEqual([201, '3205556677']);
+        expect((await Zona.findByPk(con.body.zone.id)).contactPhone).toBe('3205556677');
+        expect([sin.status, sin.body.zone.contactPhone]).toEqual([201, null]);
+    });
+
+    test('POST /zones with a landline answers 400 with the field, and creates nothing', async () => {
+        // Arrange
+        const body = NUEVA({ contactPhone: '6012345678' });
+
+        // Act
+        const res = await crear(body);
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({
+            code: 'VALIDATION_ERROR',
+            errors: [{ path: 'contactPhone', msg: 'contactPhone must be a Colombian mobile number: 10 digits starting with 3' }],
+        });
+        expect(await Zona.count({ where: { name: body.name } })).toBe(0);
+    });
+
     test('the zone sends it, and the super admin and its administrator change or remove it', async () => {
         // Arrange
         const zona = await createZone(2);
@@ -476,5 +538,40 @@ describe('The phone of a zone (HU-33 AC-09)', () => {
             ...EDIT, name: zona.name, address: zona.address, latitude: Number(zona.latitude), longitude: Number(zona.longitude), contactPhone: null,
         })).status).toBe(200);
         expect(await telefono()).toBeNull();
+    });
+});
+
+describe('An answer that waited while another super admin changed this one (#348)', () => {
+    // Another super admin, with the token of the administrator login
+    async function otroAdmin() {
+        const cuenta = await createUser();
+        await cuenta.usuario.update({ roleId: await roleId('admin') });
+        return { usuario: cuenta.usuario, token: createSessionToken(cuenta.usuario, 'admin', 'admin') };
+    }
+
+    test.each([
+        ['loses the role', 'approve', async (u, t) => u.update({ roleId: await roleId('user') }, { transaction: t }), 'FORBIDDEN_ROLE'],
+        ['is deactivated', 'approve', (u, t) => u.update({ isActive: false }, { transaction: t }), 'ACCOUNT_DEACTIVATED'],
+        ['loses the role', 'reject', async (u, t) => u.update({ roleId: await roleId('user') }, { transaction: t }), 'FORBIDDEN_ROLE'],
+        ['is deactivated', 'reject', (u, t) => u.update({ isActive: false }, { transaction: t }), 'ACCOUNT_DEACTIVATED'],
+    ])('a super admin who %s while the %s waits gets 403, and the request stays Pending', async (_, accion, cambio, code) => {
+        // Arrange: the other change holds the row of this super admin
+        const { id, name } = await conSolicitud();
+        const admin = await otroAdmin();
+        const t = await sequelize.transaction();
+        const fila = await Usuario.findByPk(admin.usuario.id, { transaction: t, lock: t.LOCK.UPDATE });
+
+        // Act
+        const respuesta = accion === 'approve' ? aprobar(id, admin.token) : rechazar(id, REASON, admin.token);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await cambio(fila, t);
+        await t.commit();
+        const res = await respuesta;
+
+        // Assert
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe(code);
+        expect((await ZoneRequest.findByPk(id)).status).toBe('Pending');
+        expect(await Zona.count({ where: { name } })).toBe(0);
     });
 });
