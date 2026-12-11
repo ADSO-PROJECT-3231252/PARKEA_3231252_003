@@ -1,16 +1,18 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AdminZones from '../src/pages/AdminZones';
-import { getAllZones, toggleZone } from '../src/services/zoneService';
+import EditZone from '../src/pages/EditZone';
+import { getAllZones, getZone, toggleZone } from '../src/services/zoneService';
 
 // #503: the dialog to activate or deactivate a zone counts the Pending or
 // Active reservations of the moment its button is pressed, in "Gestión de
-// zonas". Before, it used the count read when the page opened, so with
-// reservations made meanwhile it said 0 when there were 3.
+// zonas" and in "Editar zona". Before, it used the count read when the page
+// opened, so with reservations made meanwhile it said 0 when there were 3.
 
 // The screens do not call the real API
 jest.mock('../src/services/zoneService', () => ({
+    getZone: jest.fn(),
     getAllZones: jest.fn(),
     toggleZone: jest.fn(),
 }));
@@ -197,5 +199,104 @@ describe('"Gestión de zonas" counts the reservations when the switch is pressed
         expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
         expect(button).toHaveFocus();
         expect(toggleZone).not.toHaveBeenCalled();
+    });
+});
+
+describe('"Editar zona" counts the reservations when "Desactivar zona" is pressed (#503)', () => {
+    // The form loads with `loaded` in the admin list; the button reads it again
+    async function renderForm(loaded) {
+        getZone.mockResolvedValue({ data: { zone: CENTRO } });
+        getAllZones.mockResolvedValueOnce(answer([loaded]));
+        render(
+            <MemoryRouter initialEntries={['/admin/zones/zone-1/edit']}>
+                <Routes>
+                    <Route path="/admin/zones/:id/edit" element={<EditZone />} />
+                </Routes>
+            </MemoryRouter>,
+        );
+        await screen.findByLabelText(/Nombre de la zona/);
+    }
+
+    test('with 0 reservations when the form loaded and 3 when the button is pressed, the dialog says 3', async () => {
+        // Arrange
+        const user = userEvent.setup({ delay: null });
+        await renderForm(listed(0));
+        getAllZones.mockResolvedValueOnce(answer([listed(3)]));
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'Desactivar zona' }));
+
+        // Assert
+        expect(getAllZones).toHaveBeenCalledTimes(2);
+        expect(await screen.findByRole('alertdialog')).toHaveAccessibleDescription(
+            `${DEACTIVATE} Tiene 3 reservas pendientes o activas, que seguirán válidas hasta que terminen.`,
+        );
+    });
+
+    test('while it reads, the button keeps the focus, waits aria-disabled, and "Guardar cambios" waits too', async () => {
+        // Arrange
+        const user = userEvent.setup({ delay: null });
+        await renderForm(listed(0));
+        const later = answerLater(getAllZones);
+        const button = screen.getByRole('button', { name: 'Desactivar zona' });
+
+        // Act
+        await user.click(button);
+        await user.click(button);
+
+        // Assert
+        expect(getAllZones).toHaveBeenCalledTimes(2);
+        expect(button).toHaveAttribute('aria-disabled', 'true');
+        expect(button).not.toBeDisabled();
+        expect(button).toHaveFocus();
+        expect(screen.getByRole('button', { name: 'Guardar cambios' })).toHaveAttribute('aria-disabled', 'true');
+
+        // Act: the list answers
+        await later.resolve(answer([listed(0)]));
+
+        // Assert: with 0 reservations, the dialog says nothing about them
+        expect(await screen.findByRole('alertdialog')).toHaveAccessibleDescription(DEACTIVATE);
+        expect(button).not.toHaveAttribute('aria-disabled');
+    });
+
+    test('without an answer of the server, the dialog has no number, says why, and the zone can still be deactivated', async () => {
+        // Arrange
+        const user = userEvent.setup({ delay: null });
+        await renderForm(listed(0));
+        getAllZones.mockRejectedValueOnce(NO_ANSWER);
+        toggleZone.mockResolvedValue({ data: { zone: { ...CENTRO, isActive: false } } });
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'Desactivar zona' }));
+        const dialog = await screen.findByRole('alertdialog');
+
+        // Assert
+        expect(dialog).toHaveAccessibleDescription(
+            `${WITHOUT_COUNT} No pudimos consultar el número de reservas. El servidor no respondió. Intenta de nuevo en unos segundos.`,
+        );
+
+        // Act
+        await user.click(within(dialog).getByRole('button', { name: 'Desactivar zona' }));
+
+        // Assert
+        expect(toggleZone).toHaveBeenCalledWith('zone-1', false);
+        expect(await screen.findByRole('button', { name: 'Activar zona' })).toBeInTheDocument();
+    });
+
+    test('a zone that another administrator turned off meanwhile gets the dialog to activate it', async () => {
+        // Arrange
+        const user = userEvent.setup({ delay: null });
+        await renderForm(listed(0));
+        getAllZones.mockResolvedValueOnce(answer([listed(0, { isActive: false })]));
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'Desactivar zona' }));
+
+        // Assert
+        const dialog = await screen.findByRole('alertdialog');
+        expect(within(dialog).getByRole('heading', { name: 'Activar zona' })).toBeInTheDocument();
+        // The button of the page says it too, besides the one of the dialog
+        const outside = screen.getAllByRole('button', { name: 'Activar zona' }).filter((button) => !dialog.contains(button));
+        expect(outside).toHaveLength(1);
     });
 });
