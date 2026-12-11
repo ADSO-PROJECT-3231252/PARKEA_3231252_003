@@ -1,12 +1,13 @@
 -- PARKEA (SIGMUI) — Official database schema
 -- Written from a database built with the Sequelize migrations in
--- backend/src/migrations (41 migrations, up to
--- 20261205100000-write-vehicle-brands-as-the-list), with SHOW CREATE TABLE,
--- so it has the same tables, columns, defaults, indexes, foreign keys and
--- CHECK constraints. The 41st migration (#429) only rewrites saved data, so
--- the tables are the same as after the 40th. The application's database is
--- created with those migrations and seeders (see README); this file is the
--- readable reference of the same design, and the comments explain each table.
+-- backend/src/migrations (42 migrations, up to
+-- 20261210200000-add-dates-to-reservations-payments-and-zones), with SHOW
+-- CREATE TABLE, so it has the same tables, columns, defaults, indexes,
+-- foreign keys and CHECK constraints. The 41st migration (#429) only rewrites
+-- saved data; the 42nd (#391) adds the dates of reservations, payments and
+-- zones. The application's database is created with those migrations and
+-- seeders (see README); this file is the readable reference of the same
+-- design, and the comments explain each table.
 
 CREATE DATABASE IF NOT EXISTS parkea_db;
 USE parkea_db;
@@ -123,6 +124,9 @@ CREATE TABLE `vehicles` (
 -- calculates them from the reservations (#373)
 -- The zone has no spots or rate of its own: they are the ones of the vehicle
 -- types it accepts, in zone_vehicle_types (HU-31)
+-- created_at and updated_at: when the zone was created and last changed, in
+-- UTC (#391). The zones created before #391 keep NULL, because those dates
+-- are not known. The API does not send them
 CREATE TABLE `zones` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `name` varchar(100) NOT NULL,
@@ -131,6 +135,8 @@ CREATE TABLE `zones` (
     `longitude` decimal(10,7) NOT NULL,
     `is_active` tinyint(1) NOT NULL DEFAULT '1',
     `open_24h` tinyint(1) NOT NULL DEFAULT '1',
+    `created_at` datetime DEFAULT (utc_timestamp()),
+    `updated_at` datetime DEFAULT (utc_timestamp()),
     PRIMARY KEY (`id`),
     UNIQUE KEY `zones_name_unique` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -229,6 +235,16 @@ CREATE TABLE `parking_spots` (
 -- hold_expires_at and on status and end_time (#372)
 -- applied_hourly_rate has no default: a reservation without its rate fails
 -- instead of charging nothing (#372)
+-- created_at: when the reservation was made, in UTC (#391). The reservations
+-- made before #391 got one: hold_expires_at minus its 15 minutes for one that
+-- was never paid, the date of its initial payment for a paid one (paying
+-- clears hold_expires_at), and start_time for one with neither
+-- cancelled_at and finished_at: when it became Cancelled or Finished, NULL
+-- until then (#391). The ones already finished got their end_time as
+-- finished_at; the moment of an old cancellation is not known, so it is NULL
+-- The dates of #391 default to UTC_TIMESTAMP() and not CURRENT_TIMESTAMP,
+-- which is the time of the MySQL session, so a row written by hand from a
+-- client in Colombia time is not 5 hours off
 CREATE TABLE `reservations` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
@@ -242,6 +258,9 @@ CREATE TABLE `reservations` (
     `applied_hourly_rate` decimal(10,2) NOT NULL,
     `parking_spot_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
     `open_ended` tinyint(1) NOT NULL DEFAULT '0',
+    `created_at` datetime NOT NULL DEFAULT (utc_timestamp()),
+    `cancelled_at` datetime DEFAULT NULL,
+    `finished_at` datetime DEFAULT NULL,
     PRIMARY KEY (`id`),
     KEY `reservations_vehicle_id_fk` (`vehicle_id`),
     KEY `reservations_user_id_fk` (`user_id`),
@@ -267,6 +286,9 @@ CREATE TABLE `reservations` (
 -- The full card number is never stored, only the last four digits
 -- RESTRICT keeps a reservation from being deleted while it has a payment
 -- amount is never negative (CHECK payments_amount_not_negative, SRS 3.5, #372)
+-- refunded_at: when the cancellation of its reservation refunded it, the same
+-- moment as cancelled_at of the reservation, NULL until then (#391). The
+-- refunds made before #391 keep NULL
 CREATE TABLE `payments` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `reservation_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
@@ -275,6 +297,7 @@ CREATE TABLE `payments` (
     `payment_method` enum('card','pse') DEFAULT NULL,
     `card_last_four` varchar(4) DEFAULT NULL,
     `paid_at` datetime DEFAULT NULL,
+    `refunded_at` datetime DEFAULT NULL,
     `created_at` datetime NOT NULL,
     `type` enum('initial','extension','balance') NOT NULL DEFAULT 'initial',
     `initial_reservation_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin GENERATED ALWAYS AS (if((`type` = _utf8mb4'initial'),rtrim(`reservation_id`),NULL)) STORED,
