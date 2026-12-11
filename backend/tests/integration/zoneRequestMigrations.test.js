@@ -142,8 +142,12 @@ describe('The migrations of the requests and of the phone of a zone, on MySQL (H
         });
     });
 
-    test('undoing the requests is refused while there are requests, and then nothing changes', async () => {
-        // Arrange
+    test('undoing them is refused while a zone has a phone or there are requests, and then nothing changes', async () => {
+        // Arrange: a zone with a phone stops the undo of the phone
+        await run(`UPDATE zones SET contact_phone = '3001234567' WHERE id = '${ZONE}'`);
+        expect(() => undo(PHONE)).toThrow(/1 zone\(s\) with contact_phone/);
+        expect(await schema()).toEqual(after);
+        await run(`UPDATE zones SET contact_phone = NULL WHERE id = '${ZONE}'`);
         undo(PHONE);
         const now = await schema();
 

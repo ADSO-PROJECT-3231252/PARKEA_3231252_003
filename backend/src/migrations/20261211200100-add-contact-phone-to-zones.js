@@ -32,6 +32,14 @@ module.exports = {
 
     async down(queryInterface) {
         const now = await state(queryInterface);
+        // Undoing it would lose the phones that the owners wrote: change
+        // nothing while a zone has one
+        if (now.hasColumn) {
+            const [[{ total }]] = await queryInterface.sequelize.query('SELECT COUNT(*) AS total FROM zones WHERE contact_phone IS NOT NULL');
+            if (Number(total) > 0) {
+                throw new Error(`Remove the phones of the zones before undoing this migration, nothing was changed: ${total} zone(s) with contact_phone`);
+            }
+        }
         if (now.hasCheck) {
             await queryInterface.sequelize.query(`ALTER TABLE zones DROP CHECK ${CHECK}`);
         }
