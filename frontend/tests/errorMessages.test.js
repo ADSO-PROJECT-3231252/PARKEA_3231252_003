@@ -27,8 +27,8 @@ describe('translateError', () => {
         // #429
         ['VEHICLE_FIELD_LOCKED', 'El tipo y la marca de un vehículo no se pueden cambiar. Si te equivocaste, elimina el vehículo y regístralo de nuevo'],
         // #482: each kind of session has its own login
-        ['NOT_ADMIN_ACCOUNT', 'Esta cuenta es de usuario. Inicia sesión en el login de usuarios'],
-        ['USE_ADMIN_LOGIN', 'Esta cuenta es de administrador. Inicia sesión en el login de administradores'],
+        ['NOT_ADMIN_ACCOUNT', 'Esta cuenta es de usuario. Inicia sesión en el login de usuarios.'],
+        ['USE_ADMIN_LOGIN', 'Esta cuenta es de administrador. Inicia sesión como administrador.'],
         ['WRONG_SESSION', 'Esta pantalla es de otro tipo de sesión. Inicia sesión en este login para verla'],
         ['SPOT_RESERVED_LATER', 'Tu cupo tiene otra reserva más tarde, así que no se puede ampliar hasta esa hora. Elige una hora de salida más temprana'],
     ])('translates %s', (code, text) => {

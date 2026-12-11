@@ -90,7 +90,7 @@ describe('The login of users (#482)', () => {
 
         // Assert
         const alert = await screen.findByText(/esta cuenta es de administrador/i);
-        expect(alert).toHaveTextContent(/^Esta cuenta es de administrador\. Inicia sesión en el login de administradoresIr al login de administradores$/);
+        expect(alert).toHaveTextContent(/^Esta cuenta es de administrador\. Inicia sesión como administrador\.Ir al login de administradores$/);
         expect(alert).toHaveAttribute('role', 'alert');
 
         // Act
@@ -225,7 +225,7 @@ describe('The login of administrators (#482)', () => {
 
         // Assert
         const alert = await screen.findByText(/esta cuenta es de usuario/i);
-        expect(alert).toHaveTextContent(/^Esta cuenta es de usuario\. Inicia sesión en el login de usuariosIr al login de usuarios$/);
+        expect(alert).toHaveTextContent(/^Esta cuenta es de usuario\. Inicia sesión en el login de usuarios\.Ir al login de usuarios$/);
         expect(alert).toHaveAttribute('role', 'alert');
 
         // Act
