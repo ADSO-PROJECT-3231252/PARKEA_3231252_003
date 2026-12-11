@@ -15,9 +15,12 @@ import {
     Menu,
     X,
     Home,
+    SquareParking,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { getInitials } from '../utils/format';
+import { homeOf, MY_PARKING_PATH, sessionOf, sessionView } from '../utils/sessionKind';
+import { useRoleRefresh } from '../hooks/useRoleRefresh';
 import logo from '../assets/logo.webp';
 import logoMark from '../assets/logo-mark.webp';
 
@@ -35,6 +38,17 @@ const NAV_ITEMS_ADMIN = [
     { to: '/admin/users', label: 'Usuarios', icon: Users },
 ];
 
+// #482: a zone administrator in an administrator session only sees its parking
+const NAV_ITEMS_ZONE_ADMIN = [
+    { to: MY_PARKING_PATH, label: 'Mi parqueadero', icon: SquareParking },
+];
+
+const NAV_ITEMS = {
+    user: NAV_ITEMS_USER,
+    admin: NAV_ITEMS_ADMIN,
+    zoneAdmin: NAV_ITEMS_ZONE_ADMIN,
+};
+
 const FOCUS_RING =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600 focus-visible:ring-offset-2';
 
@@ -46,9 +60,16 @@ export default function Header() {
     const menuRef = useRef(null);
     const menuButtonRef = useRef(null);
 
-    const isAdmin = user?.role === 'admin';
-    const homeLink = isAdmin ? '/admin/dashboard' : '/';
-    const navItems = isAdmin ? NAV_ITEMS_ADMIN : NAV_ITEMS_USER;
+    // #482: what the header shows depends on the role and the kind of session
+    const view = sessionView(user);
+    const isAdminSession = sessionOf(user) === 'admin';
+    const homeLink = homeOf(user);
+    const navItems = NAV_ITEMS[view] ?? NAV_ITEMS_USER;
+    // #482: a zone administrator in a user session reaches its parking through
+    // the login of administrators. The role is read again when the tab comes
+    // back to the front, so the link shows after a request is approved.
+    const showsMyParkingLink = view === 'user' && user?.role === 'zone_admin';
+    useRoleRefresh();
 
     useEffect(() => {
         if (!menuOpen) return;
@@ -116,7 +137,7 @@ export default function Header() {
                     className={`flex shrink-0 items-center rounded-md ${FOCUS_RING}`}
                     aria-label="Ir al inicio"
                 >
-                    {user && !isAdmin ? (
+                    {user && !isAdminSession ? (
                         <img src={logo} alt="PARKEA" className="h-10 w-auto sm:h-15" />
                     ) : (
                         <>
@@ -174,9 +195,16 @@ export default function Header() {
                         <>
                             {/* HU-04 AC-03: the badge stays visible on every screen size,
                                 smaller on phones so it fits next to the user menu. */}
-                            {isAdmin && (
+                            {view === 'admin' && (
                                 <span className="inline-block whitespace-nowrap rounded-full border border-parkea-600 bg-parkea-50 px-2 py-0.5 text-caption text-parkea-600 sm:px-3 sm:py-1 sm:text-label">
                                     Administrador
+                                </span>
+                            )}
+                            {/* #482: on a phone the short name leaves room for the menus */}
+                            {view === 'zoneAdmin' && (
+                                <span className="inline-block whitespace-nowrap rounded-full border border-parkea-600 bg-parkea-50 px-2 py-0.5 text-caption text-parkea-600 sm:px-3 sm:py-1 sm:text-label">
+                                    <span className="sm:hidden">Administrador</span>
+                                    <span className="hidden sm:inline">Administrador de zona</span>
                                 </span>
                             )}
 
@@ -216,7 +244,7 @@ export default function Header() {
                                             Mi perfil
                                         </NavLink>
 
-                                        {!isAdmin && (
+                                        {view === 'user' && (
                                             <NavLink
                                                 to="/vehicles"
                                                 onClick={() => setMenuOpen(false)}
@@ -224,6 +252,18 @@ export default function Header() {
                                             >
                                                 <Car className="h-4 w-4" aria-hidden="true" />
                                                 Mis vehículos
+                                            </NavLink>
+                                        )}
+
+                                        {showsMyParkingLink && (
+                                            <NavLink
+                                                to="/admin/login"
+                                                state={{ email: user.email }}
+                                                onClick={() => setMenuOpen(false)}
+                                                className={`flex items-center gap-2 px-4 py-2 text-label text-neutral-900 hover:bg-neutral-50 ${FOCUS_RING}`}
+                                            >
+                                                <SquareParking className="h-4 w-4" aria-hidden="true" />
+                                                Mi parqueadero
                                             </NavLink>
                                         )}
 
