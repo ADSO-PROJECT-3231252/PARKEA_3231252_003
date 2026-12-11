@@ -2,6 +2,7 @@ const router = require('express').Router();
 const { verificarToken, verificarRol, verificarTipoSesion } = require('../middlewares/auth.middleware');
 const { validarCambiarRol, validarCambiarEstado } = require('../middlewares/admin.validator');
 const adminController = require('../controllers/admin.controller');
+const zoneRequestController = require('../controllers/zoneRequest.controller');
 
 // #481: with an administrator session
 router.use(verificarToken, verificarRol('admin'), verificarTipoSesion('admin'));
@@ -17,5 +18,10 @@ router.get('/users', adminController.getUsuarios);
 router.get('/users/logs', adminController.getRegistroDeCambios);
 router.patch('/users/:id/role', validarCambiarRol, adminController.cambiarRol);
 router.patch('/users/:id/status', validarCambiarEstado, adminController.cambiarEstado);
+
+// HU-33: the requests to register a parking lot
+router.get('/zone-requests', zoneRequestController.listarSolicitudes);
+router.post('/zone-requests/:id/approve', zoneRequestController.aprobarSolicitud);
+router.post('/zone-requests/:id/reject', zoneRequestController.rechazarSolicitud);
 
 module.exports = router;

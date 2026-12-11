@@ -597,4 +597,4 @@ async function getTodasLasZonas(req, res, next) {
 }
 
 // validarZona and validarHorario are exported only so the tests can call them without a database
-module.exports = { getZonas, getTodasLasZonas, createZona, updateZona, toggleZona, getZonaPorId, getDisponibilidadPorHoras, validarZona, validarHorario };
+module.exports = { getZonas, getTodasLasZonas, createZona, updateZona, toggleZona, getZonaPorId, getDisponibilidadPorHoras, validarZona, validarHorario, esNombreRepetido };
