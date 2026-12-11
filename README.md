@@ -141,10 +141,10 @@ PARKEA_3231252_003/
 │   │   ├── 📁 controllers/   # Business logic (one per module)
 │   │   ├── 📁 jobs/          # Background jobs (reservation expiration and finalization)
 │   │   ├── 📁 middlewares/   # Auth, attempt limits (rateLimit.js) and express-validator rules (*.validator.js)
-│   │   ├── 📁 migrations/    # 41 Sequelize migrations: they create the database
+│   │   ├── 📁 migrations/    # 45 Sequelize migrations: they create the database
 │   │   ├── 📁 models/        # Sequelize models (13 tables)
 │   │   ├── 📁 routes/        # API route definitions
-│   │   ├── 📁 seeders/       # Demo data: roles, zones and the primary administrator
+│   │   ├── 📁 seeders/       # Demo data: roles, zones, the primary administrator and the demo zone administrator
 │   │   ├── 📁 services/      # Rules shared by controllers (availability.js: the free spots of a zone for some hours)
 │   │   └── 📁 utils/         # Helpers (mailer and email layout, link and session tokens, simulated payment, stay pricing, zone hours, validation, log of server errors)
 │   ├── 📁 tests/             # Jest + Supertest tests (npm test)
@@ -431,14 +431,14 @@ The script starts user journeys for 30 seconds and lets ongoing journeys finish.
 
 ## API Endpoints
 
-Base URL: `http://localhost:3000/api`. **Public**: no token. **Authenticated**: any signed-in account. **User**: user role only; an administrator gets 403 `FORBIDDEN_ROLE` (#316). **Admin**: administrator role only. Protected routes expect the header `Authorization: Bearer <token>`; a token stops working when the password of its account changes. An account that has not accepted the current version of the terms gets 403 `TERMS_NOT_ACCEPTED` on every protected route except `GET /users/me` and `POST /users/me/terms` (#376).
+Base URL: `http://localhost:3000/api`. **Public**: no token. **Authenticated**: any signed-in account, with either kind of session. **User**: the role `user` or `zone_admin` with a user session; an administrator gets 403 `FORBIDDEN_ROLE` (#316). **Admin**: the administrator role (the super admin) with an administrator session. **Zone admin**: the role `zone_admin` with an administrator session, only for the zones it manages; a zone of someone else answers 404 `ZONE_NOT_FOUND` (HU-32). Each token has a kind of session (#481): `POST /auth/login` opens a user session (roles `user` and `zone_admin`; the super admin gets 403 `USE_ADMIN_LOGIN`), and `POST /auth/login-admin` an administrator session (roles `admin` and `zone_admin`). A route checks the role first (403 `FORBIDDEN_ROLE`) and then the session: the session of the other login answers 403 `WRONG_SESSION`, and the session stays valid. Protected routes expect the header `Authorization: Bearer <token>`; a token stops working when the password of its account changes. An account that has not accepted the current version of the terms gets 403 `TERMS_NOT_ACCEPTED` on every protected route except `GET /users/me` and `POST /users/me/terms` (#376).
 
 | Module | Method and route | Access | Story |
 |--------|------------------|--------|-------|
 | Health | `GET /health` | Public | — |
 | Auth | `POST /auth/register` (with the acceptance of the terms; the account is created as not verified) | Public | HU-01, HU-30 |
-| Auth | `POST /auth/login` | Public | HU-05, HU-30 |
-| Auth | `POST /auth/login-admin` | Public | HU-06, HU-30 |
+| Auth | `POST /auth/login` (user session) | Public | HU-05, HU-30, #481 |
+| Auth | `POST /auth/login-admin` (administrator session) | Public | HU-06, HU-30, #481 |
 | Auth | `POST /auth/verify-email`, `POST /auth/resend-verification` | Public | HU-30 |
 | Auth | `POST /auth/forgot-password`, `POST /auth/reset-password` | Public | HU-07 |
 | Profile | `GET /users/me`, `PUT /users/me`, `PUT /users/me/password` | Authenticated | HU-08 |
@@ -448,9 +448,10 @@ Base URL: `http://localhost:3000/api`. **Public**: no token. **Authenticated**: 
 | Vehicles | `PUT /vehicles/:id`, `PATCH /vehicles/:id/default` | User | HU-11, HU-12 |
 | Vehicles | `DELETE /vehicles/:id` (soft delete) | User | HU-13 |
 | Zones | `GET /zones`, `GET /zones/:id` (with the opening hours) | Public | HU-09, HU-29 |
-| Zones | `GET /zones/all` | Admin | HU-19 |
-| Zones | `POST /zones`, `PUT /zones/:id` (with the opening hours) | Admin | HU-20, HU-21, HU-29 |
-| Zones | `PATCH /zones/:id/toggle` | Admin | HU-19 |
+| Zones | `GET /zones/all` (a zone admin gets only its zones) | Admin, zone admin | HU-19, HU-32 |
+| Zones | `POST /zones` (with the opening hours) | Admin | HU-20, HU-29 |
+| Zones | `PUT /zones/:id` (with the opening hours; a zone admin does not send the name, the address or the location) | Admin, zone admin | HU-21, HU-29, HU-32 |
+| Zones | `PATCH /zones/:id/toggle` | Admin, zone admin | HU-19, HU-32 |
 | Reservations | `POST /reservations` (inside the opening hours; with `openEnded: true` for a stay without an exit time) | User | HU-14, HU-27, HU-29 |
 | Reservations | `GET /reservations` (paginated), `GET /reservations/:id` | User | HU-15, HU-18 |
 | Reservations | `PATCH /reservations/:id/cancel` | User | HU-16 |
