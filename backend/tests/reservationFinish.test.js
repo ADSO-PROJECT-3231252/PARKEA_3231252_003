@@ -183,7 +183,7 @@ describe('Finishing an open stay (HU-27, AC-07 to AC-09)', () => {
 
         // Assert: no spot and no zone change, and none is locked
         expect(res.status).toBe(200);
-        expect(reserva.update).toHaveBeenCalledWith({ endTime: NOW, status: 'Finished' }, { transaction });
+        expect(reserva.update).toHaveBeenCalledWith({ endTime: NOW, status: 'Finished', finishedAt: NOW }, { transaction });
         expect(ParkingSpot.findByPk).not.toHaveBeenCalled();
         expect(Zona.findByPk).not.toHaveBeenCalled();
         expect(transaction.commit).toHaveBeenCalled();

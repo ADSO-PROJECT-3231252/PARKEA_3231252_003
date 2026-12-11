@@ -532,7 +532,8 @@ async function terminar(req, res, next) {
 
         // AC-09: real exit time and Finished, in one transaction. #373: from
         // that exit time the spot is free again, with no other change.
-        await reserva.update({ endTime: cobro.endTime, status: 'Finished' }, { transaction: t });
+        // #391: finishedAt is the moment it was finished
+        await reserva.update({ endTime: cobro.endTime, status: 'Finished', finishedAt: ahora }, { transaction: t });
 
         // AC-07/AC-08: what was paid is subtracted; under one hour nothing is owed
         if (cobro.balance > 0) {
