@@ -38,6 +38,8 @@ async function obtenerPerfil(req, res, next) {
                 documentType: usuario.documentType,
                 documentNumber: usuario.documentNumber,
                 role: usuario.role.name,
+                // #481: the kind of session of this token, 'user' or 'admin'
+                session: req.usuario.session,
                 createdAt: usuario.created_at,
                 ...termsOf(usuario),
             },
@@ -136,10 +138,10 @@ async function cambiarPassword(req, res, next) {
         }
 
         // The token of this request is one of the old ones now, so the
-        // answer brings a new one and this session goes on
+        // answer brings a new one and this session goes on, with its kind (#481)
         return res.status(200).json({
             message: 'Password updated successfully',
-            token: createSessionToken(actualizado, req.usuario.rol),
+            token: createSessionToken(actualizado, req.usuario.rol, req.usuario.session),
         });
     } catch (error) {
         next(error);

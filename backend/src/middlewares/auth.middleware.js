@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const { Usuario, Rol } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
 const { TERMS_VERSION } = require('../constants/terms');
+const { SESSIONS } = require('../utils/sessionToken');
 
 // Checks the session token and the account behind it. With terms (every route
 // that uses verificarToken), the account must also have accepted the current
@@ -35,6 +36,15 @@ function checkSession(req, res, next, { terms }) {
                 return res.status(403).json({ code: ErrorCodes.ACCOUNT_DEACTIVATED, message: 'This account has been deactivated' });
             }
 
+            // #481: the login that opened the session. A token from before
+            // #481 has none: it counts as an administrator session for the
+            // role admin and as a user session for the others, so the deploy
+            // signs nobody out.
+            const session = payload.session ?? (usuario.role.name === 'admin' ? 'admin' : 'user');
+            if (!SESSIONS.includes(session)) {
+                return res.status(401).json({ code: ErrorCodes.INVALID_TOKEN, message: 'Invalid or expired token' });
+            }
+
             // #199: the password changed after this token was issued (a
             // token from before the counter existed counts as version 0)
             if ((payload.pv ?? 0) !== usuario.passwordVersion) {
@@ -54,7 +64,7 @@ function checkSession(req, res, next, { terms }) {
             // #376: documentType tells POST /users/me/terms whether the account
             // is of a minor (TI), who also declares the authorization of the
             // legal representative
-            req.usuario = { ...payload, rol: usuario.role.name, roleId: usuario.roleId, documentType: usuario.documentType };
+            req.usuario = { ...payload, rol: usuario.role.name, roleId: usuario.roleId, documentType: usuario.documentType, session };
             next();
         } catch (error) {
             // #378: the central handler logs it with the method and the path
