@@ -6,6 +6,8 @@ module.exports = (sequelize, DataTypes) => {
         static associate(models) {
             AdminActionLog.belongsTo(models.Usuario, { foreignKey: 'adminId', as: 'admin' });
             AdminActionLog.belongsTo(models.Usuario, { foreignKey: 'targetUserId', as: 'targetUser' });
+            // HU-32: the zone of the actions that point to one
+            AdminActionLog.belongsTo(models.Zona, { foreignKey: 'targetZoneId', as: 'targetZone' });
         }
     }
     AdminActionLog.init({
@@ -19,13 +21,24 @@ module.exports = (sequelize, DataTypes) => {
             allowNull: false,
             field: 'admin_id',
         },
+        // HU-32: NULL in an action that points only to a zone. Every row has
+        // at least one of the two (CHECK admin_action_logs_has_target).
         targetUserId: {
             type: DataTypes.UUID,
-            allowNull: false,
+            allowNull: true,
             field: 'target_user_id',
         },
+        targetZoneId: {
+            type: DataTypes.UUID,
+            allowNull: true,
+            field: 'target_zone_id',
+        },
         action: {
-            type: DataTypes.ENUM('role_changed', 'status_changed'),
+            type: DataTypes.ENUM(
+                'role_changed', 'status_changed',
+                'request_approved', 'request_rejected', 'zone_admin_added',
+                'zone_admin_removed', 'zone_photo_removed', 'review_hidden',
+            ),
             allowNull: false,
         },
         details: {

@@ -1,4 +1,4 @@
-const { Usuario, Rol, Zona, Reserva, Pago, AdminActionLog, sequelize } = require('../models');
+const { Usuario, Rol, Zona, Reserva, Pago, AdminActionLog, ZoneAdmin, sequelize } = require('../models');
 const { Op } = require('sequelize');
 const ErrorCodes = require('../constants/errorCodes');
 const { colombiaDay } = require('../utils/zoneHours');
@@ -226,6 +226,8 @@ async function getAlertas(req, res, next) {
   }
 }
 
+const ROLES = ['admin', 'zone_admin', 'user'];
+
 // GET /api/admin/users?search=&role=&status=&page=&limit=
 async function getUsuarios(req, res, next) {
   try {
@@ -250,9 +252,10 @@ async function getUsuarios(req, res, next) {
     if (status === 'active') where.isActive = true;
     if (status === 'inactive') where.isActive = false;
 
+    // HU-32: the three roles. Another value is left out, like another status.
     const include = [{ model: Rol, as: 'role' }];
-    if (role) {
-      include[0].where = { name: role === 'admin' ? 'admin' : 'user' };
+    if (ROLES.includes(role)) {
+      include[0].where = { name: role };
     }
 
     const { count, rows } = await Usuario.findAndCountAll({
@@ -318,6 +321,8 @@ async function getRegistroDeCambios(req, res, next) {
       include: [
         { model: Usuario, as: 'admin', attributes: ['fullName'] },
         { model: Usuario, as: 'targetUser', attributes: ['fullName'] },
+        // HU-32: some actions also point to a zone, and some only to a zone
+        { model: Zona, as: 'targetZone', attributes: ['name'] },
       ],
     });
     return res.status(200).json({ logs });
@@ -380,12 +385,39 @@ async function quedaSinAdministradores(t) {
 
 const MIN_UN_ADMIN = { code: ErrorCodes.MIN_ONE_ADMIN_REQUIRED, message: 'The system must always keep at least one active administrator' };
 
+const SOLO_A_USUARIO = { code: ErrorCodes.ZONE_ADMIN_ONLY_TO_USER, message: 'A zone administrator can only go back to the user role' };
+
+// HU-32 (AC-11, AC-12): the zone administrator leaves all their zones and goes
+// back to user, in the transaction of cambiarRol, after the lock of their
+// account. The zones stay as they are: a zone without administrators left
+// belongs to the platform again. The change of role and each zone they leave
+// go to the change log.
+async function dejarDeAdministrarZonas(usuario, roles, solicitanteId, t) {
+  const filas = await ZoneAdmin.findAll({ where: { userId: usuario.id }, attributes: ['id', 'zoneId'], transaction: t });
+  if (filas.length > 0) {
+    await ZoneAdmin.destroy({ where: { id: filas.map((fila) => fila.id) }, transaction: t });
+  }
+  await usuario.update({ roleId: roles.find((r) => r.name === 'user').id }, { transaction: t });
+  await AdminActionLog.bulkCreate([
+    { adminId: solicitanteId, targetUserId: usuario.id, action: 'role_changed', details: 'Role changed from "zone_admin" to "user"' },
+    ...filas.map((fila) => ({
+      adminId: solicitanteId,
+      targetUserId: usuario.id,
+      targetZoneId: fila.zoneId,
+      action: 'zone_admin_removed',
+      details: 'Removed as zone administrator when the role changed to "user"',
+    })),
+  ], { transaction: t });
+}
+
 // PATCH /api/admin/users/:id/role
 async function cambiarRol(req, res, next) {
   const t = await sequelize.transaction();
   try {
     const { id } = req.params;
-    const { role } = req.body; // 'admin' | 'user'
+    // 'admin' | 'user'. HU-32: nobody becomes a zone administrator here, only
+    // through an approved request (admin.validator.js refuses zone_admin)
+    const { role } = req.body;
     const solicitanteId = req.usuario.id;
 
     if (id === solicitanteId) {
@@ -414,6 +446,19 @@ async function cambiarRol(req, res, next) {
     const rolAnterior = roles.find((r) => r.id === usuario.roleId)?.name;
 
     if (rolAnterior === role) {
+      await t.commit();
+      return res.status(200).json({ message: 'Role updated successfully' });
+    }
+
+    // HU-32 (AC-11): a zone administrator only goes back to user. They keep
+    // everything they have as a user, so their open reservations and their
+    // balance do not stop it (#348 does not apply).
+    if (rolAnterior === 'zone_admin') {
+      if (role !== 'user') {
+        await t.rollback();
+        return res.status(400).json(SOLO_A_USUARIO);
+      }
+      await dejarDeAdministrarZonas(usuario, roles, solicitanteId, t);
       await t.commit();
       return res.status(200).json({ message: 'Role updated successfully' });
     }

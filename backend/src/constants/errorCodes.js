@@ -32,6 +32,8 @@ module.exports = {
     MIN_ONE_ADMIN_REQUIRED: 'MIN_ONE_ADMIN_REQUIRED',
     USER_HAS_OPEN_RESERVATIONS: 'USER_HAS_OPEN_RESERVATIONS',
     INVALID_ROLE: 'INVALID_ROLE',
+    // HU-32: "Cambiar rol" of a zone administrator to anything but user
+    ZONE_ADMIN_ONLY_TO_USER: 'ZONE_ADMIN_ONLY_TO_USER',
     INVALID_RANGE: 'INVALID_RANGE',
 
     // Vehicles
@@ -49,6 +51,8 @@ module.exports = {
     // Zones
     ZONE_NOT_FOUND: 'ZONE_NOT_FOUND',
     ZONE_NAME_TAKEN: 'ZONE_NAME_TAKEN',
+    // HU-32: a zone administrator sent the name, the address or the location
+    ZONE_FIELD_LOCKED: 'ZONE_FIELD_LOCKED',
     MISSING_REQUIRED_FIELDS: 'MISSING_REQUIRED_FIELDS',
     NEGATIVE_VALUE: 'NEGATIVE_VALUE',
     CAPACITY_BELOW_IN_USE: 'CAPACITY_BELOW_IN_USE',

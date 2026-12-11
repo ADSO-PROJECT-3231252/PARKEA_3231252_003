@@ -10,7 +10,11 @@ like a token that is not valid or has expired (#378). Only tokens signed with
 HS256 are accepted.
 
 In the Access column, **Authenticated** is any signed-in account, **User**
-only an account with the user role and **Admin** only an administrator. The
+only an account with the user role and **Admin** only an administrator (the
+super admin). **Zone admin** is an account with the `zone_admin` role (HU-32):
+it manages only the zones of `zone_admins`, and a zone of someone else
+answers 404 `ZONE_NOT_FOUND`, like a zone that does not exist. A zone admin
+gets 403 `FORBIDDEN_ROLE` on every `/admin/*` route and on `POST /zones`. The
 vehicles, reservations and payments belong to users: an administrator gets
 403 `FORBIDDEN_ROLE` there (#316). The role is read from the database on
 every request, not from the token. Creating a reservation and paying it read
@@ -175,12 +179,32 @@ Volkswagen when "VW" is typed. Two of the brands of the answer:
 | Method | Route | Access | Description |
 |---|---|---|---|
 | GET | `/zones` | Public | List active zones only (HU-09), the ones with the largest share of free spots first. Every zone has `open24h` and its `schedule` (HU-29, see below), its `vehicleTypes` (HU-31, see below), and `totalSlots` and `availableSlots`: all its spots and the ones free now, of the types it accepts (#373, see below) |
-| GET | `/zones/all` | Admin | List every zone, active and inactive (HU-19). Each one also has `activeReservations` (its `Pending` and `Active` reservations) and `spotsInUse` (#373: the spots with a `Pending` or `Active` reservation from now on), and its `vehicleTypes` as the administrator sees them: the ones turned off too, with the counts of each type (HU-31, see below). This is where the edit screen gets them |
+| GET | `/zones/all` | Admin, zone admin | List every zone, active and inactive (HU-19); a zone admin gets only their zones, or an empty list (HU-32). Each one also has `activeReservations` (its `Pending` and `Active` reservations) and `spotsInUse` (#373: the spots with a `Pending` or `Active` reservation from now on), and its `vehicleTypes` as the administrator sees them: the ones turned off too, with the counts of each type (HU-31, see below). This is where the edit screen gets them |
 | GET | `/zones/:id` | Public | Single zone detail, with the types it accepts. Not filtered by active status, so admins can reach a deactivated zone to edit/reactivate it |
 | GET | `/zones/:id/availability` | Public | How many spots of one vehicle type of the zone are free for some hours (#375, HU-31): `?vehicleType=&startTime=&endTime=`, or `?vehicleType=&startTime=&openEnded=true` for an open stay. Same checks and rules as `POST /reservations` (see below) |
 | POST | `/zones` | Admin | Create a zone with its vehicle types, auto-generates the parking spots of each type (HU-20, HU-31). Requires valid coordinates inside Colombia (`COORDINATES_OUTSIDE_COLOMBIA` otherwise), its `vehicleTypes` (see below) and its opening hours (HU-29): `open24h: true`, or `open24h: false` with a `schedule`. The name must not belong to another zone, without telling capitals or accents apart: 409 `ZONE_NAME_TAKEN`, also when two admins save the same name at the same time (#304, unique index `zones_name_unique`) |
-| PUT | `/zones/:id` | Admin | Edit a zone and its vehicle types; adjusts the spots of each type whose capacity changes (HU-21, HU-31). Same rules as creation, opening hours included. New hours apply to new reservations and extensions; existing reservations keep their times (HU-29). Lowering the spots of a type disables only spots of that type with no `Pending` or `Active` reservation from now on, the highest numbers first; below the spots of the type in use it answers 400 `CAPACITY_BELOW_IN_USE` with `vehicleType` and `spotsInUse` (#373). A type left out of the list is turned off (see below) |
-| PATCH | `/zones/:id/toggle` | Admin | Activate/deactivate a zone (HU-19). The body says the state wanted, `{ "isActive": true }` or `false` (#304): repeating it changes nothing, so two admins who deactivate it at the same time both leave it inactive. Without a real boolean it answers 400 `VALIDATION_ERROR` |
+| PUT | `/zones/:id` | Admin, zone admin | Edit a zone and its vehicle types (a zone admin: see below); adjusts the spots of each type whose capacity changes (HU-21, HU-31). Same rules as creation, opening hours included. New hours apply to new reservations and extensions; existing reservations keep their times (HU-29). Lowering the spots of a type disables only spots of that type with no `Pending` or `Active` reservation from now on, the highest numbers first; below the spots of the type in use it answers 400 `CAPACITY_BELOW_IN_USE` with `vehicleType` and `spotsInUse` (#373). A type left out of the list is turned off (see below) |
+| PATCH | `/zones/:id/toggle` | Admin, zone admin | Activate/deactivate a zone (HU-19). The body says the state wanted, `{ "isActive": true }` or `false` (#304): repeating it changes nothing, so two admins who deactivate it at the same time both leave it inactive. Without a real boolean it answers 400 `VALIDATION_ERROR` |
+
+### Zone administrators (HU-32)
+
+A zone admin changes the vehicle types, the opening hours and the state of
+their zones, with the same rules as the admin. The name, the address and the
+location are changed only by the admin: `PUT /zones/:id` from a zone admin
+does not take `name`, `address`, `latitude` or `longitude`. Sent at all, even
+with the saved value or `null`, they answer 400 before anything is read, with
+the fields sent:
+
+```json
+{ "code": "ZONE_FIELD_LOCKED", "message": "…", "fields": ["name", "latitude"] }
+```
+
+So the body of a zone admin is `vehicleTypes`, `open24h` and `schedule`.
+Without `vehicleTypes` it answers 400 `MISSING_REQUIRED_FIELDS`.
+
+The zones of each zone admin are the rows of the table `zone_admins` (a zone
+can have several, and a zone without rows belongs to the platform). They are
+read on every request: a zone they leave is closed to them at once.
 
 ### Opening hours (HU-29)
 
@@ -464,9 +488,9 @@ reservation. It needs no session.
 | GET | `/admin/dashboard/payments-status?range=today\|week\|month` | Admin | Payment count by status (HU-22), as `{ Pending, Paid, Cancelled, Refunded }`. No payment is ever saved as `Cancelled`, so it is always 0 and the admin panel shows only the other three (#377) |
 | GET | `/admin/dashboard/recent-payments` | Admin | Last 5 payments (HU-22) |
 | GET | `/admin/dashboard/alerts` | Admin | Operational alerts, e.g. zones at full capacity: a type that an active zone accepts with no spot free now, one alert for each type (HU-22, #373, HU-31). Each alert brings `type` (`zone_full`), `severity`, `zoneId`, `zoneName` and `vehicleType`, and no text: the frontend writes the sentence (#313) |
-| GET | `/admin/users?search=&role=&status=&page=&limit=` | Admin | List users with filters, pagination (at most 100 per page), and reservation count per user (HU-23). `search` looks for `%`, `_` and `\` as written (#304). Each user includes `emailVerified`, which is `true` once the email has been verified and `false` otherwise (#379) |
-| GET | `/admin/users/logs` | Admin | Last 10 role/status changes made by admins (HU-23) |
-| PATCH | `/admin/users/:id/role` | Admin | Grant/revoke admin role (HU-23). Can't self-modify; keeps at least one active admin. The role it already has answers 200 and writes no line in the log (#304). An account with an `Active` reservation, a `Pending` one whose 15 minutes to pay are still running, or a balance to pay answers 409 `USER_HAS_OPEN_RESERVATIONS` (#348). Both accounts (the admin and the one changed) are locked first, in the order of their id; if the other admin deactivated this one or removed its role meanwhile, 403 `ACCOUNT_DEACTIVATED` or `FORBIDDEN_ROLE` |
+| GET | `/admin/users?search=&role=&status=&page=&limit=` | Admin | List users with filters, pagination (at most 100 per page), and reservation count per user (HU-23). `role` is `admin`, `zone_admin` or `user` (HU-32); another value is left out, like another `status`. `search` looks for `%`, `_` and `\` as written (#304). Each user includes `emailVerified`, which is `true` once the email has been verified and `false` otherwise (#379) |
+| GET | `/admin/users/logs` | Admin | Last 10 changes made by admins (HU-23), each with `admin` and `targetUser` (`{ fullName }`) and, since HU-32, `targetZoneId` and `targetZone` (`{ name }`). `action` is `role_changed`, `status_changed`, `request_approved`, `request_rejected`, `zone_admin_added`, `zone_admin_removed`, `zone_photo_removed` or `review_hidden`. A line can point only to a zone: then `targetUserId` and `targetUser` are `null` |
+| PATCH | `/admin/users/:id/role` | Admin | Grant/revoke admin role (HU-23). Can't self-modify; keeps at least one active admin. The role it already has answers 200 and writes no line in the log (#304). An account with an `Active` reservation, a `Pending` one whose 15 minutes to pay are still running, or a balance to pay answers 409 `USER_HAS_OPEN_RESERVATIONS` (#348). Both accounts (the admin and the one changed) are locked first, in the order of their id; if the other admin deactivated this one or removed its role meanwhile, 403 `ACCOUNT_DEACTIVATED` or `FORBIDDEN_ROLE`. HU-32: `role` is only `admin` or `user` (`zone_admin` answers 400 `VALIDATION_ERROR`: a zone admin comes only from an approved request). A zone admin only goes back to `user` (`admin` answers 400 `ZONE_ADMIN_ONLY_TO_USER`): they leave all their zones, which stay as they are, and keep their reservations and their balance, so the 409 of #348 does not apply. The log gets one `role_changed` and one `zone_admin_removed` for each zone, with its `targetZoneId` |
 | PATCH | `/admin/users/:id/status` | Admin | Activate/deactivate an account (HU-23). Same protections as above. The status it already has answers 200 and writes no line in the log (#304). Deactivating has the same 409 `USER_HAS_OPEN_RESERVATIONS` (#348); activating is never blocked |
 
 ### Dashboard ranges (HU-22)
@@ -529,6 +553,7 @@ Every range ends at the moment of the request and starts at midnight
   locks the row of the user, so two requests at the same moment cannot go
   over either limit (#299).
 - Every role/status change made through the admin endpoints is recorded
-  in an internal audit log (`GET /admin/users/logs`).
+  in an internal audit log (`GET /admin/users/logs`), and so is every zone
+  a zone admin leaves (HU-32).
 - The primary administrator account can never be deactivated or have its
   role revoked, by anyone, including itself.

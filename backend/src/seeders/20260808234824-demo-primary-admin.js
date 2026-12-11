@@ -65,6 +65,11 @@ async function getAdminConfig(queryInterface) {
 }
 
 module.exports = {
+  // HU-32: the demo zone administrator (20261211100000-demo-zone-admin.js)
+  // uses the same local demo password and the same rule for the host
+  DEMO_PASSWORD_HASH,
+  LOCAL_HOSTS,
+
   async up(queryInterface) {
     const { email, password } = await getAdminConfig(queryInterface);
 
