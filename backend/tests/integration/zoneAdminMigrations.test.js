@@ -35,6 +35,25 @@ const undo = (name) => sequelizeCli('db:migrate:undo', URL_, ['--name', name]);
 // As if `name` had stopped halfway: SequelizeMeta forgets it, so db:migrate runs it again
 const forget = (name) => run('DELETE FROM SequelizeMeta WHERE name = ?', [name]);
 
+const MIGRATIONS = [ROLE, TABLE, LOGS].map((name) => require(`../../src/migrations/${name}`));
+
+// The statements of `action` that are not a read: up over a migrated
+// database, and down over an undone one, must find nothing to do
+async function writesOf(action) {
+    const statements = [];
+    const query = db.query.bind(db);
+    const spy = jest.spyOn(db, 'query').mockImplementation((sql, options) => {
+        statements.push(String(sql));
+        return query(sql, options);
+    });
+    try {
+        await action(db.getQueryInterface(), Sequelize);
+    } finally {
+        spy.mockRestore();
+    }
+    return statements.filter((sql) => !/^\s*SELECT\b/i.test(sql));
+}
+
 // The error number of a statement that must fail, or null if it worked
 async function errnoOf(sql, replacements) {
     try {
@@ -106,6 +125,18 @@ describe('The migrations of the zone administrator, on MySQL (HU-32)', () => {
         expect(await rows('SELECT COUNT(*) AS total FROM admin_action_logs')).toEqual([{ total: 1 }]);
     }, 120000);
 
+    test('up again over the migrated database only reads', async () => {
+        // Act
+        const writes = [];
+        for (const migration of MIGRATIONS) {
+            writes.push(...await writesOf(migration.up));
+        }
+
+        // Assert
+        expect(writes).toEqual([]);
+        expect(await schema()).toEqual(after);
+    });
+
     test('the table keeps one row for each zone and account, and its date is in UTC', async () => {
         // Act
         await run('INSERT INTO zone_admins (id, zone_id, user_id) VALUES (UUID(), ?, ?)', [ZONE, USER]);
@@ -133,7 +164,9 @@ describe('The migrations of the zone administrator, on MySQL (HU-32)', () => {
 
     test('undoing them is refused while a row would break the old rules, and then nothing changes', async () => {
         // Arrange: a line of a new action, and an account with the new role
+        // that administers a zone
         await run("UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'zone_admin') WHERE id = ?", [USER]);
+        await run('INSERT INTO zone_admins (id, zone_id, user_id) VALUES (UUID(), ?, ?)', [ZONE, USER]);
         const now = await schema();
 
         // Act and assert: the log, with its line of a zone
@@ -141,6 +174,13 @@ describe('The migrations of the zone administrator, on MySQL (HU-32)', () => {
         expect(await schema()).toEqual(now);
         await run("DELETE FROM admin_action_logs WHERE action <> 'status_changed'");
         undo(LOGS);
+
+        // The table, with the zone of the account
+        const sinLog = await schema();
+        expect(() => undo(TABLE)).toThrow(/1 row\(s\) in zone_admins/);
+        expect(await schema()).toEqual(sinLog);
+        expect(await rows('SELECT COUNT(*) AS total FROM zone_admins')).toEqual([{ total: 1 }]);
+        await run('DELETE FROM zone_admins');
         undo(TABLE);
 
         // The role, with its account
@@ -149,7 +189,13 @@ describe('The migrations of the zone administrator, on MySQL (HU-32)', () => {
         await run('UPDATE users SET role_id = ? WHERE id = ?', [USER_ROLE, USER]);
         undo(ROLE);
 
-        // Back to the database before them
+        // Back to the database before them, where down again only reads
+        expect(await schema()).toEqual(before);
+        const writes = [];
+        for (const migration of [...MIGRATIONS].reverse()) {
+            writes.push(...await writesOf(migration.down));
+        }
+        expect(writes).toEqual([]);
         expect(await schema()).toEqual(before);
     }, 120000);
 
