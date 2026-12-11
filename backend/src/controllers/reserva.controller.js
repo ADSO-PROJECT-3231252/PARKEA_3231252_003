@@ -382,6 +382,10 @@ async function obtenerConfirmacion(req, res, next) {
                 endTime: sinSalidaAun ? null : reserva.endTime,
                 durationHours: duracionMostrada,
                 holdExpiresAt: reserva.holdExpiresAt,
+                // #391: when it was created, cancelled or finished
+                createdAt: reserva.created_at,
+                cancelledAt: reserva.cancelledAt,
+                finishedAt: reserva.finishedAt,
                 openEnded: reserva.openEnded,
                 latestEndTime: salidaMaxima(reserva),
                 spotFreeUntil: await cupoLibreHasta(reserva),
@@ -819,6 +823,10 @@ async function misReservas(req, res, next) {
                 // #347: the end of the 15 minutes to pay a Pending reservation,
                 // so the list can hide "Pagar" and "Cancelar" when they end
                 holdExpiresAt: r.holdExpiresAt,
+                // #391: when it was created, cancelled or finished
+                createdAt: r.created_at,
+                cancelledAt: r.cancelledAt,
+                finishedAt: r.finishedAt,
                 openEnded: r.openEnded,
                 latestEndTime: salidaMaxima(r),
                 spotFreeUntil: libresHasta[i],
