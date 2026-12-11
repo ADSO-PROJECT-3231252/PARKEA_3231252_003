@@ -43,9 +43,12 @@ describe('The migration of the terms on a database with an account (#376)', () =
         sequelizeCli('db:drop', URL_);
     }, 60000);
 
-    test('the account that existed has no terms, so it must accept them', async () => {
-        // Assert: the administrator of the seeder
-        expect(await rows('SELECT terms_version, terms_accepted_at FROM users')).toEqual([{ terms_version: null, terms_accepted_at: null }]);
+    test('the accounts that existed have no terms, so they must accept them', async () => {
+        // Assert: the administrator and the zone administrator (HU-32) of the seeders
+        expect(await rows('SELECT terms_version, terms_accepted_at FROM users')).toEqual([
+            { terms_version: null, terms_accepted_at: null },
+            { terms_version: null, terms_accepted_at: null },
+        ]);
     });
 
     test('the database refuses a version without its date and a date without its version', async () => {
@@ -57,6 +60,7 @@ describe('The migration of the terms on a database with an account (#376)', () =
     test('undoing it leaves the table as before, and doing it again gives the same table', async () => {
         // Arrange
         const migrated = await usersTable();
+        const accounts = await rows('SELECT COUNT(*) AS total FROM users');
 
         // Act
         sequelizeCli('db:migrate:undo', URL_, ['--name', MIGRATION]);
@@ -66,7 +70,7 @@ describe('The migration of the terms on a database with an account (#376)', () =
         // Assert
         expect(undone).not.toMatch(/terms_|guardian_consent/);
         expect(await usersTable()).toBe(migrated);
-        expect(await rows('SELECT COUNT(*) AS total FROM users')).toEqual([{ total: 1 }]);
+        expect(await rows('SELECT COUNT(*) AS total FROM users')).toEqual(accounts);
     }, 120000);
 
     test('up and down can run again after stopping halfway', async () => {
