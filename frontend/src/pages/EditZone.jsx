@@ -36,15 +36,15 @@ function PageTitle({ zone }) {
 // reservations that hold them (openReservations, AC-05). null when unknown.
 const adminTypesOf = (listed) => (Array.isArray(listed?.vehicleTypes) ? listed.vehicleTypes : null);
 
-// Loads the zone and, apart, its types as the administrator sees them and how
-// many reservations it has. Those only come in the admin list (/zones/all),
-// so if that request fails the form still opens with the types the zone
-// takes: the backend checks the spots in use anyway (AC-03).
+// Loads the zone and, apart, its types as the administrator sees them. Those
+// only come in the admin list (/zones/all), so if that request fails the form
+// still opens with the types the zone takes: the backend checks the spots in
+// use anyway (AC-03). #503: the reservations of the zone are read when
+// "Desactivar zona" is pressed, not here.
 export default function EditZone() {
     const { id } = useParams();
     const [zone, setZone] = useState(null);
     const [adminTypes, setAdminTypes] = useState(null);
-    const [activeReservations, setActiveReservations] = useState(null);
     const [loading, setLoading] = useState(true);
     const [fetchError, setFetchError] = useState(null); // null | 'not_found' | 'noResponse' | 'generic'
 
@@ -60,7 +60,6 @@ export default function EditZone() {
                 setZone(one.value.data.zone);
                 const listed = all.status === 'fulfilled' ? all.value.data.zones.find((z) => z.id === id) : null;
                 setAdminTypes(adminTypesOf(listed));
-                setActiveReservations(listed ? Number(listed.activeReservations) || 0 : null);
                 setFetchError(null);
             })
             .finally(() => setLoading(false));
@@ -124,14 +123,14 @@ export default function EditZone() {
         );
     }
 
-    return <EditZoneForm initialZone={zone} adminTypes={adminTypes} activeReservations={activeReservations} />;
+    return <EditZoneForm initialZone={zone} adminTypes={adminTypes} />;
 }
 
 // HU-31 AC-04 / AC-05: { car: 3 } and { car: 5 } from the admin list
 const countsOf = (adminTypes, name) =>
     Object.fromEntries((adminTypes ?? []).filter((t) => Number.isInteger(t[name])).map((t) => [t.vehicleType, t[name]]));
 
-function EditZoneForm({ initialZone, adminTypes, activeReservations }) {
+function EditZoneForm({ initialZone, adminTypes }) {
     const navigate = useNavigate();
     // The zone as saved: the form may hold changes not saved yet
     const [zone, setZone] = useState(initialZone);
@@ -148,6 +147,11 @@ function EditZoneForm({ initialZone, adminTypes, activeReservations }) {
     const [toggling, setToggling] = useState(false);
     const [toggleError, setToggleError] = useState('');
     const [toggleMessage, setToggleMessage] = useState('');
+    // #503: the reservations of the moment "Desactivar zona" is pressed (null
+    // when unknown), read while `checking`, and why that reading failed (#385)
+    const [checking, setChecking] = useState(false);
+    const [activeReservations, setActiveReservations] = useState(null);
+    const [countFailure, setCountFailure] = useState(null);
 
     // AC-05 (HU-21): a new rate only applies to reservations made from now on
     const rateChanged = VEHICLE_TYPES.some((type) => {
@@ -161,8 +165,9 @@ function EditZoneForm({ initialZone, adminTypes, activeReservations }) {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        // #412: the button is aria-disabled while it waits, so a second Enter or click still arrives here
-        if (saving || toggling) return;
+        // #412: the button is aria-disabled while it waits, so a second Enter or click still arrives here.
+        // #503: also while the reservations are read for the status dialog
+        if (saving || toggling || checking) return;
         setServerError('');
 
         // AC-02 / AC-03: the HU-20 rules, and no type below its spots in use
@@ -219,10 +224,28 @@ function EditZoneForm({ initialZone, adminTypes, activeReservations }) {
     // AC-06: discards the changes and goes back to the list
     const handleCancel = () => navigate('/admin/zones');
 
-    const openDialog = () => {
-        // #412: aria-disabled while the form is saved, so the click still arrives here
-        if (saving) return;
+    // #503: the admin list is read again before the dialog opens, so it counts
+    // the reservations of this moment, as the types turned off do (#420), and
+    // the status of the zone comes from it too (another administrator may have
+    // changed it). If the reading fails, the dialog has no number and says why,
+    // and the zone can still be changed.
+    const openDialog = async () => {
+        // #412: aria-disabled while the form is saved or the count is read, so the click still arrives here
+        if (saving || checking) return;
         setToggleError('');
+        setChecking(true);
+        let current = null;
+        let failure = null;
+        try {
+            const { data } = await getAllZones();
+            current = data.zones.find((z) => z.id === zone.id) ?? null;
+        } catch (err) {
+            failure = loadFailure(err);
+        }
+        if (current) setZone((prev) => ({ ...prev, isActive: current.isActive }));
+        setActiveReservations(current ? Number(current.activeReservations) || 0 : null);
+        setCountFailure(failure);
+        setChecking(false);
         setDialogOpen(true);
     };
 
@@ -255,8 +278,12 @@ function EditZoneForm({ initialZone, adminTypes, activeReservations }) {
     };
     const typeHints = Object.fromEntries(VEHICLE_TYPES.map((type) => [type, typeHintsOf(type, original, form, spotsInUse)]));
 
-    // HU-19 AC-08: the warning counts reservations, not spots
+    // HU-19 AC-08: the warning counts reservations, not spots. #503: without
+    // the count, deactivating also says why it is missing
     const dialog = getZoneToggleDialog({ ...zone, activeReservations });
+    if (countFailure && zone.isActive) {
+        dialog.message += ` ${loadErrorText('No pudimos consultar el número de reservas.', countFailure, null)}`;
+    }
 
     return (
         <div className={PAGE_CLASS}>
@@ -290,7 +317,7 @@ function EditZoneForm({ initialZone, adminTypes, activeReservations }) {
                         <button
                             type="button"
                             onClick={openDialog}
-                            aria-disabled={saving || undefined}
+                            aria-disabled={saving || checking || undefined}
                             className={`flex items-center justify-center gap-2 rounded-md border bg-white px-5 py-2.5 text-label transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-white ${zone.isActive ? 'border-danger text-danger hover:bg-danger-soft' : 'border-parkea-600 text-parkea-600 hover:bg-parkea-50'}`}
                         >
                             {zone.isActive ? (
@@ -302,7 +329,7 @@ function EditZoneForm({ initialZone, adminTypes, activeReservations }) {
                         </button>
                         <button
                             type="submit"
-                            aria-disabled={saving || toggling || undefined}
+                            aria-disabled={saving || toggling || checking || undefined}
                             className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                         >
                             <Save className="h-4 w-4" aria-hidden="true" />
