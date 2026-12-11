@@ -77,8 +77,16 @@ module.exports = {
     },
 
     async down(queryInterface) {
-        if (await tableExists(queryInterface)) {
-            await queryInterface.dropTable(TABLE);
+        if (!(await tableExists(queryInterface))) {
+            return;
         }
+        // Dropping the table would leave each of these accounts as a zone
+        // administrator without zones: change nothing until they go back to
+        // user ("Cambiar rol" removes their rows)
+        const [[{ total }]] = await queryInterface.sequelize.query(`SELECT COUNT(*) AS total FROM ${TABLE}`);
+        if (Number(total) > 0) {
+            throw new Error(`Change these zone administrators to user before undoing this migration, nothing was changed: ${total} row(s) in ${TABLE}`);
+        }
+        await queryInterface.dropTable(TABLE);
     },
 };
