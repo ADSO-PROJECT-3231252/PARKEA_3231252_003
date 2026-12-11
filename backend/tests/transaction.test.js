@@ -232,9 +232,10 @@ describe('Another database error inside a transaction', () => {
 });
 
 describe.each([
-    ['expiration', expirarReservasVencidas, 'Expired'],
-    ['finish', finalizarReservasVencidas, 'Finished'],
-])('The %s job, when one reservation fails (#371)', (_name, runJob, status) => {
+    ['expiration', expirarReservasVencidas, { status: 'Expired' }],
+    // #391: the finish job also saves when it finished the stay
+    ['finish', finalizarReservasVencidas, { status: 'Finished', finishedAt: expect.any(Date) }],
+])('The %s job, when one reservation fails (#371)', (_name, runJob, saved) => {
     test('logs the real error and still processes the next reservations', async () => {
         // Arrange: two reservations, each one in its own transaction
         const first = fakeTransaction();
@@ -258,7 +259,7 @@ describe.each([
         expect(first.rollback).not.toHaveBeenCalled();
         expect(logged.join('\n')).toContain(DEADLOCK);
         expect(logged.join('\n')).not.toContain(ROLLBACK_OF_ENDED);
-        expect(next.update).toHaveBeenCalledWith({ status }, { transaction: second });
+        expect(next.update).toHaveBeenCalledWith(saved, { transaction: second });
         expect(second.commit).toHaveBeenCalled();
     });
 

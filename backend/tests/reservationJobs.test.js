@@ -43,10 +43,13 @@ afterEach(() => {
     jest.restoreAllMocks();
 });
 
+// What each job saves: the finish job also saves when it finished the stay
+// (#391, checked with its exact time below); an expired reservation keeps
+// holdExpiresAt as its date
 describe.each([
-    ['expiration', expirarReservasVencidas, 'Expired', 'Pending'],
-    ['finish', finalizarReservasVencidas, 'Finished', 'Active'],
-])('The %s job (#373)', (_name, runJob, status, before) => {
+    ['expiration', expirarReservasVencidas, 'Expired', 'Pending', { status: 'Expired' }],
+    ['finish', finalizarReservasVencidas, 'Finished', 'Active', { status: 'Finished', finishedAt: expect.any(Date) }],
+])('The %s job (#373)', (_name, runJob, status, before, saved) => {
     test(`marks the reservation ${status}, with no change to its spot or its zone`, async () => {
         // Arrange
         const reserva = reservation('r1');
@@ -57,7 +60,7 @@ describe.each([
 
         // Assert: the reservation was read again, locked, with its status
         expect(lockReservation).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: 'r1', status: before }), transaction, lock: 'UPDATE' }));
-        expect(reserva.update).toHaveBeenCalledWith({ status }, { transaction });
+        expect(reserva.update).toHaveBeenCalledWith(saved, { transaction });
         expect(lockZone).not.toHaveBeenCalled();
         expect(lockSpot).not.toHaveBeenCalled();
         expect(transaction.commit).toHaveBeenCalled();
@@ -74,6 +77,39 @@ describe.each([
         // Assert
         expect(transaction.rollback).toHaveBeenCalled();
         expect(transaction.commit).not.toHaveBeenCalled();
+    });
+});
+
+describe('The dates the jobs save (#391)', () => {
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    test('the finish job saves the moment of its run as the end of the stay', async () => {
+        // Arrange: the job runs at 8:00 a. m. Colombia time, a minute after
+        // the exit time of the stay
+        const run = new Date('2026-11-16T08:00:00-05:00');
+        jest.useFakeTimers({ now: run, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
+        const reserva = reservation('r1');
+        arrange([reserva]);
+
+        // Act
+        await finalizarReservasVencidas();
+
+        // Assert
+        expect(reserva.update).toHaveBeenCalledWith({ status: 'Finished', finishedAt: run }, { transaction });
+    });
+
+    test('the expiration job saves no date: holdExpiresAt already says when the 15 minutes ended', async () => {
+        // Arrange
+        const reserva = reservation('r1');
+        arrange([reserva]);
+
+        // Act
+        await expirarReservasVencidas();
+
+        // Assert
+        expect(reserva.update).toHaveBeenCalledWith({ status: 'Expired' }, { transaction });
     });
 });
 
