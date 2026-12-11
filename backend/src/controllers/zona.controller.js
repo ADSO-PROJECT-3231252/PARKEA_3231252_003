@@ -9,6 +9,7 @@ const { withVehicleTypes, acceptedType } = require('../services/zoneVehicleTypes
 const { VEHICLE_TYPES } = require('../constants/vehicleTypes');
 const { vehicleTypesErrors, vehicleTypesOf } = require('../utils/zoneVehicleTypes');
 const { zoneIdsOf, managesZone } = require('../services/zoneAdmins');
+const { crearZonaCompleta, filasHorario } = require('../services/zoneCreation');
 
 // HU-29: every zone is sent with its opening hours (Zona.toJSON)
 const CON_HORARIO = { model: ZoneSchedule, as: 'schedules' };
@@ -125,12 +126,6 @@ function validarHorario({ open24h, schedule }) {
     return { status: 400, body: { code: ErrorCodes.VALIDATION_ERROR, errors } };
   }
   return null;
-}
-
-// The rows of zone_schedules for a custom schedule (none when open 24 hours)
-function filasHorario(zoneId, { open24h, schedule }) {
-  if (open24h) return [];
-  return schedule.map(({ day, opensAt, closesAt }) => ({ zoneId, dayOfWeek: day, opensAt, closesAt }));
 }
 
 // #371: the answer to a zone that is already saved (after the commit).
@@ -267,28 +262,15 @@ async function createZona(req, res, next) {
       return res.status(409).json({ code: ErrorCodes.ZONE_NAME_TAKEN, message: 'A zone with this name already exists' });
     }
 
-    zona = await Zona.create({
+    zona = await crearZonaCompleta({
       name,
       address,
       latitude,
       longitude,
       open24h: req.body.open24h,
+      schedule: req.body.schedule,
+      tipos,
     }, { transaction: t });
-    await ZoneSchedule.bulkCreate(filasHorario(zona.id, req.body), { transaction: t });
-
-    // The types go before the spots, which must belong to one of them. The
-    // spots of each type are numbered from 1.
-    await ZoneVehicleType.bulkCreate(
-      tipos.map((tipo) => ({ zoneId: zona.id, ...tipo, isAccepting: true })),
-      { transaction: t }
-    );
-    const spots = tipos.flatMap((tipo) => Array.from({ length: tipo.totalSlots }, (_, i) => ({
-      zoneId: zona.id,
-      vehicleType: tipo.vehicleType,
-      spotNumber: i + 1,
-      status: 'Available',
-    })));
-    await ParkingSpot.bulkCreate(spots, { transaction: t });
 
     cuentas = await lasCuentas(zona, { transaction: t });
     await t.commit();
