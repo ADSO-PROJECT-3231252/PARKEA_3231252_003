@@ -332,6 +332,39 @@ describe('The free spots for the chosen hours on the reserve screen (#375)', () 
         expect(screen.getByText(/\(Tarifa: \$\s3\.000 x 2 horas\)/)).toBeInTheDocument();
     });
 
+    test.each([
+        ['30 minutes, the shortest stay', 10, 30, '(Tarifa: $ 2.500 x 30 minutos)', '$ 1.250'],
+        ['1 hour, in singular', 11, 0, '(Tarifa: $ 2.500 x 1 hora)', '$ 2.500'],
+    ])('the cost line of a stay of %s (#504)', async (_stay, hour, minute, line, total) => {
+        // Arrange
+        getAvailabilityForHours.mockResolvedValue({ data: { availableSlots: 7, totalSlots: 10, vehicleType: 'car', hourlyRate: 2500 } });
+        await renderScreen();
+
+        // Act
+        typeEntry(tomorrowAt(10));
+        typeExit(tomorrowAt(hour, minute));
+        await wait();
+
+        // Assert
+        expect(screen.getByText(line)).toBeInTheDocument();
+        expect(screen.getByText('Costo total estimado').nextElementSibling).toHaveTextContent(total);
+    });
+
+    test('the cost line shows the exact duration for a stay of 1 hour and 2 minutes (#504)', async () => {
+        // Arrange
+        getAvailabilityForHours.mockResolvedValue({ data: { availableSlots: 7, totalSlots: 10, vehicleType: 'car', hourlyRate: 2500 } });
+        await renderScreen();
+
+        // Act
+        typeEntry(tomorrowAt(10));
+        typeExit(tomorrowAt(11, 2));
+        await wait();
+
+        // Assert
+        expect(screen.getByText('(Tarifa: $ 2.500 x 1 hora 02 minutos)')).toBeInTheDocument();
+        expect(screen.getByText('Costo total estimado').nextElementSibling).toHaveTextContent('$ 2.583');
+    });
+
     test('an open stay shows the first hour with the rate the API answers (HU-31 AC-10)', async () => {
         // Arrange: the rate of cars went from $2.000 to $3.000 after the screen was opened
         getAvailabilityForHours.mockReturnValue(Promise.resolve({ data: { availableSlots: 7, totalSlots: 10, vehicleType: 'car', hourlyRate: 3000, openEnded: true } }));
