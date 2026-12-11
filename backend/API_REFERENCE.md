@@ -324,8 +324,8 @@ reservation. It needs no session.
 | Method | Route | Access | Description |
 |---|---|---|---|
 | POST | `/reservations` | User | Reserve a spot, assigns one automatically (HU-14): a spot of the type of the vehicle, at the rate of that type, which the reservation keeps (HU-31). A zone that does not accept the type answers 409 `VEHICLE_TYPE_NOT_ACCEPTED` (see below). 30 min–24h duration, up to 48h in advance, no overlap per vehicle. With `openEnded: true` no `endTime` is needed: it is an open stay without an exit time (HU-27). The whole stay must fit the opening hours of the zone (HU-29, see below). A user with an unpaid balance gets 409 `PENDING_BALANCE`. A user can have at most 2 reservations in `Pending` at the same time: with 2, the next one answers 409 `TOO_MANY_PENDING_RESERVATIONS` until one is paid, cancelled or expires (#299) |
-| GET | `/reservations` | User | List my reservations, paginated (HU-18). Optional `?status=` filter: `All` or one of `Pending`, `Active`, `Finished`, `Cancelled`, `Expired`; another one answers 400 `VALIDATION_ERROR` (#378). Optional `?page=&limit=` (at most 100 per page). Each one has `spotVehicleType` (the type of its spot, HU-31), its `vehicle` with `plate` (`null` for a bicycle), `vehicleType` and `frameSerial` (#428), `holdExpiresAt` (until when a `Pending` one can be paid or cancelled, #347; `null` once it is paid), `openEnded`, `latestEndTime` (HU-29), `spotFreeUntil` (#375, see below), `amount` with `amountType` (`estimated`, `paid` or, for an open stay that is running, `so_far`) and `extensions` |
-| GET | `/reservations/:id` | User (owner) | Reservation confirmation details (HU-15), includes `spotVehicleType` (HU-31), its `vehicle` with `plate` (`null` for a bicycle), `vehicleType` and `frameSerial` (#428), `holdExpiresAt`, `latestEndTime` (HU-29), `spotFreeUntil` (#375, see below) and zone coordinates. The rate is the one the reservation keeps, `paymentSummary.hourlyRate`: the zone has none (HU-31). `paymentSummary` has `paidTotal` and `extensions` (HU-28); an open stay that has not ended returns `durationHours: null` and `endTime: null`, and its `paymentSummary.durationHours` is 1, the first hour it charges (HU-27 AC-03) |
+| GET | `/reservations` | User | List my reservations, paginated (HU-18). Optional `?status=` filter: `All` or one of `Pending`, `Active`, `Finished`, `Cancelled`, `Expired`; another one answers 400 `VALIDATION_ERROR` (#378). Optional `?page=&limit=` (at most 100 per page). Each one has `spotVehicleType` (the type of its spot, HU-31), its `vehicle` with `plate` (`null` for a bicycle), `vehicleType` and `frameSerial` (#428), `holdExpiresAt` (until when a `Pending` one can be paid or cancelled, #347; `null` once it is paid), `openEnded`, `latestEndTime` (HU-29), `spotFreeUntil` (#375, see below), `amount` with `amountType` (`estimated`, `paid` or, for an open stay that is running, `so_far`), `extensions`, and `createdAt`, `cancelledAt` and `finishedAt` (#391, see below) |
+| GET | `/reservations/:id` | User (owner) | Reservation confirmation details (HU-15), includes `spotVehicleType` (HU-31), its `vehicle` with `plate` (`null` for a bicycle), `vehicleType` and `frameSerial` (#428), `holdExpiresAt`, `createdAt`, `cancelledAt` and `finishedAt` (#391, see below), `latestEndTime` (HU-29), `spotFreeUntil` (#375, see below) and zone coordinates. The rate is the one the reservation keeps, `paymentSummary.hourlyRate`: the zone has none (HU-31). `paymentSummary` has `paidTotal` and `extensions` (HU-28); an open stay that has not ended returns `durationHours: null` and `endTime: null`, and its `paymentSummary.durationHours` is 1, the first hour it charges (HU-27 AC-03) |
 | PATCH | `/reservations/:id/cancel` | User (owner) | Cancel a reservation (HU-16). A `Pending` one (not paid) while its 15 minutes to pay last, even after its start time (#316); once they end it answers 400 `RESERVATION_EXPIRED` and changes nothing, like the payment, even if the job has not marked it `Expired` yet (#347). An `Expired` one answers the same. An `Active` one (paid) only before its start time, otherwise 409 `RESERVATION_ALREADY_STARTED` (#316). A `Cancelled` or `Finished` one answers 409 `RESERVATION_NOT_CANCELLABLE`. What was paid is marked Refunded, extensions included |
 | PATCH | `/reservations/:id/finish` | User (owner) | Finish an open stay when the user leaves (HU-27). Charges every started hour, subtracts what was paid and creates a pending balance if something is still owed. Optional `expectedHours` (the hours shown to the user): if another hour started meanwhile it answers 409 `STAY_AMOUNT_CHANGED` with the new amount |
 | PATCH | `/reservations/:id/extend` | User (owner) | Extend a paid stay that has not ended (HU-28). `{ fromEndTime, newEndTime, paymentMethod, cardLastFour }` pays the added time now; `{ fromEndTime, openEnded: true }` turns it into an open stay, paid when it ends. Never more than 24 hours from the entry, nor past the closing time of the zone (HU-29). If the exit time changed in another tab it answers 409 `RESERVATION_CHANGED`. A stay never changes spot: if another reservation holds it in the added time, it answers 409 `SPOT_RESERVED_LATER` with `freeUntil` (#373) |
@@ -417,6 +417,26 @@ reservation. It needs no session.
   the same time. A payment checks the 15 minutes after that lock: if they
   ended while it waited, it answers 400 `RESERVATION_EXPIRED`, because a
   new reservation may already have the spot.
+
+### Dates of a reservation (#391)
+
+- `createdAt`: when the reservation was made. The answer of
+  `POST /reservations`, which sends the saved reservation as it is, has it
+  as `created_at`.
+- `cancelledAt`: when it was cancelled, and `null` until then. A payment
+  refunded by that cancellation saves the same moment as `refunded_at`,
+  which the API does not send yet.
+- `finishedAt`: when it became `Finished`, and `null` until then: the moment
+  its user finished an open stay, or the run of the job that finishes the
+  stays whose exit time passed, at most a minute after that exit time.
+- The reservations made before #391 got a `createdAt`: for one that was
+  never paid, the end of its 15 minutes to pay minus those 15 minutes,
+  which is exact; for a paid one (paying clears `holdExpiresAt`), the moment
+  of its first payment, at most 15 minutes after it was made. A reservation that had already finished got
+  its exit time as `finishedAt`. The moment of an old cancellation or
+  refund is not known, so it stays `null`.
+- The zones also save when they were created and last changed, but the API
+  does not send it; the zones created before #391 have no dates.
 
 ## Payments
 
