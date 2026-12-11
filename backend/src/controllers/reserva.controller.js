@@ -110,9 +110,10 @@ async function crear(req, res, next) {
             return res.status(404).json({ code: ErrorCodes.USER_NOT_FOUND, message: 'User not found' });
         }
         // #348: the session was checked when the request arrived, but an admin
-        // may have deactivated the account or made it administrator while this
+        // may have deactivated the account or changed its role while this
         // request waited at the lock of the user. The locked read is the
-        // account as it is now; a new role means it is no longer a user.
+        // account as it is now: any change of role answers FORBIDDEN_ROLE,
+        // also between user and zone_admin (#481).
         if (!usuario.isActive) {
             await t.rollback();
             return res.status(403).json({ code: ErrorCodes.ACCOUNT_DEACTIVATED, message: 'This account has been deactivated' });
