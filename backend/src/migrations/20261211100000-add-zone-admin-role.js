@@ -16,6 +16,11 @@ async function roleColumnType(queryInterface) {
     return type;
 }
 
+async function roleExists(queryInterface) {
+    const [[{ total }]] = await queryInterface.sequelize.query("SELECT COUNT(*) AS total FROM roles WHERE name = 'zone_admin'");
+    return Number(total) > 0;
+}
+
 module.exports = {
     async up(queryInterface) {
         // Adding a value at the end of the list cannot break a row
@@ -24,10 +29,12 @@ module.exports = {
                 "ALTER TABLE roles MODIFY name ENUM('admin', 'user', 'zone_admin') NOT NULL"
             );
         }
-        await queryInterface.sequelize.query(
-            "INSERT INTO roles (id, name) SELECT ?, 'zone_admin' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM roles WHERE name = 'zone_admin')",
-            { replacements: [ZONE_ADMIN_ROLE_ID] }
-        );
+        if (!(await roleExists(queryInterface))) {
+            await queryInterface.sequelize.query(
+                "INSERT INTO roles (id, name) VALUES (?, 'zone_admin')",
+                { replacements: [ZONE_ADMIN_ROLE_ID] }
+            );
+        }
     },
 
     async down(queryInterface) {
@@ -42,7 +49,9 @@ module.exports = {
             throw new Error(`Change the role of these accounts before undoing this migration, nothing was changed: ${total} account(s) with the zone_admin role`);
         }
 
-        await queryInterface.sequelize.query("DELETE FROM roles WHERE name = 'zone_admin'");
+        if (await roleExists(queryInterface)) {
+            await queryInterface.sequelize.query("DELETE FROM roles WHERE name = 'zone_admin'");
+        }
         if ((await roleColumnType(queryInterface)) === WITH_ZONE_ADMIN) {
             await queryInterface.sequelize.query("ALTER TABLE roles MODIFY name ENUM('admin', 'user') NOT NULL");
         }

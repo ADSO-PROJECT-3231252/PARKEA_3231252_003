@@ -16,6 +16,8 @@ const ZONE_INDEX = 'admin_action_logs_target_zone_id';
 
 const enumOf = (actions) => `ENUM(${actions.map((action) => `'${action}'`).join(', ')})`;
 const quoted = (actions) => actions.map((action) => `'${action}'`).join(', ');
+// The list as information_schema writes it: in lower case and without spaces
+const columnTypeOf = (actions) => `enum(${actions.map((action) => `'${action}'`).join(',')})`;
 
 // MySQL does not undo the statements of a migration that fails halfway, so
 // up and down only do what is still missing, and can run again.
@@ -44,7 +46,7 @@ module.exports = {
         const query = (sql) => queryInterface.sequelize.query(sql);
         const now = await state(queryInterface);
 
-        if (now.actionType !== `enum(${quoted([...OLD_ACTIONS, ...NEW_ACTIONS])})`) {
+        if (now.actionType !== columnTypeOf([...OLD_ACTIONS, ...NEW_ACTIONS])) {
             await query(`ALTER TABLE ${TABLE} MODIFY action ${enumOf([...OLD_ACTIONS, ...NEW_ACTIONS])} NOT NULL`);
         }
         if (!now.targetUserNullable) {
@@ -95,7 +97,7 @@ module.exports = {
         if (now.targetUserNullable) {
             await query(`ALTER TABLE ${TABLE} MODIFY target_user_id CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL`);
         }
-        if (now.actionType !== `enum(${quoted(OLD_ACTIONS)})`) {
+        if (now.actionType !== columnTypeOf(OLD_ACTIONS)) {
             await query(`ALTER TABLE ${TABLE} MODIFY action ${enumOf(OLD_ACTIONS)} NOT NULL`);
         }
     },
