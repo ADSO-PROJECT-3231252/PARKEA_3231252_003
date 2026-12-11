@@ -15,6 +15,9 @@ module.exports = {
     NO_TOKEN: 'NO_TOKEN',
     INVALID_TOKEN: 'INVALID_TOKEN',
     FORBIDDEN_ROLE: 'FORBIDDEN_ROLE',
+    // #481: the route needs the session of the other login. The session is
+    // still valid, unlike FORBIDDEN_ROLE.
+    WRONG_SESSION: 'WRONG_SESSION',
     RESET_TOKEN_INVALID: 'RESET_TOKEN_INVALID',
     ACCOUNT_DEACTIVATED: 'ACCOUNT_DEACTIVATED',
     EMAIL_NOT_VERIFIED: 'EMAIL_NOT_VERIFIED',

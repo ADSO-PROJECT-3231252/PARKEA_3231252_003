@@ -1,9 +1,10 @@
 const router = require('express').Router();
-const { verificarToken, verificarRol } = require('../middlewares/auth.middleware');
+const { verificarToken, verificarRol, verificarTipoSesion } = require('../middlewares/auth.middleware');
 const { validarCambiarRol, validarCambiarEstado } = require('../middlewares/admin.validator');
 const adminController = require('../controllers/admin.controller');
 
-router.use(verificarToken, verificarRol('admin'));
+// #481: with an administrator session
+router.use(verificarToken, verificarRol('admin'), verificarTipoSesion('admin'));
 
 router.get('/dashboard', adminController.getDashboard);
 router.get('/dashboard/reservations-by-zone', adminController.getReservasPorZona);

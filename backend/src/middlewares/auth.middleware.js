@@ -91,4 +91,20 @@ function verificarRol(...rolesPermitidos) {
     };
 }
 
-module.exports = { verificarToken, verificarSesion, verificarRol };
+// #481: the kind of session a route needs, 'user' or 'admin'. Checked after
+// verificarRol: an account whose role cannot use the route gets
+// FORBIDDEN_ROLE, and one that only signed in on the other login gets
+// WRONG_SESSION, so the web app opens that login and keeps the session.
+function verificarTipoSesion(session) {
+    return (req, res, next) => {
+        if (!req.usuario || req.usuario.session !== session) {
+            return res.status(403).json({
+                code: ErrorCodes.WRONG_SESSION,
+                message: session === 'admin' ? 'This action needs an administrator session' : 'This action needs a user session',
+            });
+        }
+        next();
+    };
+}
+
+module.exports = { verificarToken, verificarSesion, verificarRol, verificarTipoSesion };
