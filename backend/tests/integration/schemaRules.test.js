@@ -48,7 +48,7 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
         pagoId = (await Pago.findOne({ where: { reservationId: reservaId } })).id;
     });
 
-    test('after db:migrate the database lists the twenty checks (two of them of #428, one of HU-32, nine of HU-33)', async () => {
+    test('after db:migrate the database lists the twenty-one checks (two of them of #428, one of HU-32, ten of HU-33)', async () => {
         // Act
         const [rows] = await run(`
             SELECT CONSTRAINT_NAME AS name FROM information_schema.CHECK_CONSTRAINTS
@@ -77,6 +77,7 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
             'zone_schedules_whole_minutes',
             'zone_vehicle_types_hourly_rate_positive',
             'zone_vehicle_types_total_slots_range',
+            'zones_contact_phone_format',
         ]);
     });
 
@@ -377,7 +378,8 @@ describe('The vehicle types of the zones and of the spots in the database (HU-31
 
         // Assert
         // #391: and the dates of the zone
-        expect(columns.map((column) => column.name)).toEqual(['id', 'name', 'address', 'latitude', 'longitude', 'is_active', 'open_24h', 'created_at', 'updated_at']);
+        // HU-33: contact_phone is the phone of the parking lot, not a count
+        expect(columns.map((column) => column.name)).toEqual(['id', 'name', 'address', 'latitude', 'longitude', 'contact_phone', 'is_active', 'open_24h', 'created_at', 'updated_at']);
     });
 
     test('the spots and the types of a zone go with it, and the spots of a type with their type, so the order of the cascades does not matter', async () => {

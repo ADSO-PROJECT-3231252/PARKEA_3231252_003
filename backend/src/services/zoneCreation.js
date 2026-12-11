@@ -11,8 +11,8 @@ function filasHorario(zoneId, { open24h, schedule }) {
 // saved together or not at all. The super admin creates one (POST /zones),
 // and approving a request creates the one it asked for. `tipos` comes from
 // vehicleTypesOf, already checked.
-async function crearZonaCompleta({ name, address, latitude, longitude, open24h, schedule, tipos }, { transaction }) {
-    const zona = await Zona.create({ name, address, latitude, longitude, open24h }, { transaction });
+async function crearZonaCompleta({ name, address, latitude, longitude, open24h, schedule, contactPhone, tipos }, { transaction }) {
+    const zona = await Zona.create({ name, address, latitude, longitude, open24h, contactPhone }, { transaction });
     await ZoneSchedule.bulkCreate(filasHorario(zona.id, { open24h, schedule }), { transaction });
 
     // The types go before the spots, which must belong to one of them. The
