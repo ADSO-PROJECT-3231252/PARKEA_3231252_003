@@ -174,6 +174,18 @@ describe('The amount the user confirmed (HU-27, AC-06)', () => {
 });
 
 describe('Finishing an open stay (HU-27, AC-07 to AC-09)', () => {
+    test('after its 24 hours, its exit is the end of those hours, and finishedAt is the moment it was finished (#391)', async () => {
+        // Arrange: it started 24 hours and a minute ago, and the job has not finished it yet
+        const reserva = arrange(stay({ startTime: new Date('2026-11-15T07:59:00-05:00'), endTime: colombia('07:59') }));
+
+        // Act
+        const res = await finish();
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(reserva.update).toHaveBeenCalledWith({ endTime: colombia('07:59'), status: 'Finished', finishedAt: NOW }, { transaction });
+    });
+
     test('it is Finished at this moment, and from then its spot is free with no other change (#373)', async () => {
         // Arrange
         const reserva = arrange();
