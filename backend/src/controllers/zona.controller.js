@@ -8,6 +8,7 @@ const availability = require('../services/availability');
 const { withVehicleTypes, acceptedType } = require('../services/zoneVehicleTypes');
 const { VEHICLE_TYPES } = require('../constants/vehicleTypes');
 const { vehicleTypesErrors, vehicleTypesOf } = require('../utils/zoneVehicleTypes');
+const { zoneIdsOf, managesZone } = require('../services/zoneAdmins');
 
 // HU-29: every zone is sent with its opening hours (Zona.toJSON)
 const CON_HORARIO = { model: ZoneSchedule, as: 'schedules' };
@@ -74,9 +75,9 @@ function validarZona({ name, address, latitude, longitude, vehicleTypes }) {
   if (address.trim().length > 255) {
     return { status: 400, body: { code: ErrorCodes.VALIDATION_ERROR, errors: [{ path: 'address', msg: 'address must be at most 255 characters' }] } };
   }
-  const errores = vehicleTypesErrors(vehicleTypes);
-  if (errores.length > 0) {
-    return { status: 400, body: { code: ErrorCodes.VALIDATION_ERROR, errors: errores } };
+  const errorTipos = validarTipos(vehicleTypes);
+  if (errorTipos) {
+    return errorTipos;
   }
   if (!coordenadasValidas(latitude, longitude)) {
     return { status: 400, body: { code: ErrorCodes.INVALID_COORDINATES, message: 'latitude must be between -90 and 90, and longitude between -180 and 180' } };
@@ -86,6 +87,30 @@ function validarZona({ name, address, latitude, longitude, vehicleTypes }) {
   }
   return null;
 }
+
+// HU-31: the vehicle types of a zone, with the same shape of error as
+// validarZona. HU-32: a zone administrator edits them without the other
+// fields of the zone.
+function validarTipos(vehicleTypes) {
+  if (vehicleTypes == null) {
+    return { status: 400, body: { code: ErrorCodes.MISSING_REQUIRED_FIELDS, message: 'vehicleTypes is required' } };
+  }
+  const errores = vehicleTypesErrors(vehicleTypes);
+  if (errores.length > 0) {
+    return { status: 400, body: { code: ErrorCodes.VALIDATION_ERROR, errors: errores } };
+  }
+  return null;
+}
+
+// HU-32 (AC-07): only the super admin changes these fields of a zone
+const CAMPOS_BLOQUEADOS = ['name', 'address', 'latitude', 'longitude'];
+
+// HU-32: a zone administrator manages only their zones (zone_admins). The
+// super admin (admin) manages every zone.
+const esAdminDeZona = (req) => req.usuario.rol === 'zone_admin';
+
+// HU-32 (AC-08): a zone of someone else answers like a zone that does not exist
+const ZONA_NO_ENCONTRADA = { code: ErrorCodes.ZONE_NOT_FOUND, message: 'Zone not found' };
 
 // HU-29 (AC-01, AC-02): the admin chooses "Abierta 24 horas" (open24h: true)
 // or a custom schedule (open24h: false) with the days the zone opens. Same
@@ -279,17 +304,27 @@ async function createZona(req, res, next) {
   return responderZonaGuardada(res, 201, 'Zone created successfully', zona, cuentas);
 }
 
-// PUT /api/zones/:id — admin only
+// PUT /api/zones/:id — admin, or a zone administrator for their zones
 async function updateZona(req, res, next) {
-  const error = validarZona(req.body) || validarHorario(req.body);
+  const deZona = esAdminDeZona(req);
+  if (deZona) {
+    // HU-32 (AC-07): sent at all, even with the saved value, so the form of
+    // "Mi parqueadero" leaves them out of the body
+    const fields = CAMPOS_BLOQUEADOS.filter((campo) => Object.hasOwn(req.body ?? {}, campo));
+    if (fields.length > 0) {
+      return res.status(400).json({
+        code: ErrorCodes.ZONE_FIELD_LOCKED,
+        message: 'Only the administrator changes the name, the address and the location of a zone',
+        fields,
+      });
+    }
+  }
+  const error = (deZona ? validarTipos(req.body?.vehicleTypes) : validarZona(req.body)) || validarHorario(req.body);
   if (error) {
     return res.status(error.status).json(error.body);
   }
 
   const { id } = req.params;
-  const name = req.body.name.trim();
-  const address = req.body.address.trim();
-  const { latitude, longitude } = req.body;
   // HU-31: the vehicle types the zone accepts from now on
   const tipos = vehicleTypesOf(req.body.vehicleTypes);
 
@@ -297,6 +332,12 @@ async function updateZona(req, res, next) {
   let zona;
   let cuentas;
   try {
+    // HU-32: before the lock, so a zone of someone else is never locked
+    if (deZona && !(await managesZone(req.usuario.id, id, { transaction: t }))) {
+      await t.rollback();
+      return res.status(404).json(ZONA_NO_ENCONTRADA);
+    }
+
     // Locked so a reservation can't take a spot while the capacity changes.
     // #371: the zone first and then its spots; crear and ampliar lock the
     // zone first too, and the payment after its reservation, so they wait
@@ -305,14 +346,23 @@ async function updateZona(req, res, next) {
     zona = await Zona.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
     if (!zona) {
       await t.rollback();
-      return res.status(404).json({ code: ErrorCodes.ZONE_NOT_FOUND, message: 'Zone not found' });
+      return res.status(404).json(ZONA_NO_ENCONTRADA);
     }
 
-    // HU-21 AC-02: the new name must not belong to another zone
-    const mismoNombre = await Zona.findOne({ where: { name, id: { [Op.ne]: id } }, transaction: t });
-    if (mismoNombre) {
-      await t.rollback();
-      return res.status(409).json({ code: ErrorCodes.ZONE_NAME_TAKEN, message: 'A zone with this name already exists' });
+    // HU-32: a zone administrator keeps the name, the address and the
+    // location. HU-21 AC-02: the new name must not belong to another zone.
+    const lugar = deZona ? {} : {
+      name: req.body.name.trim(),
+      address: req.body.address.trim(),
+      latitude: req.body.latitude,
+      longitude: req.body.longitude,
+    };
+    if (!deZona) {
+      const mismoNombre = await Zona.findOne({ where: { name: lugar.name, id: { [Op.ne]: id } }, transaction: t });
+      if (mismoNombre) {
+        await t.rollback();
+        return res.status(409).json({ code: ErrorCodes.ZONE_NAME_TAKEN, message: 'A zone with this name already exists' });
+      }
     }
 
     // HU-31 AC-05: a type that the zone accepted and is not in the list is
@@ -349,13 +399,7 @@ async function updateZona(req, res, next) {
       }
     }
 
-    await zona.update({
-      name,
-      address,
-      latitude,
-      longitude,
-      open24h: req.body.open24h,
-    }, { transaction: t });
+    await zona.update({ ...lugar, open24h: req.body.open24h }, { transaction: t });
 
     // HU-29: the new hours replace the old ones. The reservations that
     // already exist keep their times (decision 8, AC-07).
@@ -377,7 +421,8 @@ async function updateZona(req, res, next) {
   return responderZonaGuardada(res, 200, 'Zone updated successfully', zona, cuentas);
 }
 
-// PATCH /api/zones/:id/toggle — admin only, activate/deactivate instead of deleting
+// PATCH /api/zones/:id/toggle — admin, or a zone administrator for their
+// zones. Activate/deactivate instead of deleting
 // #304: the body says the state wanted ({ isActive: true | false }) and the
 // zone gets it, so two admins who deactivate it at the same time both leave
 // it inactive, instead of the second one activating it again.
@@ -395,11 +440,15 @@ async function toggleZona(req, res, next) {
     // deactivating does not change them, and if counting fails nothing was
     // changed, so the request can be repeated.
     const leida = await enUnMomento(async (transaction) => {
+      // HU-32: a zone of someone else answers like one that does not exist
+      if (esAdminDeZona(req) && !(await managesZone(req.usuario.id, id, { transaction }))) {
+        return null;
+      }
       const encontrada = await Zona.findByPk(id, { include: [CON_HORARIO], transaction });
       return encontrada && { zona: encontrada, cuentas: await lasCuentas(encontrada, { transaction }) };
     });
     if (!leida) {
-      return res.status(404).json({ code: ErrorCodes.ZONE_NOT_FOUND, message: 'Zone not found' });
+      return res.status(404).json(ZONA_NO_ENCONTRADA);
     }
     const { zona, cuentas } = leida;
 
@@ -513,13 +562,16 @@ async function getDisponibilidadPorHoras(req, res, next) {
   }
 }
 
-// GET /api/zones/all — admin only, ALL zones regardless of active status (HU-19, AC-01)
+// GET /api/zones/all — ALL zones regardless of active status (HU-19, AC-01)
+// for the admin; HU-32: only their zones for a zone administrator
 async function getTodasLasZonas(req, res, next) {
   try {
     // activeReservations: Pending or Active reservations of each zone, so the
     // screen can warn before deactivating it (HU-19, AC-08)
     const zonas = await enUnMomento(async (transaction) => {
+      const where = esAdminDeZona(req) ? { id: await zoneIdsOf(req.usuario.id, { transaction }) } : {};
       const leidas = await Zona.findAll({
+        where,
         attributes: {
           include: [[
             sequelize.literal(`(
