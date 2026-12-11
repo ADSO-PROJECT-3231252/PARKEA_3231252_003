@@ -11,6 +11,8 @@ module.exports = (sequelize, DataTypes) => {
       // HU-31: the vehicle types the zone accepts, with the spots and the
       // rate of each one
       Zona.hasMany(models.ZoneVehicleType, { foreignKey: 'zoneId', as: 'vehicleTypes' });
+      // HU-32: its administrators. A zone without them belongs to the platform.
+      Zona.hasMany(models.ZoneAdmin, { foreignKey: 'zoneId', as: 'admins' });
     }
 
     // HU-29: the API sends the hours as `schedule`, one item for each day the
