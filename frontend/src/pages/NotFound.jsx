@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Home } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { homeOf } from '../utils/sessionKind';
 import notFoundImage from '../assets/not-found.webp';
 
 const FOCUS_RING =
@@ -25,7 +26,8 @@ const TEXT_HALO = { textShadow: '0 0 10px var(--color-illustration), 0 0 4px var
 // picture fills the screen and the page grows below it when the text needs room.
 export default function NotFound() {
     const { user } = useAuth();
-    const homeLink = user?.role === 'admin' ? '/admin/dashboard' : '/';
+    // #482: the start of the role and the kind of session
+    const homeLink = homeOf(user);
 
     // #431: pb-20 leaves room at the end of the page for the button of the
     // accessibility panel, which has no footer to sit over here
