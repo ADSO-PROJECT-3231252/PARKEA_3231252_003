@@ -32,6 +32,8 @@ module.exports = {
     MIN_ONE_ADMIN_REQUIRED: 'MIN_ONE_ADMIN_REQUIRED',
     USER_HAS_OPEN_RESERVATIONS: 'USER_HAS_OPEN_RESERVATIONS',
     INVALID_ROLE: 'INVALID_ROLE',
+    // HU-32: "Cambiar rol" of a zone administrator to anything but user
+    ZONE_ADMIN_ONLY_TO_USER: 'ZONE_ADMIN_ONLY_TO_USER',
     INVALID_RANGE: 'INVALID_RANGE',
 
     // Vehicles
