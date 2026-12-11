@@ -14,7 +14,11 @@ const errorMessages = {
     DOCUMENT_ALREADY_REGISTERED: 'Este número de documento ya está registrado',
     ROLE_NOT_CONFIGURED: 'Error de configuración del sistema. Contacta al administrador',
     INVALID_CREDENTIALS: 'Correo o contraseña incorrectos',
-    NOT_ADMIN_ACCOUNT: 'Esta cuenta no tiene privilegios de administrador',
+    // #482: each kind of session has its own login (#481). The texts of
+    // HU-32 AC-03, with their final period.
+    NOT_ADMIN_ACCOUNT: 'Esta cuenta es de usuario. Inicia sesión en el login de usuarios.',
+    USE_ADMIN_LOGIN: 'Esta cuenta es de administrador. Inicia sesión como administrador.',
+    WRONG_SESSION: 'Esta pantalla es de otro tipo de sesión. Inicia sesión en este login para verla',
     NO_TOKEN: 'Debes iniciar sesión para continuar',
     INVALID_TOKEN: 'Tu sesión expiró. Inicia sesión de nuevo',
     FORBIDDEN_ROLE: 'No tienes permiso para realizar esta acción',

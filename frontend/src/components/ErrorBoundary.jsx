@@ -2,6 +2,7 @@ import { Component } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Home, RefreshCw } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { homeOf } from '../utils/sessionKind';
 
 const FOCUS_RING =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600 focus-visible:ring-offset-2';
@@ -12,7 +13,8 @@ const FOCUS_RING =
 // that failed.
 function PageError() {
     const { user } = useAuth();
-    const homeLink = user?.role === 'admin' ? '/admin/dashboard' : '/';
+    // #482: the start of the role and the kind of session
+    const homeLink = homeOf(user);
 
     return (
         <main className="flex min-h-screen flex-col items-center justify-center bg-neutral-50 px-4 py-10 text-center">

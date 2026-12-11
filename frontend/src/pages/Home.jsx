@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import {
     MapPin,
     CalendarCheck,
@@ -27,6 +27,7 @@ import { nextReservationChange, shownStatus } from '../utils/reservationStatus';
 import { MAX_TIMER_MS } from '../utils/extendStay';
 import { spotLabel } from '../utils/vehicleTypes';
 import { loadErrorText, loadFailure } from '../utils/errorMessages';
+import { homeOf, sessionView } from '../utils/sessionKind';
 
 import heroVisitorIllustration from '../assets/hero-visitor.webp';
 import heroUserIllustration from '../assets/hero-user.webp';
@@ -553,6 +554,11 @@ export default function Home() {
     const { user } = useAuth();
 
     if (!user) return <VisitorHome />;
-    if (user.role === 'admin') return <AdminHome />;
+    // #482: what the home shows depends on the role and the kind of session.
+    // A zone administrator in an administrator session starts on "Mi
+    // parqueadero"; in a user session it sees the home of a user.
+    const view = sessionView(user);
+    if (view === 'admin') return <AdminHome />;
+    if (view === 'zoneAdmin') return <Navigate to={homeOf(user)} replace />;
     return <AuthenticatedHome key={user.id} user={user} />;
 }

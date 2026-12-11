@@ -18,7 +18,7 @@ function renderVehicles() {
                     <Route
                         path="/vehicles"
                         element={
-                            <ProtectedRoute role="user">
+                            <ProtectedRoute view="user">
                                 <h1>Mis vehículos</h1>
                             </ProtectedRoute>
                         }
@@ -94,7 +94,7 @@ test('a tab that shows the login follows a session started in another tab, witho
         <MemoryRouter initialEntries={['/login']}>
             <AuthProvider>
                 <Routes>
-                    <Route element={<GuestRoute />}>
+                    <Route element={<GuestRoute session="user" />}>
                         <Route path="/login" element={<h1>Iniciar sesión</h1>} />
                     </Route>
                     <Route path="/" element={<h1>Inicio</h1>} />
@@ -135,7 +135,7 @@ test('a signed-in tab follows the account signed in by another tab, so it never 
                     <Route
                         path="/vehicles"
                         element={
-                            <ProtectedRoute role="user">
+                            <ProtectedRoute view="user">
                                 <WhoIsSignedIn />
                             </ProtectedRoute>
                         }

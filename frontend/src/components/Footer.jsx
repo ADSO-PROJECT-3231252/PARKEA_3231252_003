@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { sessionOf } from '../utils/sessionKind';
 
 // Thin separator between the footer items, only when they share a line.
 function Separator() {
@@ -13,7 +14,9 @@ function Separator() {
 
 export default function Footer() {
     const { user } = useAuth();
-    const isAdmin = user?.role === 'admin';
+    // #482: every administrator session, of the super admin or of a zone
+    // administrator
+    const isAdminSession = sessionOf(user) === 'admin';
     const year = new Date().getFullYear();
 
     // #431: the bottom padding leaves room for the button of the
@@ -34,7 +37,7 @@ export default function Footer() {
                         Términos y política de datos
                     </Link>
                 </p>
-                {isAdmin && (
+                {isAdminSession && (
                     <p className="flex items-center gap-1.5 whitespace-nowrap">
                         <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
                         Acceso exclusivo para administradores
