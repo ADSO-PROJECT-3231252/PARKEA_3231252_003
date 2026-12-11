@@ -20,6 +20,12 @@
 //   because their dates are not known; a new row gets the moment it is
 //   written.
 //
+// A row written without these dates gets UTC_TIMESTAMP() and not
+// CURRENT_TIMESTAMP, which is the time of the MySQL session: Sequelize sets
+// it in UTC, but a client with the time of Colombia (Workbench, a script)
+// would save it 5 hours off. The SQL of the team is in UTC, and a default
+// with an expression needs MySQL 8.0.13 or later (Azure has 8.4).
+//
 // MySQL does not undo the statements of a migration that fails halfway, so up
 // and down only do what is still missing, and can run again.
 const HOLD_MINUTES = 15;
@@ -57,7 +63,7 @@ module.exports = {
                 WHERE r.created_at IS NULL
             `);
             await query('UPDATE reservations SET created_at = start_time WHERE created_at IS NULL');
-            await query('ALTER TABLE reservations MODIFY created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP');
+            await query('ALTER TABLE reservations MODIFY created_at DATETIME NOT NULL DEFAULT (UTC_TIMESTAMP())');
         }
         if (!reservations.cancelled_at) {
             await query('ALTER TABLE reservations ADD COLUMN cancelled_at DATETIME NULL AFTER created_at');
@@ -86,10 +92,10 @@ module.exports = {
         }
         zones = await columnsOf(queryInterface, 'zones');
         if (zones.created_at.defaultValue === null) {
-            await query('ALTER TABLE zones MODIFY created_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP');
+            await query('ALTER TABLE zones MODIFY created_at DATETIME NULL DEFAULT (UTC_TIMESTAMP())');
         }
         if (zones.updated_at.defaultValue === null) {
-            await query('ALTER TABLE zones MODIFY updated_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP');
+            await query('ALTER TABLE zones MODIFY updated_at DATETIME NULL DEFAULT (UTC_TIMESTAMP())');
         }
     },
 

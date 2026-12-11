@@ -114,13 +114,13 @@ async function expectMigrated() {
     expect(await otherColumns()).toEqual(before);
 
     const reservations = await columnsOf('reservations');
-    expect(reservations.created_at).toMatchObject({ allowNull: false, defaultValue: 'CURRENT_TIMESTAMP' });
+    expect(reservations.created_at).toMatchObject({ allowNull: false, defaultValue: 'utc_timestamp()' });
     expect(reservations.cancelled_at).toMatchObject({ allowNull: true, defaultValue: null });
     expect(reservations.finished_at).toMatchObject({ allowNull: true, defaultValue: null });
     expect((await columnsOf('payments')).refunded_at).toMatchObject({ allowNull: true, defaultValue: null });
     const zones = await columnsOf('zones');
-    expect(zones.created_at).toMatchObject({ allowNull: true, defaultValue: 'CURRENT_TIMESTAMP' });
-    expect(zones.updated_at).toMatchObject({ allowNull: true, defaultValue: 'CURRENT_TIMESTAMP' });
+    expect(zones.created_at).toMatchObject({ allowNull: true, defaultValue: 'utc_timestamp()' });
+    expect(zones.updated_at).toMatchObject({ allowNull: true, defaultValue: 'utc_timestamp()' });
 }
 
 describe('Adding the dates of reservations, payments and zones, on MySQL (#391)', () => {
@@ -162,16 +162,21 @@ describe('Adding the dates of reservations, payments and zones, on MySQL (#391)'
         await expectMigrated();
     }, 120000);
 
-    test('after it, a new row written without its dates gets the moment it was written', async () => {
+    test('after it, a new row written without its dates gets the moment it was written, in UTC', async () => {
         // Arrange
         const now = (await rows('SELECT UTC_TIMESTAMP() AS now'))[0].now;
 
-        // Act: like a seeder or a row written by hand
-        await run(`INSERT INTO zones (id, name, address, latitude, longitude)
-            VALUES ('50000000-0000-4000-8000-000000000002', 'Norte', 'Calle 2', 4.8133, -75.6961)`);
-        await run(`INSERT INTO reservations (id, user_id, zone_id, vehicle_id, start_time, end_time, spot_number, status, applied_hourly_rate)
-            VALUES (:id, :user, :zone, :vehicle, '2026-11-18 08:00:00', '2026-11-18 09:00:00', 1, 'Pending', 2000)`,
-        { id: reservationId(8), user: USER, zone: ZONE, vehicle: VEHICLE });
+        // Act: like a seeder, or a row written by hand from a MySQL client in
+        // the time of Colombia (one connection, so the session keeps it)
+        await db.transaction(async (transaction) => {
+            await db.query("SET time_zone = '-05:00'", { transaction });
+            await db.query(`INSERT INTO zones (id, name, address, latitude, longitude)
+                VALUES ('50000000-0000-4000-8000-000000000002', 'Norte', 'Calle 2', 4.8133, -75.6961)`, { transaction });
+            await db.query(`INSERT INTO reservations (id, user_id, zone_id, vehicle_id, start_time, end_time, spot_number, status, applied_hourly_rate)
+                VALUES (:id, :user, :zone, :vehicle, '2026-11-18 08:00:00', '2026-11-18 09:00:00', 1, 'Pending', 2000)`,
+            { replacements: { id: reservationId(8), user: USER, zone: ZONE, vehicle: VEHICLE }, transaction });
+            await db.query("SET time_zone = '+00:00'", { transaction });
+        });
 
         // Assert: within a few seconds of now
         const [zone] = await rows("SELECT created_at, updated_at FROM zones WHERE name = 'Norte'");
