@@ -61,4 +61,48 @@ async function enviarCorreoVerificacion(destinatario, verifyUrl, primerNombre) {
     });
 }
 
-module.exports = { enviarCorreoRecuperacion, enviarCorreoVerificacion };
+// HU-33 AC-06: the request to register a parking lot was approved. The
+// button opens the administrator login, where the zone is managed.
+async function enviarCorreoSolicitudAprobada(destinatario, primerNombre, zoneName, loginUrl) {
+    const email = buildEmail({
+        title: 'Tu parqueadero fue aprobado',
+        preview: `${zoneName} ya está en PARKEA.`,
+        firstName: primerNombre,
+        message: `Aprobamos tu solicitud: el parqueadero "${zoneName}" ya está en PARKEA y eres su administrador. Entra por el login de administradores para gestionarlo.`,
+        buttonLabel: 'Ir al login de administradores',
+        url: loginUrl,
+        note: 'Con la misma cuenta sigues reservando como usuario en el **login de usuarios**.',
+        notYou: 'Si no pediste registrar un parqueadero, cambia la contraseña de tu cuenta.',
+    });
+
+    await transporter.sendMail({
+        from: remitente,
+        to: destinatario,
+        subject: 'Tu parqueadero fue aprobado en PARKEA',
+        ...email,
+    });
+}
+
+// HU-33 AC-07: the request was rejected, with the reason. The button opens
+// "Mi solicitud", where a new request can be sent.
+async function enviarCorreoSolicitudRechazada(destinatario, primerNombre, zoneName, reason, requestUrl) {
+    const email = buildEmail({
+        title: 'Tu solicitud no fue aprobada',
+        preview: `Revisamos la solicitud de ${zoneName}.`,
+        firstName: primerNombre,
+        message: `Revisamos tu solicitud del parqueadero "${zoneName}" y no fue aprobada. Puedes corregirla y enviar una nueva.`,
+        buttonLabel: 'Ver mi solicitud',
+        url: requestUrl,
+        note: `**Motivo:** ${reason}`,
+        notYou: 'Si no pediste registrar un parqueadero, cambia la contraseña de tu cuenta.',
+    });
+
+    await transporter.sendMail({
+        from: remitente,
+        to: destinatario,
+        subject: 'Tu solicitud de parqueadero en PARKEA',
+        ...email,
+    });
+}
+
+module.exports = { enviarCorreoRecuperacion, enviarCorreoVerificacion, enviarCorreoSolicitudAprobada, enviarCorreoSolicitudRechazada };
