@@ -1,25 +1,37 @@
 import { startTransition, useState } from 'react';
-import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Eye, EyeOff, ShieldCheck, UserRound, ArrowLeft } from 'lucide-react';
 import { isValidEmail, isNotEmpty } from '../utils/validators';
 import { loginAdmin } from '../services/authService';
 import { translateError } from '../utils/errorMessages';
 import { useAuth } from '../hooks/useAuth';
 import { takeExpiredSessionReturn } from '../utils/expiredSessionReturn';
+import { canOpen, homeOf, sessionView } from '../utils/sessionKind';
+import { sessionEndedMessage } from '../utils/sessionEndedMessage';
 import logo from '../assets/logo.webp';
 
 export default function AdminLogin() {
-    const [form, setForm] = useState({ email: '', password: '' });
+    // #307: sent by "Iniciar sesión como administrador" of the user login
+    const { state } = useLocation();
+    // #482: the email of the account that comes from the other login
+    const [form, setForm] = useState(() => ({ email: state?.email ?? '', password: '' }));
     const [errors, setErrors] = useState({});
     const [serverError, setServerError] = useState('');
+    // #482: NOT_ADMIN_ACCOUNT shows a link to the login of users
+    const [serverErrorCode, setServerErrorCode] = useState('');
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
 
     const { loginUser } = useAuth();
     const navigate = useNavigate();
-    // #307: sent by "Iniciar sesión como administrador" of the user login
-    const { state } = useLocation();
-    const sessionExpired = state?.sessionExpired === true;
+    // #482: an administrator session that ends comes back to this login, with
+    // the reason in the address, as the user login (api.js)
+    const [searchParams] = useSearchParams();
+    const sessionEnded = sessionEndedMessage(searchParams);
+    const sessionExpired =
+        state?.sessionExpired === true ||
+        searchParams.get('expired') === '1' ||
+        searchParams.get('wrongSession') === '1';
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -54,11 +66,12 @@ export default function AdminLogin() {
         try {
             const { data } = await loginAdmin(form);
             const savedReturn = takeExpiredSessionReturn(data.user.id);
-            // #307: the admin screen it was sent away from, or the one where its
-            // session expired, like Login.jsx. Any other screen is not of an
-            // administrator, so it starts on its dashboard.
+            // #307: the screen it was sent away from, or the one where its
+            // session expired, like Login.jsx, only if this session opens it.
+            // #482: otherwise the super admin starts on its dashboard and a zone
+            // administrator on "Mi parqueadero".
             const from = state?.from || (sessionExpired ? savedReturn : null);
-            const destination = from?.startsWith('/admin/') ? from : '/admin/dashboard';
+            const destination = canOpen(sessionView(data.user), from) ? from : homeOf(data.user);
             startTransition(() => {
                 navigate(destination);
                 loginUser(data.token, data.user);
@@ -68,6 +81,7 @@ export default function AdminLogin() {
             // the invalid credentials
             const code = err.response?.data?.code;
             setServerError(translateError(code));
+            setServerErrorCode(code ?? '');
         } finally {
             setLoading(false);
         }
@@ -106,12 +120,30 @@ export default function AdminLogin() {
                             </p>
                         </div>
 
+                        {sessionEnded && !serverError && (
+                            <p
+                                role="alert"
+                                className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
+                            >
+                                {sessionEnded}
+                            </p>
+                        )}
                         {serverError && (
                             <p
                                 role="alert"
                                 className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
                             >
                                 {serverError}
+                                {/* #482: the account signs in on the login of users */}
+                                {serverErrorCode === 'NOT_ADMIN_ACCOUNT' && (
+                                    <Link
+                                        to={sessionExpired ? '/login?expired=1' : '/login'}
+                                        state={{ from: state?.from, email: form.email.trim() }}
+                                        className="mt-1 block font-medium underline hover:no-underline"
+                                    >
+                                        Ir al login de usuarios
+                                    </Link>
+                                )}
                             </p>
                         )}
 
