@@ -197,14 +197,18 @@ describe('Signing up asks for the terms (#376)', () => {
 });
 
 describe('Signing in says whether the account accepted the current terms (#376)', () => {
+    // #481: a zone administrator, the role that both logins open a session for
     function account(changes) {
         jest.spyOn(Usuario, 'findOne').mockResolvedValue({
             id: 'user-laura', fullName: 'Laura Gómez', email: 'laura@correo.test', password: passwordHash,
-            isActive: true, emailVerifiedAt: new Date(), passwordVersion: 0, role: { name: 'admin' }, ...changes,
+            isActive: true, emailVerifiedAt: new Date(), passwordVersion: 0, role: { name: 'zone_admin' }, ...changes,
         });
     }
 
-    test.each(['/api/auth/login', '/api/auth/login-admin'])('%s: an account with the current version gets termsAccepted true', async (path) => {
+    test.each([
+        ['/api/auth/login', 'user'],
+        ['/api/auth/login-admin', 'admin'],
+    ])('%s: an account with the current version gets termsAccepted true', async (path, session) => {
         // Arrange
         account({ termsVersion: TERMS_VERSION });
 
@@ -213,7 +217,7 @@ describe('Signing in says whether the account accepted the current terms (#376)'
 
         // Assert
         expect(res.status).toBe(200);
-        expect(res.body.user).toEqual({ id: 'user-laura', fullName: 'Laura Gómez', email: 'laura@correo.test', role: 'admin', termsAccepted: true });
+        expect(res.body.user).toEqual({ id: 'user-laura', fullName: 'Laura Gómez', email: 'laura@correo.test', role: 'zone_admin', session, termsAccepted: true });
     });
 
     test.each([

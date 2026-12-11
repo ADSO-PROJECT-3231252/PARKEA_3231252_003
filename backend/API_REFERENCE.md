@@ -9,17 +9,29 @@ after 1 hour, and stop working as soon as the password of the account changes
 like a token that is not valid or has expired (#378). Only tokens signed with
 HS256 are accepted.
 
-In the Access column, **Authenticated** is any signed-in account, **User**
-only an account with the user role and **Admin** only an administrator (the
-super admin). **Zone admin** is an account with the `zone_admin` role (HU-32):
-it manages only the zones of `zone_admins`, and a zone of someone else
+Each token has a kind of session (#481): `POST /auth/login` opens a **user
+session** (for the roles `user` and `zone_admin`) and `POST /auth/login-admin`
+an **administrator session** (for `admin` and `zone_admin`). A zone admin has
+both with the same account. A route that needs the session of the other login
+answers 403 `WRONG_SESSION`: the session is still valid, so the web app opens
+the other login instead of signing out. A token from before #481 has no kind:
+it counts as an administrator session for the role `admin` and as a user
+session for the others. When the role is not allowed, the route answers
+`FORBIDDEN_ROLE` before looking at the session.
+
+In the Access column, **Authenticated** is any signed-in account with either
+session, **User** an account with the role `user` or `zone_admin` and a user
+session, and **Admin** only an administrator (the super admin) with an
+administrator session. **Zone admin** is an account with the `zone_admin`
+role (HU-32), with an administrator session: it manages only the zones of
+`zone_admins`, and a zone of someone else
 answers 404 `ZONE_NOT_FOUND`, like a zone that does not exist. A zone admin
 gets 403 `FORBIDDEN_ROLE` on every `/admin/*` route and on `POST /zones`. The
 vehicles, reservations and payments belong to users: an administrator gets
 403 `FORBIDDEN_ROLE` there (#316). The role is read from the database on
 every request, not from the token. Creating a reservation and paying it read
 the account again after locking it (#348): if an administrator deactivated it
-or made it administrator while the request waited, it answers 403
+or changed its role while the request waited, it answers 403
 `ACCOUNT_DEACTIVATED` or `FORBIDDEN_ROLE` and saves nothing.
 
 An account that has not accepted the current version of the terms and the
@@ -54,8 +66,8 @@ logged with their method and path too.
 | Method | Route | Access | Description |
 |---|---|---|---|
 | POST | `/auth/register` | Public | Register a new user (HU-01). A submitted full name containing a blocked whole word returns 400 `NAME_NOT_ALLOWED` (#281). It needs `acceptTerms: true` (only the value `true`; the checkbox also declares that the person is of age) and `termsVersion`, the version of the terms the web app showed: without them it answers 400 `VALIDATION_ERROR`, and with a version that is not the current one 409 `TERMS_VERSION_OUTDATED` (#376). The account saves the version and the date. With `documentType` `TI` (a minor, from 16 years old, the age of a driving licence) it also needs `guardianConsent: true`, the declaration that the legal representative authorized the processing of the data (Ley 1581, article 7; Decreto 1377 de 2013, article 12); without it 400 `VALIDATION_ERROR`, and its date is saved too. The account is created as not verified and gets a verification email (HU-30). The email and the document of an account that is not verified stay taken while one of its links is valid; after that, a new sign-up takes the place of that account. Two sign-ups with the same data at the same moment answer 201 and 409. Attempt limit, see below |
-| POST | `/auth/login` | Public | Log in and receive a JWT (HU-05). An account that is not verified answers `403 EMAIL_NOT_VERIFIED`, only after the right password (HU-30). `user.termsAccepted` says whether the account accepted the current version of the terms; if it is `false`, the web app shows them before anything else (#376). Attempt limit, see below |
-| POST | `/auth/login-admin` | Public | Log in as administrator; rejects non-admin accounts (HU-06) and accounts that are not verified (HU-30). Answers `user.termsAccepted` like `/auth/login` (#376). Shares the attempt limit of `/auth/login` |
+| POST | `/auth/login` | Public | Log in and receive a JWT with a user session (HU-05, #481), for the roles `user` and `zone_admin`. Answers `{ message, token, user }`, with `user` = `{ id, fullName, email, role, session, termsAccepted }` and `session` = `"user"`. An account that is not verified answers `403 EMAIL_NOT_VERIFIED`, only after the right password (HU-30). The role is checked at the end, after the right password, the deactivated account and the verified email: the super admin gets 403 `USE_ADMIN_LOGIN` (#481). `user.termsAccepted` says whether the account accepted the current version of the terms; if it is `false`, the web app shows them before anything else (#376). Attempt limit, see below |
+| POST | `/auth/login-admin` | Public | Log in with an administrator session (`session` = `"admin"`), for the roles `admin` and `zone_admin` (#481); a `user` account gets 403 `NOT_ADMIN_ACCOUNT` (HU-06), and accounts that are not verified get 403 `EMAIL_NOT_VERIFIED` (HU-30). Answers like `/auth/login` (#376). A wrong password answers only 401 `INVALID_CREDENTIALS` in both logins, so nobody learns which accounts are administrators. Shares the attempt limit of `/auth/login` |
 | POST | `/auth/forgot-password` | Public | Request a password recovery email (HU-07, phase 1). Always responds the same way, and just as fast, whether the email exists or not. A new link makes the previous ones stop working. Attempt limit, see below |
 | POST | `/auth/reset-password` | Public | Set a new password using the emailed token (HU-07, phase 2). Token is single-use, expires in 1 hour. It also verifies an account that was not verified yet, because the link proves the email is the user's (HU-30). The sessions of the account and its other recovery links stop working. The same password as the current one answers `400 PASSWORD_UNCHANGED`, and the link still works after that answer. Attempt limit, see below |
 | POST | `/auth/verify-email` | Public | Verify the email with the token of the link `{ token }` (HU-30). Single-use, expires in 24 hours; a used, expired or unknown token answers `400 VERIFICATION_TOKEN_INVALID` |
@@ -473,10 +485,10 @@ reservation. It needs no session.
 
 | Method | Route | Access | Description |
 |---|---|---|---|
-| GET | `/users/me` | Authenticated | Load my profile (HU-08), with `termsAccepted`, `termsVersion`, `termsAcceptedAt` and `guardianConsentAt` (#376). Also before accepting the terms |
+| GET | `/users/me` | Authenticated | Load my profile (HU-08), with `termsAccepted`, `termsVersion`, `termsAcceptedAt` and `guardianConsentAt` (#376). Also before accepting the terms. `role` is the role of the account now (`admin`, `zone_admin` or `user`), and `session` the kind of session of this token (`user` or `admin`, #481) |
 | POST | `/users/me/terms` | Authenticated | Accept the current version of the terms `{ termsVersion }` (#376), also before accepting them; an account with `TI` also sends `guardianConsent: true` (400 `VALIDATION_ERROR` without it). Answers `{ termsAccepted, termsVersion, termsAcceptedAt, guardianConsentAt }`. A version that is not the current one answers 409 `TERMS_VERSION_OUTDATED` and saves nothing. Accepting again, or twice at the same moment, keeps the date of the first time |
 | PUT | `/users/me` | Authenticated | Edit full name and phone (HU-08). A submitted full name containing a blocked whole word returns 400 `NAME_NOT_ALLOWED` (#281). Email and document are never editable. At least one of the two must come: without both it answers 400 `MISSING_REQUIRED_FIELDS` (#300) |
-| PUT | `/users/me/password` | Authenticated | Change password (HU-08). The other sessions of the account and its recovery links stop working; the answer brings a new `token` so this session goes on. Attempt limit, see [Attempt limits](#attempt-limits) |
+| PUT | `/users/me/password` | Authenticated | Change password (HU-08). The other sessions of the account and its recovery links stop working; the answer brings a new `token` so this session goes on, with the same kind of session (#481). Attempt limit, see [Attempt limits](#attempt-limits) |
 
 ## Admin
 

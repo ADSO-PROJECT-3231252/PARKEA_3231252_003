@@ -1,12 +1,13 @@
 const router = require('express').Router();
 const { body, validationResult } = require('express-validator');
-const { verificarToken, verificarRol } = require('../middlewares/auth.middleware');
+const { verificarToken, verificarRol, verificarTipoSesion } = require('../middlewares/auth.middleware');
 const reservaController = require('../controllers/reserva.controller');
 const ErrorCodes = require('../constants/errorCodes');
 const { isTextOrMissing } = require('../utils/validation');
 
 // #316: only user accounts make reservations; an administrator gets 403 FORBIDDEN_ROLE
-const soloUsuarios = [verificarToken, verificarRol('user')];
+// #481: a user, or a zone administrator, with a user session
+const soloUsuarios = [verificarToken, verificarRol('user', 'zone_admin'), verificarTipoSesion('user')];
 
 // The ids and the dates must be text; missing ones are still reported by the
 // controller as MISSING_REQUIRED_FIELDS

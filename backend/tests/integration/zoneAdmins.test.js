@@ -7,6 +7,7 @@ const jwt = require('jsonwebtoken');
 const request = require('supertest');
 const { Usuario, Rol, Zona, ZoneAdmin, ZoneVehicleType, AdminActionLog, Reserva } = require('../../src/models');
 const { TERMS_VERSION } = require('../../src/constants/terms');
+const { createSessionToken } = require('../../src/utils/sessionToken');
 const { app, inMinutes, unique, createUser, adminToken, createZone, reserve } = require('./helpers');
 
 const roleId = async (name) => (await Rol.findOne({ where: { name } })).id;
@@ -14,16 +15,15 @@ const roleOf = async (id) => (await Usuario.findByPk(id, { include: [{ model: Ro
 const zonesOf = async (userId) => (await ZoneAdmin.findAll({ where: { userId } })).map((fila) => fila.zoneId).sort();
 const bearer = (token) => ({ Authorization: `Bearer ${token}` });
 
-// A user (createUser, with a car) who becomes the administrator of `zonas`.
-// Their token is the one of a sign-in: the role is read from the database
-// on every request.
+// A user (createUser, with a car) who becomes the administrator of `zonas`,
+// with the token of the administrator login (#481)
 async function createZoneAdmin(zonas = []) {
     const cuenta = await createUser();
     await cuenta.usuario.update({ roleId: await roleId('zone_admin') });
     for (const zona of zonas) {
         await ZoneAdmin.create({ zoneId: zona.id, userId: cuenta.usuario.id });
     }
-    return cuenta;
+    return { ...cuenta, token: createSessionToken(cuenta.usuario, 'zone_admin', 'admin') };
 }
 
 // Another super admin, so a test can change an account with two of them

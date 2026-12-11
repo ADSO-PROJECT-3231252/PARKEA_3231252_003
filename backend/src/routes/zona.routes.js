@@ -1,17 +1,20 @@
 const express = require('express');
 const router = express.Router();
-const { verificarToken, verificarRol } = require('../middlewares/auth.middleware');
+const { verificarToken, verificarRol, verificarTipoSesion } = require('../middlewares/auth.middleware');
 const { getZonas, getTodasLasZonas, createZona, updateZona, toggleZona, getZonaPorId, getDisponibilidadPorHoras } = require('../controllers/zona.controller');
+
+// #481: these roles, with an administrator session
+const conSesionDeAdministrador = (...roles) => [verificarToken, verificarRol(...roles), verificarTipoSesion('admin')];
 
 router.get('/', getZonas);
 // HU-32: a zone administrator gets and changes only their zones (the
 // controller checks it); creating a zone stays for the admin
-router.get('/all', verificarToken, verificarRol('admin', 'zone_admin'), getTodasLasZonas);
+router.get('/all', conSesionDeAdministrador('admin', 'zone_admin'), getTodasLasZonas);
 router.get('/:id', getZonaPorId);
 // #375: public, the free spots of a zone for some hours
 router.get('/:id/availability', getDisponibilidadPorHoras);
-router.post('/', verificarToken, verificarRol('admin'), createZona);
-router.put('/:id', verificarToken, verificarRol('admin', 'zone_admin'), updateZona);
-router.patch('/:id/toggle', verificarToken, verificarRol('admin', 'zone_admin'), toggleZona);
+router.post('/', conSesionDeAdministrador('admin'), createZona);
+router.put('/:id', conSesionDeAdministrador('admin', 'zone_admin'), updateZona);
+router.patch('/:id/toggle', conSesionDeAdministrador('admin', 'zone_admin'), toggleZona);
 
 module.exports = router;
