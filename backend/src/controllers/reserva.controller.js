@@ -43,7 +43,8 @@ async function responderReservaCreada(res, reserva, spotVehicleType) {
     try {
         reservaCompleta = await Reserva.findByPk(reserva.id, {
             include: [
-                { model: Zona, as: 'zone' },
+                // #391: the dates of the zone are not sent by the API
+                { model: Zona, as: 'zone', attributes: { exclude: ['created_at', 'updated_at'] } },
                 { model: Vehiculo, as: 'vehicle' },
             ],
         });
