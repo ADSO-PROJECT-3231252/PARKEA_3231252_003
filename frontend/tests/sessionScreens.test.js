@@ -78,6 +78,8 @@ describe('The Header of each view (#482)', () => {
         expect(navLinks()).toEqual([['Mi parqueadero', '/my-parking']]);
         expect(screen.getByRole('link', { name: 'Ir al inicio' })).toHaveAttribute('href', '/my-parking');
         expect(screen.getByText('Administrador de zona')).toBeInTheDocument();
+        // On a phone it says "Administrador", and a screen reader hears the whole name
+        expect(screen.getByText('Administrador')).toHaveTextContent('Administrador de zona');
     });
 
     test('its menu has no "Mis vehículos"', async () => {

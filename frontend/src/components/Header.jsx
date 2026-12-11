@@ -203,7 +203,11 @@ export default function Header() {
                             {/* #482: on a phone the short name leaves room for the menus */}
                             {view === 'zoneAdmin' && (
                                 <span className="inline-block whitespace-nowrap rounded-full border border-parkea-600 bg-parkea-50 px-2 py-0.5 text-caption text-parkea-600 sm:px-3 sm:py-1 sm:text-label">
-                                    <span className="sm:hidden">Administrador</span>
+                                    <span className="sm:hidden">
+                                        Administrador
+                                        {/* A screen reader hears the whole name */}
+                                        <span className="sr-only"> de zona</span>
+                                    </span>
                                     <span className="hidden sm:inline">Administrador de zona</span>
                                 </span>
                             )}
