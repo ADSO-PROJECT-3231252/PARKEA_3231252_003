@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AdminZones from '../src/pages/AdminZones';
 import EditZone from '../src/pages/EditZone';
-import { getAllZones, getZone, toggleZone } from '../src/services/zoneService';
+import { getAllZones, getZone, toggleZone, updateZone } from '../src/services/zoneService';
 
 // #503: the dialog to activate or deactivate a zone counts the Pending or
 // Active reservations of the moment its button is pressed, in "Gestión de
@@ -15,6 +15,7 @@ jest.mock('../src/services/zoneService', () => ({
     getZone: jest.fn(),
     getAllZones: jest.fn(),
     toggleZone: jest.fn(),
+    updateZone: jest.fn(),
 }));
 
 const CENTRO = {
@@ -250,6 +251,12 @@ describe('"Editar zona" counts the reservations when "Desactivar zona" is presse
         expect(button).not.toBeDisabled();
         expect(button).toHaveFocus();
         expect(screen.getByRole('button', { name: 'Guardar cambios' })).toHaveAttribute('aria-disabled', 'true');
+
+        // Act: "Guardar cambios" while it reads
+        await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+        // Assert: nothing is sent
+        expect(updateZone).not.toHaveBeenCalled();
 
         // Act: the list answers
         await later.resolve(answer([listed(0)]));
