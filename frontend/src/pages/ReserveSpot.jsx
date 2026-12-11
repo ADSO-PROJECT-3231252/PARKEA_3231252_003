@@ -27,7 +27,7 @@ import { VEHICLE_TYPES, vehicleTypeLabel, vehicleTypePlural } from '../utils/veh
 import { plateText } from '../utils/vehicleIdentity';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
 import { REQUIRED_MESSAGE } from '../utils/validators';
-import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
+import { loadErrorText, loadFailure, MAX_ACTIVE_VEHICLES, translateError } from '../utils/errorMessages';
 import {
     closingOf,
     colombiaTime,
@@ -132,7 +132,10 @@ function ZoneHours({ zone, entry }) {
 // HU-31 AC-11: none of the vehicles of the user is of a type the zone
 // accepts. It offers the zones for each type the user has (the list with that
 // filter, AC-09) and registering a vehicle, which comes back here (#217).
-function NoVehicleFits({ zone, acceptedTypes, ownTypes, typeTurnedOff, vehicleAdded, turnedOffRef }) {
+// #500: with the most vehicles allowed, registering one would only end in the
+// 409 after the whole form, so it says so and sends to "Mis vehículos"
+// instead, as that screen does (#389).
+function NoVehicleFits({ zone, acceptedTypes, ownTypes, atVehicleLimit, typeTurnedOff, vehicleAdded, turnedOffRef }) {
     // AC-12: the form disappeared because the type was turned off meanwhile,
     // so the focus goes to the message that says it
     useEffect(() => {
@@ -161,6 +164,12 @@ function NoVehicleFits({ zone, acceptedTypes, ownTypes, typeTurnedOff, vehicleAd
                     ? `Esta zona recibe ${joinTypes(acceptedTypes)}, y ninguno de tus vehículos es de ${acceptedTypes.length === 1 ? 'ese tipo' : 'esos tipos'}.`
                     : 'Esta zona no está recibiendo reservas en este momento.'}
             </p>
+            {atVehicleLimit && (
+                <p id="reserve-vehicle-limit-notice" className="flex items-start gap-1.5 text-caption text-neutral-600">
+                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Tienes el máximo de {MAX_ACTIVE_VEHICLES} vehículos. Elimina uno para registrar otro.
+                </p>
+            )}
             <div className="flex flex-wrap gap-3">
                 {ownTypes.map((type) => (
                     <Link
@@ -172,15 +181,26 @@ function NoVehicleFits({ zone, acceptedTypes, ownTypes, typeTurnedOff, vehicleAd
                         Ver zonas para {vehicleTypePlural(type)}
                     </Link>
                 ))}
-                {/* #217: after saving the vehicle, the app comes back here */}
-                <Link
-                    to="/vehicles/new"
-                    state={{ returnTo: `/reserve/${zone.id}` }}
-                    className="flex items-center gap-2 rounded-md border border-neutral-200 px-4 py-2 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600"
-                >
-                    <Car className="h-4 w-4" aria-hidden="true" />
-                    Registrar un vehículo
-                </Link>
+                {atVehicleLimit ? (
+                    <Link
+                        to="/vehicles"
+                        aria-describedby="reserve-vehicle-limit-notice"
+                        className="flex items-center gap-2 rounded-md border border-neutral-200 px-4 py-2 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600"
+                    >
+                        <Car className="h-4 w-4" aria-hidden="true" />
+                        Mis vehículos
+                    </Link>
+                ) : (
+                    // #217: after saving the vehicle, the app comes back here
+                    <Link
+                        to="/vehicles/new"
+                        state={{ returnTo: `/reserve/${zone.id}` }}
+                        className="flex items-center gap-2 rounded-md border border-neutral-200 px-4 py-2 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600"
+                    >
+                        <Car className="h-4 w-4" aria-hidden="true" />
+                        Registrar un vehículo
+                    </Link>
+                )}
             </div>
         </div>
     );
@@ -583,6 +603,7 @@ export default function ReserveSpot() {
                     zone={zone}
                     acceptedTypes={acceptedTypes}
                     ownTypes={ownTypes}
+                    atVehicleLimit={vehicles.length >= MAX_ACTIVE_VEHICLES}
                     typeTurnedOff={typeTurnedOff}
                     vehicleAdded={returned.vehicleAdded}
                     turnedOffRef={turnedOffRef}
