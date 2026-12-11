@@ -242,6 +242,17 @@ async function aprobarSolicitud(req, res, next) {
                 await t.rollback();
                 return res.status(409).json({ code: ErrorCodes.ZONE_REQUEST_ACCOUNT_DEACTIVATED, message: 'The account of this request is deactivated' });
             }
+            // Only a user or a zone administrator is in zone_admins (HU-32):
+            // an account made super admin after sending the request cannot
+            // get a zone, because going back to user would not remove it.
+            // The request can still be rejected.
+            const [rolUsuario, rolDeZona, rolAdmin] = await Promise.all(['user', 'zone_admin', 'admin'].map(
+                (name) => Rol.findOne({ where: { name }, attributes: ['id'], transaction: t })
+            ));
+            if (usuario.roleId === rolAdmin.id) {
+                await t.rollback();
+                return res.status(409).json({ code: ErrorCodes.ZONE_REQUEST_ACCOUNT_IS_ADMIN, message: 'The account of this request is an administrator' });
+            }
             const [tipos, horario] = await Promise.all([
                 ZoneRequestVehicleType.findAll({ where: { requestId: id }, transaction: t }),
                 ZoneRequestSchedule.findAll({ where: { requestId: id }, transaction: t }),
@@ -259,13 +270,7 @@ async function aprobarSolicitud(req, res, next) {
             await ZoneAdmin.create({ zoneId: zona.id, userId: usuario.id, addedBy: adminId }, { transaction: t });
 
             // A user becomes a zone administrator; a zone administrator only
-            // gets one more zone, and an account made super admin after
-            // sending the request keeps that role. Vehicles, reservations and
-            // sessions stay.
-            const [rolUsuario, rolDeZona] = await Promise.all([
-                Rol.findOne({ where: { name: 'user' }, attributes: ['id'], transaction: t }),
-                Rol.findOne({ where: { name: 'zone_admin' }, attributes: ['id'], transaction: t }),
-            ]);
+            // gets one more zone. Vehicles, reservations and sessions stay.
             if (usuario.roleId === rolUsuario.id) {
                 await usuario.update({ roleId: rolDeZona.id }, { transaction: t });
             }

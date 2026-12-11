@@ -298,17 +298,23 @@ describe('Approving a request (HU-33 AC-06 and AC-08)', () => {
         expect(zonas).toEqual([primera.id, (await Zona.findOne({ where: { name } })).id].sort());
     });
 
-    test('an account made super admin after sending the request keeps that role', async () => {
+    test('the request of an account made super admin after sending it answers 409 and changes nothing, and can be rejected', async () => {
         // Arrange
-        const { cuenta, id } = await conSolicitud();
+        const { cuenta, id, name } = await conSolicitud();
         await cuenta.usuario.update({ roleId: await roleId('admin') });
 
         // Act
         const res = await aprobar(id);
+        const rechazo = await rechazar(id, REASON);
 
         // Assert
-        expect(res.status).toBe(200);
+        expect(res.status).toBe(409);
+        expect(res.body).toEqual({ code: 'ZONE_REQUEST_ACCOUNT_IS_ADMIN', message: 'The account of this request is an administrator' });
+        expect(await Zona.count({ where: { name } })).toBe(0);
+        expect(await ZoneAdmin.count({ where: { userId: cuenta.usuario.id } })).toBe(0);
         expect(await roleOf(cuenta.usuario.id)).toBe('admin');
+        expect(rechazo.status).toBe(200);
+        expect(aprobada).not.toHaveBeenCalled();
     });
 
     test('two approvals at the same moment create one zone, and the other answers 409', async () => {
