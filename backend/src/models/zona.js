@@ -22,6 +22,9 @@ module.exports = (sequelize, DataTypes) => {
     // accepts. The controllers add them too (services/zoneVehicleTypes.js).
     toJSON() {
       const values = { ...this.get() };
+      // #391: the dates are kept for the history, but not sent by the API
+      delete values.created_at;
+      delete values.updated_at;
       if (values.schedules !== undefined) {
         values.schedule = values.open24h ? [] : values.schedules
           .map((s) => ({ day: s.dayOfWeek, opensAt: s.opensAt, closesAt: s.closesAt }))
@@ -67,11 +70,23 @@ module.exports = (sequelize, DataTypes) => {
       defaultValue: true,
       field: 'open_24h',
     },
+    // #391: written by Sequelize when the zone is created and changed. NULL
+    // for the zones created before #391, whose dates are not known
+    created_at: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+    updated_at: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
   }, {
     sequelize,
     modelName: 'Zona',
     tableName: 'zones',
-    timestamps: false,
+    timestamps: true,
+    createdAt: 'created_at',
+    updatedAt: 'updated_at',
   });
   return Zona;
 };

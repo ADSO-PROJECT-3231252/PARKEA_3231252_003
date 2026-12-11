@@ -366,7 +366,8 @@ describe('The vehicle types of the zones and of the spots in the database (HU-31
         `);
 
         // Assert
-        expect(columns.map((column) => column.name)).toEqual(['id', 'name', 'address', 'latitude', 'longitude', 'is_active', 'open_24h']);
+        // #391: and the dates of the zone
+        expect(columns.map((column) => column.name)).toEqual(['id', 'name', 'address', 'latitude', 'longitude', 'is_active', 'open_24h', 'created_at', 'updated_at']);
     });
 
     test('the spots and the types of a zone go with it, and the spots of a type with their type, so the order of the cascades does not matter', async () => {
