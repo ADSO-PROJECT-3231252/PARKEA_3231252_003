@@ -77,6 +77,7 @@ Open http://localhost:5173.
 ## 5. Sign in
 
 - Administrator: the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD` (or `admin@parkea.com` in demo mode), at http://localhost:5173/admin/login. It is already verified, so it needs no email.
+- Zone administrator (HU-32, only in demo mode): `zona@parkea.com`, with the password of the demo administrator. It manages the zone Centro at http://localhost:5173/admin/login, and reserves as a user at http://localhost:5173/login.
 - User: create an account with “Crear cuenta” at http://localhost:5173/register. Then open the email “Confirma tu correo de PARKEA” in your Mailtrap inbox and click “Confirmar mi correo”: from then on the account can sign in. The link works for 24 hours. If it expired, try to sign in: the page tells you to confirm the email and offers “Reenviar correo”.
 - Every account must accept the terms and the personal data policy (#376): a new account checks the box of the sign-up, and the administrator sees them with “Aceptar” the first time it signs in.
 

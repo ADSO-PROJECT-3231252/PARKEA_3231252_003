@@ -1,11 +1,13 @@
 -- PARKEA (SIGMUI) — Official database schema
 -- Written from a database built with the Sequelize migrations in
--- backend/src/migrations (42 migrations, up to
--- 20261210200000-add-dates-to-reservations-payments-and-zones), with SHOW
--- CREATE TABLE, so it has the same tables, columns, defaults, indexes,
--- foreign keys and CHECK constraints. The 41st migration (#429) only rewrites
--- saved data; the 42nd (#391) adds the dates of reservations, payments and
--- zones. The application's database is created with those migrations and
+-- backend/src/migrations (45 migrations, up to
+-- 20261211100200-add-zone-actions-to-admin-action-logs), with SHOW CREATE
+-- TABLE, so it has the same tables, columns, defaults, indexes, foreign keys
+-- and CHECK constraints. The 41st migration (#429) only rewrites saved data;
+-- the 42nd (#391) adds the dates of reservations, payments and zones; the
+-- 43rd to 45th (#480) add the role of the zone administrator, the table of
+-- the administrators of each zone and the new actions of the change log.
+-- The application's database is created with those migrations and
 -- seeders (see README); this file is the readable reference of the same
 -- design, and the comments explain each table.
 
@@ -13,9 +15,12 @@ CREATE DATABASE IF NOT EXISTS parkea_db;
 USE parkea_db;
 
 -- 1. Table: roles
+-- HU-32 (#480): zone_admin is a user who also manages their own zones. Its
+-- migration inserts the role, because the published database already ran
+-- the seeders.
 CREATE TABLE `roles` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-    `name` enum('admin','user') NOT NULL,
+    `name` enum('admin','user','zone_admin') NOT NULL,
     PRIMARY KEY (`id`),
     UNIQUE KEY `name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -350,19 +355,51 @@ CREATE TABLE `email_verification_tokens` (
 
 -- 12. Table: admin_action_logs
 -- Relation: users (1) - (N) admin_action_logs, twice (admin and target)
--- Audit trail of role and account-status changes made by administrators
--- (HU-23, AC-14). RESTRICT keeps the trail even if an account is removed
+-- Relation: zones (1) - (N) admin_action_logs (target zone, HU-32)
+-- Audit trail of the changes made by administrators (HU-23, AC-14): roles
+-- and account status, and since HU-32 (#480) the requests, the
+-- administrators of each zone, the photos and the reviews. Some of these
+-- point only to a zone, so target_user_id can be NULL, and the CHECK keeps
+-- an account or a zone in every row. RESTRICT keeps the trail even if an
+-- account or a zone is removed
 CREATE TABLE `admin_action_logs` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `admin_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-    `target_user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-    `action` enum('role_changed','status_changed') NOT NULL,
+    `target_user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+    `target_zone_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+    `action` enum('role_changed','status_changed','request_approved','request_rejected','zone_admin_added','zone_admin_removed','zone_photo_removed','review_hidden') NOT NULL,
     `details` varchar(255) NOT NULL,
     `created_at` datetime NOT NULL,
     PRIMARY KEY (`id`),
     KEY `admin_id` (`admin_id`),
     KEY `target_user_id` (`target_user_id`),
     KEY `admin_action_logs_created_at_idx` (`created_at`),
+    KEY `admin_action_logs_target_zone_id` (`target_zone_id`),
     CONSTRAINT `admin_action_logs_ibfk_1` FOREIGN KEY (`admin_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
-    CONSTRAINT `admin_action_logs_ibfk_2` FOREIGN KEY (`target_user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT
+    CONSTRAINT `admin_action_logs_ibfk_2` FOREIGN KEY (`target_user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `admin_action_logs_target_zone_id_fk` FOREIGN KEY (`target_zone_id`) REFERENCES `zones` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `admin_action_logs_has_target` CHECK (((`target_user_id` is not null) or (`target_zone_id` is not null)))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 13. Table: zone_admins
+-- Relation: zones (1) - (N) zone_admins - (N) users (1)
+-- The administrators of each zone (HU-32, #480). A zone can have several,
+-- and a zone without rows belongs to the platform: only the super admin
+-- manages it. The API reads these rows on every request of a zone
+-- administrator. The zone and the account take their rows with them
+-- (CASCADE); added_by is the super admin who approved the request or added
+-- them, NULL for the rows of the seeders
+CREATE TABLE `zone_admins` (
+    `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `zone_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `added_by` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+    `created_at` datetime NOT NULL DEFAULT (utc_timestamp()),
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `zone_admins_zone_user_unique` (`zone_id`,`user_id`),
+    KEY `added_by` (`added_by`),
+    KEY `zone_admins_user_id` (`user_id`),
+    CONSTRAINT `zone_admins_ibfk_1` FOREIGN KEY (`zone_id`) REFERENCES `zones` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `zone_admins_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `zone_admins_ibfk_3` FOREIGN KEY (`added_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
