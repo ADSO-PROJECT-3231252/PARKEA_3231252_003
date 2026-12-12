@@ -132,7 +132,18 @@ async function crearSolicitud(req, res, next) {
         // HU-33 AC-03: the account is locked first, so two requests sent at
         // the same moment wait for each other, and the second one sees the
         // first. The first plain read comes after the lock, so it sees it too.
-        await Usuario.findByPk(userId, { attributes: ['id'], transaction: t, lock: t.LOCK.UPDATE });
+        const cuenta = await Usuario.findByPk(userId, { attributes: ['id', 'isActive', 'roleId'], transaction: t, lock: t.LOCK.UPDATE });
+        // #348: the session was checked when the request arrived, but an
+        // admin may have deactivated the account or changed its role while
+        // this one waited at the lock: the locked read is the account now
+        if (!cuenta || !cuenta.isActive) {
+            await t.rollback();
+            return res.status(403).json({ code: ErrorCodes.ACCOUNT_DEACTIVATED, message: 'This account has been deactivated' });
+        }
+        if (cuenta.roleId !== req.usuario.roleId) {
+            await t.rollback();
+            return res.status(403).json({ code: ErrorCodes.FORBIDDEN_ROLE, message: 'You do not have permission for this action' });
+        }
         const pendiente = await ZoneRequest.findOne({ where: { userId, status: 'Pending' }, attributes: ['id'], transaction: t });
         if (pendiente) {
             await t.rollback();
