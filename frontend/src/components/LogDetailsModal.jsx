@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { formatDate, formatTime } from '../utils/format';
-import { describeLog } from '../utils/adminUsersHelpers';
+import { ACTION_LABELS, describeLog, logZoneName } from '../utils/adminUsersHelpers';
 
 // Read-only dialog with the details of one "Cambios recientes" entry (HU-23).
 // Same keyboard behaviour as ConfirmDialog (WCAG 2.1 AA): focus moves into
@@ -51,6 +51,9 @@ export default function LogDetailsModal({ log, onClose }) {
 
     if (!log) return null;
 
+    // #485: a line can point to a zone, and only to a zone
+    const zoneName = logZoneName(log);
+
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
             <div className="absolute inset-0 bg-neutral-900/50" aria-hidden="true" onClick={onClose} />
@@ -76,10 +79,18 @@ export default function LogDetailsModal({ log, onClose }) {
                 </div>
 
                 <dl className="mt-4 space-y-2.5 text-body">
-                    <div className="flex justify-between gap-3">
-                        <dt className="text-neutral-600">Usuario</dt>
-                        <dd className="text-right text-neutral-900">{log.targetUser?.fullName || '—'}</dd>
-                    </div>
+                    {log.targetUser && (
+                        <div className="flex justify-between gap-3">
+                            <dt className="text-neutral-600">Usuario</dt>
+                            <dd className="text-right text-neutral-900">{log.targetUser.fullName}</dd>
+                        </div>
+                    )}
+                    {zoneName && (
+                        <div className="flex justify-between gap-3">
+                            <dt className="text-neutral-600">Zona</dt>
+                            <dd className="min-w-0 break-words text-right text-neutral-900">{zoneName}</dd>
+                        </div>
+                    )}
                     <div className="flex justify-between gap-3">
                         <dt className="text-neutral-600">Realizado por</dt>
                         <dd className="text-right text-neutral-900">{log.admin?.fullName || '—'}</dd>
@@ -87,7 +98,7 @@ export default function LogDetailsModal({ log, onClose }) {
                     <div className="flex justify-between gap-3">
                         <dt className="text-neutral-600">Tipo de acción</dt>
                         <dd className="text-right text-neutral-900">
-                            {log.action === 'role_changed' ? 'Cambio de rol' : 'Cambio de estado'}
+                            {ACTION_LABELS[log.action] ?? log.action}
                         </dd>
                     </div>
                     <div className="flex justify-between gap-3">

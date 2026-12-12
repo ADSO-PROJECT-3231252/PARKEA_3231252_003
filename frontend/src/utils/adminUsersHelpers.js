@@ -14,12 +14,55 @@ export function nextRoleOf(role) {
     return role === 'user' ? 'admin' : 'user';
 }
 
+// "Tipo de acción" of each change of the log (HU-23, and HU-32 since #485)
+export const ACTION_LABELS = {
+    role_changed: 'Cambio de rol',
+    status_changed: 'Cambio de estado',
+    request_approved: 'Solicitud aprobada',
+    request_rejected: 'Solicitud rechazada',
+    zone_admin_added: 'Administrador de zona agregado',
+    zone_admin_removed: 'Administrador de zona quitado',
+    zone_photo_removed: 'Foto de zona eliminada',
+    review_hidden: 'Reseña ocultada',
+};
+
+// #485: the zone of a line. A rejected request created no zone, so its name
+// comes from `details`: `Request rejected: zone "Name"`.
+export function logZoneName(log) {
+    if (log.targetZone?.name) return log.targetZone.name;
+    const match = /zone "(.+)"$/.exec(log.details || '');
+    return match ? match[1] : '';
+}
+
+const startWithCapital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
 // The backend's audit-log `details` field is a short English sentence
 // (e.g. `Role changed from "user" to "admin"` / `Status changed to active`).
 // Parse the part we need and render it as a Spanish sentence.
 export function describeLog(log) {
     const targetName = log.targetUser?.fullName || 'Un usuario';
     const adminName = log.admin?.fullName || 'un administrador';
+    const zoneName = logZoneName(log);
+    const ofZone = zoneName ? `la zona ${zoneName}` : 'una zona';
+    // In the middle of a sentence, a user without a name is "un usuario"
+    const user = log.targetUser?.fullName || 'un usuario';
+
+    switch (log.action) {
+        case 'request_approved':
+            return startWithCapital(`${adminName} aprobó la solicitud de ${user} y se creó ${ofZone}.`);
+        case 'request_rejected':
+            return startWithCapital(`${adminName} rechazó la solicitud de ${user} para ${ofZone}.`);
+        case 'zone_admin_added':
+            return `${targetName} fue agregado como administrador de ${ofZone} por ${adminName}.`;
+        case 'zone_admin_removed':
+            return `${targetName} fue quitado como administrador de ${ofZone} por ${adminName}.`;
+        case 'zone_photo_removed':
+            return startWithCapital(`${adminName} eliminó la foto de ${ofZone}.`);
+        case 'review_hidden':
+            return startWithCapital(`${adminName} ocultó una reseña de ${ofZone}.`);
+        default:
+            break;
+    }
 
     if (log.action === 'status_changed') {
         const activated = /to active$/i.test(log.details || '');
