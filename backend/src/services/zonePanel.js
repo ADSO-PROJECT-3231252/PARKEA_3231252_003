@@ -71,11 +71,14 @@ async function incomeToday(zoneId, { transaction, now }) {
 // GET /my-parking/zones/:id/summary: `zona` is read with its id, name and
 // state, inside `transaction`, so every count is of the same moment
 async function summaryOf(zona, { transaction, now = new Date() }) {
-    // HU-31: the types the zone accepts, with the free spots of GET /zones.
-    // A spot is occupied when it is not free for the next 30 minutes, the
-    // rule of the occupancy of the dashboard of the super admin (#373), so
-    // both panels give the same number.
-    await withVehicleTypes([zona], { transaction, now });
+    // HU-31: the types of the zone, with the free spots of GET /zones. A spot
+    // is occupied when it is not free for the next 30 minutes, the rule of
+    // the occupancy of the dashboard of the super admin (#373), so both
+    // panels give the same number. HU-31 AC-05: a type the zone no longer
+    // accepts keeps its stays, so it still shows with its occupied spots, as
+    // in GET /zones/all (forAdmin); the totals are the ones of the types it
+    // accepts, as in GET /zones/all and the dashboard.
+    await withVehicleTypes([zona], { transaction, now, forAdmin: true });
     const totalSlots = zona.get('totalSlots');
     const availableSlots = zona.get('availableSlots');
 
@@ -88,6 +91,7 @@ async function summaryOf(zona, { transaction, now = new Date() }) {
             occupiedSlots: totalSlots - availableSlots,
             vehicleTypes: zona.get('vehicleTypes').map((tipo) => ({
                 vehicleType: tipo.vehicleType,
+                isAccepting: tipo.isAccepting,
                 totalSlots: tipo.totalSlots,
                 availableSlots: tipo.availableSlots,
                 occupiedSlots: tipo.totalSlots - tipo.availableSlots,

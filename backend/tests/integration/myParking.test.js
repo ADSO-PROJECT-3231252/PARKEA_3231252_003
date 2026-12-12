@@ -4,7 +4,7 @@
 // the search finds a plate or a serial however it is typed, and the answers
 // never carry the full name, the document or the email of a client.
 const request = require('supertest');
-const { Rol, ZoneAdmin, Reserva, Pago, ParkingSpot, Vehiculo } = require('../../src/models');
+const { Rol, ZoneAdmin, Reserva, Pago, ParkingSpot, Vehiculo, ZoneVehicleType } = require('../../src/models');
 const { createSessionToken } = require('../../src/utils/sessionToken');
 const { app, createUser, adminToken, createZone, MINUTE_MS } = require('./helpers');
 
@@ -314,9 +314,9 @@ describe('At 11 p.m. in Colombia (HU-34 AC-02, AC-03 and AC-05)', () => {
         // the super admin. Cars: the stay in progress and the one at 11:30
         // p.m.; motorcycles: the hold; bicycles: the open stay.
         expect(res.body.spots.vehicleTypes).toEqual([
-            { vehicleType: 'car', totalSlots: 3, availableSlots: 1, occupiedSlots: 2 },
-            { vehicleType: 'motorcycle', totalSlots: 2, availableSlots: 1, occupiedSlots: 1 },
-            { vehicleType: 'bicycle', totalSlots: 2, availableSlots: 1, occupiedSlots: 1 },
+            { vehicleType: 'car', isAccepting: true, totalSlots: 3, availableSlots: 1, occupiedSlots: 2 },
+            { vehicleType: 'motorcycle', isAccepting: true, totalSlots: 2, availableSlots: 1, occupiedSlots: 1 },
+            { vehicleType: 'bicycle', isAccepting: true, totalSlots: 2, availableSlots: 1, occupiedSlots: 1 },
         ]);
         expect(res.body.spots).toMatchObject({ totalSlots: 7, availableSlots: 3, occupiedSlots: 4 });
     });
@@ -437,5 +437,82 @@ describe('At 1 a.m. in Colombia (HU-34 AC-02 and AC-03)', () => {
         expect(res.body.reservationsToday).toEqual({ inProgress: 1, upcoming: 1, finished: 1, total: 3 });
         // 6000 + 3000, paid after midnight; the others were paid yesterday
         expect(res.body.incomeToday).toBe(9000);
+    });
+});
+
+describe('Right at the edges of now and of the day (HU-34 AC-02 and AC-03)', () => {
+    // Wednesday, December 16 at 10 a.m. in Colombia: the day started 600
+    // minutes ago and ends in 840 minutes
+    const NOW = new Date('2026-12-16T15:00:00Z');
+    let zona;
+    let duenio;
+    let r;
+
+    beforeAll(async () => {
+        at(NOW);
+        zona = await createZone(0, { vehicleTypes: TYPES });
+        duenio = await createZoneAdmin([zona]);
+        const [a, b, c, d] = await Promise.all([1, 2, 3, 4].map(() => createClient()));
+        r = {
+            // Starts right now, and ends right now
+            empiezaAhora: await stay(NOW, a, zona, { number: 1, start: 0, end: 60, payment: { amount: 1000, paidAt: -10 } }),
+            terminaAhora: await stay(NOW, b, zona, { number: 2, start: -60, end: 0, payment: { amount: 2000, paidAt: -600 } }),
+            // Ended right at midnight, paid one minute before it
+            hastaMedianoche: await stay(NOW, c, zona, { number: 3, start: -660, end: -600, status: 'Finished', payment: { amount: 4000, paidAt: -601 } }),
+            // Starts right at midnight of tomorrow
+            desdeMedianoche: await stay(NOW, d, zona, { number: 2, start: 840, end: 900, payment: { amount: 8000, paidAt: -5 } }),
+        };
+        jest.useRealTimers();
+    });
+
+    beforeEach(() => at(NOW));
+
+    test('a stay that starts now is in the spot, and one that ends now or starts at midnight is not listed', async () => {
+        // Act
+        const res = await todays(duenio.token, zona.id);
+
+        // Assert
+        expect(res.body.reservations.map((item) => [item.id, item.inProgress])).toEqual([[r.empiezaAhora.id, true]]);
+    });
+
+    test('each stay counts once, and a payment made right at midnight is of today', async () => {
+        // Act
+        const res = await summary(duenio.token, zona.id);
+
+        // Assert
+        expect(res.body.reservationsToday).toEqual({ inProgress: 1, upcoming: 0, finished: 2, total: 3 });
+        // 1000 + 2000 + 8000; the 4000 was paid one minute before midnight
+        expect(res.body.incomeToday).toBe(11000);
+    });
+});
+
+describe('A vehicle type the zone no longer accepts (HU-34 AC-02, HU-31 AC-05)', () => {
+    const NOW = new Date('2026-12-16T15:00:00Z');
+    let zona;
+    let duenio;
+
+    beforeAll(async () => {
+        at(NOW);
+        zona = await createZone(0, { vehicleTypes: TYPES });
+        duenio = await createZoneAdmin([zona]);
+        await stay(NOW, await createClient(), zona, { number: 1, start: -30, end: 60 });
+        // The zone stops taking cars: the car in the spot keeps its stay
+        await ZoneVehicleType.update({ isAccepting: false }, { where: { zoneId: zona.id, vehicleType: 'car' } });
+        jest.useRealTimers();
+    });
+
+    beforeEach(() => at(NOW));
+
+    test('still shows its occupied spot, marked as not accepting, and the totals are the ones of GET /zones/all', async () => {
+        // Act
+        const resumen = (await summary(duenio.token, zona.id)).body.spots;
+        const [lista] = (await request(app).get('/api/zones/all').set(bearer(duenio.token))).body.zones;
+        const hoy = (await todays(duenio.token, zona.id)).body.reservations;
+
+        // Assert
+        expect(resumen.vehicleTypes[0]).toEqual({ vehicleType: 'car', isAccepting: false, totalSlots: 3, availableSlots: 2, occupiedSlots: 1 });
+        expect(resumen.vehicleTypes.map((tipo) => [tipo.vehicleType, tipo.isAccepting])).toEqual(lista.vehicleTypes.map((tipo) => [tipo.vehicleType, tipo.isAccepting]));
+        expect([resumen.totalSlots, resumen.availableSlots]).toEqual([lista.totalSlots, lista.availableSlots]);
+        expect(hoy.map((item) => item.spot.vehicleType)).toEqual(['car']);
     });
 });
