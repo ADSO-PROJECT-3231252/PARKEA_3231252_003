@@ -2,12 +2,18 @@
 // it, the hint or the error in its place. The input gets aria-describedby
 // with whichever line is showing. Shared by ZoneFormFields and, for the
 // spots and the rate of each vehicle type (HU-31), VehicleTypeFields.
-export default function ZoneField({ id, label, hint, error, children }) {
+// #487: an `optional` field says so instead of the asterisk.
+export default function ZoneField({ id, label, hint, error, optional = false, children }) {
     const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
     return (
         <div>
             <label htmlFor={id} className="block text-label text-neutral-900">
-                {label} <span className="text-danger" aria-hidden="true">*</span>
+                {label}{' '}
+                {optional ? (
+                    <span className="text-neutral-600">(opcional)</span>
+                ) : (
+                    <span className="text-danger" aria-hidden="true">*</span>
+                )}
             </label>
             <div className="mt-1">{children({ 'aria-describedby': describedBy, 'aria-invalid': Boolean(error) })}</div>
             {error ? (
