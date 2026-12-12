@@ -1,4 +1,5 @@
-import { isNotEmpty, REQUIRED_MESSAGE } from './validators';
+import { isNotEmpty, normalizePhone, REQUIRED_MESSAGE } from './validators';
+import { isValidPhone, PHONE_RULE_MESSAGE } from './personRules';
 import { translateError } from './errorMessages';
 import { DAYS, MIN_OPEN_MINUTES, minutesOf } from './zoneHours';
 import { VEHICLE_TYPES, vehicleTypePlural } from './vehicleTypes';
@@ -25,7 +26,7 @@ export const typeField = (type, name) => `${type}.${name}`;
 
 // Order of the fields on screen: the first one with an error gets the focus.
 export const ZONE_FIELDS = [
-    'name', 'address', 'vehicleTypes',
+    'name', 'address', 'contactPhone', 'vehicleTypes',
     ...VEHICLE_TYPES.flatMap((type) => [typeField(type, 'totalSlots'), typeField(type, 'hourlyRate')]),
     'latitude', 'longitude', 'open24h', 'schedule', ...DAYS.map(dayField),
 ];
@@ -62,6 +63,8 @@ export const emptyWeek = () => DAYS.map((day) => ({ day, open: true, opensAt: ''
 export const EMPTY_ZONE_FORM = {
     name: '',
     address: '',
+    // HU-33 AC-09: the phone of the parking lot, optional
+    contactPhone: '',
     // HU-31: { car: { checked, totalSlots, hourlyRate }, motorcycle, truck }
     vehicleTypes: emptyVehicleTypes(),
     latitude: '',
@@ -161,6 +164,7 @@ export function zoneToForm(zone, types = zone.vehicleTypes) {
     return {
         name: zone.name ?? '',
         address: zone.address ?? '',
+        contactPhone: zone.contactPhone ?? '',
         vehicleTypes: typesToForm(types),
         latitude: zone.latitude == null ? '' : String(Number(zone.latitude)),
         longitude: zone.longitude == null ? '' : String(Number(zone.longitude)),
@@ -261,17 +265,33 @@ function vehicleTypeErrors(form, spotsInUse) {
     return errors;
 }
 
+// HU-33 AC-09: the phone of a parking lot is optional; when it is written,
+// it follows the rule of the phone of an account (personRules.js). Returns
+// the message, or '' when it is valid or empty.
+export function contactPhoneError(value) {
+    const phone = normalizePhone(value);
+    return phone === '' || isValidPhone(phone) ? '' : PHONE_RULE_MESSAGE;
+}
+
 // HU-20 AC-01 to AC-06: one message per field, or none when the field is
 // valid. spotsInUse (HU-21 AC-03, HU-31 AC-04) is only known when editing.
-export function validateZoneForm(form, { spotsInUse = {} } = {}) {
+// HU-34 AC-06: forZoneAdmin is the form of a zone administrator, who does not
+// change the name, the address or the location (they are not checked: they
+// are not sent) and changes the phone of the parking lot.
+export function validateZoneForm(form, { spotsInUse = {}, forZoneAdmin = false } = {}) {
     const errors = {};
 
-    if (!isNotEmpty(form.name)) errors.name = REQUIRED_MESSAGE;
-    if (!isNotEmpty(form.address)) errors.address = REQUIRED_MESSAGE;
+    if (forZoneAdmin) {
+        const phoneError = contactPhoneError(form.contactPhone);
+        if (phoneError) errors.contactPhone = phoneError;
+    } else {
+        if (!isNotEmpty(form.name)) errors.name = REQUIRED_MESSAGE;
+        if (!isNotEmpty(form.address)) errors.address = REQUIRED_MESSAGE;
+    }
 
     Object.assign(errors, vehicleTypeErrors(form, spotsInUse));
 
-    Object.assign(errors, validateZoneCoordinates(form.latitude, form.longitude));
+    if (!forZoneAdmin) Object.assign(errors, validateZoneCoordinates(form.latitude, form.longitude));
 
     // HU-29 AC-01 / AC-02: the hours must be chosen; a custom schedule needs
     // at least one open day, and each open day valid times
@@ -290,18 +310,27 @@ export function validateZoneForm(form, { spotsInUse = {} } = {}) {
 
 // Body of POST /api/zones (and PUT /api/zones/:id). The backend checks the
 // types, so the numbers are sent as numbers, not as the strings typed.
-export function buildZonePayload(form) {
+// HU-34 AC-06: the body of a zone administrator has no name, address or
+// location, since the API answers ZONE_FIELD_LOCKED when they come at all,
+// and has the phone of the parking lot: only its digits, or null to remove it.
+export function buildZonePayload(form, { forZoneAdmin = false } = {}) {
+    const place = forZoneAdmin
+        ? {}
+        : {
+            name: form.name.trim(),
+            address: form.address.trim(),
+            latitude: Number(Number(form.latitude).toFixed(7)),
+            longitude: Number(Number(form.longitude).toFixed(7)),
+        };
     return {
-        name: form.name.trim(),
-        address: form.address.trim(),
+        ...place,
+        ...(forZoneAdmin ? { contactPhone: normalizePhone(form.contactPhone) || null } : {}),
         // HU-31: the checked types only; a type that is not sent is turned off
         vehicleTypes: checkedTypes(form).map((vehicleType) => ({
             vehicleType,
             totalSlots: Number(form.vehicleTypes[vehicleType].totalSlots),
             hourlyRate: Number(form.vehicleTypes[vehicleType].hourlyRate),
         })),
-        latitude: Number(Number(form.latitude).toFixed(7)),
-        longitude: Number(Number(form.longitude).toFixed(7)),
         // HU-29: the open days only; a day that is not sent is closed
         open24h: form.open24h,
         ...(form.open24h
@@ -319,6 +348,7 @@ const FIELD_BY_CODE = {
 const VALIDATION_MESSAGES = {
     name: `El nombre puede tener máximo ${ZONE_LIMITS.name} caracteres.`,
     address: `La dirección puede tener máximo ${ZONE_LIMITS.address} caracteres.`,
+    contactPhone: PHONE_RULE_MESSAGE,
     vehicleTypes: VEHICLE_TYPE_MESSAGES.fromApi,
 };
 

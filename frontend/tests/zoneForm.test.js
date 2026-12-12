@@ -4,6 +4,7 @@ import useZoneForm from '../src/hooks/useZoneForm';
 import {
     validateZoneForm,
     buildZonePayload,
+    contactPhoneError,
     mapZoneApiError,
     parseCoordinatePair,
     zoneToForm,
@@ -370,7 +371,89 @@ describe('parseCoordinatePair', () => {
 describe('zoneToForm', () => {
     test('drops the zeros the database adds and keeps every decimal', () => {
         const form = zoneToForm({ name: 'Parque Olaya', address: 'Carrera 7', vehicleTypes: [{ vehicleType: 'car', totalSlots: 20, hourlyRate: 2500 }], latitude: '4.8284000', longitude: '-75.6912000', open24h: true, schedule: [] });
-        expect(form).toEqual({ name: 'Parque Olaya', address: 'Carrera 7', vehicleTypes: types(['car', '20', '2500']), latitude: '4.8284', longitude: '-75.6912', open24h: true, schedule: emptyWeek() });
+        expect(form).toEqual({ name: 'Parque Olaya', address: 'Carrera 7', contactPhone: '', vehicleTypes: types(['car', '20', '2500']), latitude: '4.8284', longitude: '-75.6912', open24h: true, schedule: emptyWeek() });
+    });
+
+    test('keeps the phone of the parking lot (HU-33 AC-09)', () => {
+        const form = zoneToForm({ ...validForm(), contactPhone: '3001234567' });
+        expect(form.contactPhone).toBe('3001234567');
+    });
+});
+
+// #487 (HU-34 AC-06): the form of a zone administrator, who changes the
+// hours, the types and the phone of the parking lot, and keeps the name, the
+// address and the location
+describe('The zone form of a zone administrator (#487)', () => {
+    const zoneAdminForm = () => ({ ...validForm(), contactPhone: '3001234567' });
+
+    test('the body has no name, address or location, which the API locks', () => {
+        // Act
+        const payload = buildZonePayload(zoneAdminForm(), { forZoneAdmin: true });
+
+        // Assert
+        expect(payload).toEqual({
+            contactPhone: '3001234567',
+            vehicleTypes: [{ vehicleType: 'car', totalSlots: 20, hourlyRate: 2500 }],
+            open24h: true,
+        });
+        for (const locked of ['name', 'address', 'latitude', 'longitude']) expect(payload).not.toHaveProperty(locked);
+    });
+
+    test('the phone goes with its digits only, as people type it', () => {
+        const payload = buildZonePayload({ ...zoneAdminForm(), contactPhone: ' (300) 123-4567 ' }, { forZoneAdmin: true });
+        expect(payload.contactPhone).toBe('3001234567');
+    });
+
+    test('an empty phone goes as null, which removes it', () => {
+        const payload = buildZonePayload({ ...zoneAdminForm(), contactPhone: '  ' }, { forZoneAdmin: true });
+        expect(payload.contactPhone).toBeNull();
+    });
+
+    test('the body of the super admin does not send the phone, so the API keeps the saved one', () => {
+        expect(buildZonePayload(zoneAdminForm())).not.toHaveProperty('contactPhone');
+    });
+
+    test('a valid form has no errors, and an empty phone is valid', () => {
+        expect(validateZoneForm(zoneAdminForm(), { forZoneAdmin: true })).toEqual({});
+        expect(validateZoneForm({ ...zoneAdminForm(), contactPhone: '' }, { forZoneAdmin: true })).toEqual({});
+    });
+
+    test('the name, the address and the location saved are not checked: they are not sent', () => {
+        // Arrange: a zone saved before a rule of today
+        const form = { ...zoneAdminForm(), name: '', address: '', latitude: '40', longitude: '-3' };
+
+        // Act
+        const errors = validateZoneForm(form, { forZoneAdmin: true });
+
+        // Assert
+        expect(errors).toEqual({});
+    });
+
+    test('a phone that is not a mobile of 10 digits that starts with 3 has its message', () => {
+        const errors = validateZoneForm({ ...zoneAdminForm(), contactPhone: '6061234567' }, { forZoneAdmin: true });
+        expect(errors).toEqual({ contactPhone: 'Ingresa un celular de 10 dígitos que empiece por 3.' });
+    });
+
+    test('the rules of the hours and the types still apply', () => {
+        const form = { ...zoneAdminForm(), vehicleTypes: types(['car', '20', '']), open24h: null };
+        const errors = validateZoneForm(form, { forZoneAdmin: true });
+        expect(Object.keys(errors)).toEqual(['car.hourlyRate', 'open24h']);
+    });
+
+    test.each([
+        ['', ''],
+        ['300 123 4567', ''],
+        ['3001234567', ''],
+        ['300123456', 'Ingresa un celular de 10 dígitos que empiece por 3.'],
+        ['2001234567', 'Ingresa un celular de 10 dígitos que empiece por 3.'],
+        ['30012345678', 'Ingresa un celular de 10 dígitos que empiece por 3.'],
+    ])('the phone "%s" gives "%s"', (phone, message) => {
+        expect(contactPhoneError(phone)).toBe(message);
+    });
+
+    test('an error of the phone from the API goes next to it', () => {
+        const result = mapZoneApiError(apiError({ code: 'VALIDATION_ERROR', errors: [{ path: 'contactPhone', msg: '...' }] }));
+        expect(result.fields).toEqual({ contactPhone: 'Ingresa un celular de 10 dígitos que empiece por 3.' });
     });
 });
 
