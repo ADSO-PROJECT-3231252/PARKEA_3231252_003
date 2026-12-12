@@ -9,6 +9,8 @@ const { withVehicleTypes, acceptedType } = require('../services/zoneVehicleTypes
 const { VEHICLE_TYPES } = require('../constants/vehicleTypes');
 const { vehicleTypesErrors, vehicleTypesOf } = require('../utils/zoneVehicleTypes');
 const { zoneIdsOf, managesZone } = require('../services/zoneAdmins');
+const { crearZonaCompleta, filasHorario } = require('../services/zoneCreation');
+const { contactPhoneOf } = require('../utils/contactPhone');
 
 // HU-29: every zone is sent with its opening hours (Zona.toJSON)
 const CON_HORARIO = { model: ZoneSchedule, as: 'schedules' };
@@ -127,10 +129,10 @@ function validarHorario({ open24h, schedule }) {
   return null;
 }
 
-// The rows of zone_schedules for a custom schedule (none when open 24 hours)
-function filasHorario(zoneId, { open24h, schedule }) {
-  if (open24h) return [];
-  return schedule.map(({ day, opensAt, closesAt }) => ({ zoneId, dayOfWeek: day, opensAt, closesAt }));
+// HU-33 AC-09: the phone of the parking lot, optional (utils/contactPhone.js)
+function validarTelefono(body) {
+  const { error } = contactPhoneOf(body);
+  return error ? { status: 400, body: { code: ErrorCodes.VALIDATION_ERROR, errors: [error] } } : null;
 }
 
 // #371: the answer to a zone that is already saved (after the commit).
@@ -244,7 +246,7 @@ const NOMBRE_REPETIDO = { code: ErrorCodes.ZONE_NAME_TAKEN, message: 'A zone wit
 
 // POST /api/zones — admin only
 async function createZona(req, res, next) {
-  const error = validarZona(req.body) || validarHorario(req.body);
+  const error = validarZona(req.body) || validarHorario(req.body) || validarTelefono(req.body);
   if (error) {
     return res.status(error.status).json(error.body);
   }
@@ -267,28 +269,16 @@ async function createZona(req, res, next) {
       return res.status(409).json({ code: ErrorCodes.ZONE_NAME_TAKEN, message: 'A zone with this name already exists' });
     }
 
-    zona = await Zona.create({
+    zona = await crearZonaCompleta({
       name,
       address,
       latitude,
       longitude,
       open24h: req.body.open24h,
+      schedule: req.body.schedule,
+      contactPhone: contactPhoneOf(req.body).value ?? null,
+      tipos,
     }, { transaction: t });
-    await ZoneSchedule.bulkCreate(filasHorario(zona.id, req.body), { transaction: t });
-
-    // The types go before the spots, which must belong to one of them. The
-    // spots of each type are numbered from 1.
-    await ZoneVehicleType.bulkCreate(
-      tipos.map((tipo) => ({ zoneId: zona.id, ...tipo, isAccepting: true })),
-      { transaction: t }
-    );
-    const spots = tipos.flatMap((tipo) => Array.from({ length: tipo.totalSlots }, (_, i) => ({
-      zoneId: zona.id,
-      vehicleType: tipo.vehicleType,
-      spotNumber: i + 1,
-      status: 'Available',
-    })));
-    await ParkingSpot.bulkCreate(spots, { transaction: t });
 
     cuentas = await lasCuentas(zona, { transaction: t });
     await t.commit();
@@ -319,7 +309,7 @@ async function updateZona(req, res, next) {
       });
     }
   }
-  const error = (deZona ? validarTipos(req.body?.vehicleTypes) : validarZona(req.body)) || validarHorario(req.body);
+  const error = (deZona ? validarTipos(req.body?.vehicleTypes) : validarZona(req.body)) || validarHorario(req.body) || validarTelefono(req.body);
   if (error) {
     return res.status(error.status).json(error.body);
   }
@@ -399,7 +389,13 @@ async function updateZona(req, res, next) {
       }
     }
 
-    await zona.update({ ...lugar, open24h: req.body.open24h }, { transaction: t });
+    // HU-33: the phone changes only when it comes in the body (null removes it)
+    const { value: contactPhone } = contactPhoneOf(req.body);
+    await zona.update({
+      ...lugar,
+      open24h: req.body.open24h,
+      ...(contactPhone === undefined ? {} : { contactPhone }),
+    }, { transaction: t });
 
     // HU-29: the new hours replace the old ones. The reservations that
     // already exist keep their times (decision 8, AC-07).
@@ -601,4 +597,4 @@ async function getTodasLasZonas(req, res, next) {
 }
 
 // validarZona and validarHorario are exported only so the tests can call them without a database
-module.exports = { getZonas, getTodasLasZonas, createZona, updateZona, toggleZona, getZonaPorId, getDisponibilidadPorHoras, validarZona, validarHorario };
+module.exports = { getZonas, getTodasLasZonas, createZona, updateZona, toggleZona, getZonaPorId, getDisponibilidadPorHoras, validarZona, validarHorario, esNombreRepetido };

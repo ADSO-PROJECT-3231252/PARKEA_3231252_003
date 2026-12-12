@@ -139,6 +139,12 @@ async function conflictsLimiter(req, res, next) {
 // accounts, which counts the sign-ups that are running: at most 30 answers.
 const registerLimiter = [createdAccountsLimiter, conflictsLimiter];
 
+// HU-33: 30 requests to register a parking lot every hour for each account
+// (the route checks the session first), from any network. Every try counts,
+// also a name that is taken or a word that is not allowed, which only the API
+// finds: 30 leave room to fix the form, and still stop a script.
+const zoneRequestLimiter = rateLimit({ ...common, keyGenerator: userKey, windowMs: ONE_HOUR, limit: 30 });
+
 module.exports = {
     loginLimiter,
     forgotPasswordLimiter,
@@ -146,4 +152,5 @@ module.exports = {
     registerLimiter,
     changePasswordLimiter,
     resetPasswordLimiter,
+    zoneRequestLimiter,
 };

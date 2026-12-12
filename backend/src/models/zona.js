@@ -58,6 +58,13 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.DECIMAL(10, 7),
       allowNull: false,
     },
+    // HU-33 AC-09: the phone of the parking lot, shown to users. NULL when it
+    // has none; never the personal phone of the owner.
+    contactPhone: {
+      type: DataTypes.STRING(20),
+      allowNull: true,
+      field: 'contact_phone',
+    },
     isActive: {
       type: DataTypes.BOOLEAN,
       allowNull: false,

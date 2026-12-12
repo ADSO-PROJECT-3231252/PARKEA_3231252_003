@@ -137,7 +137,9 @@ describe('Creating a zone with its vehicle types (HU-31, AC-01 to AC-03)', () =>
 
         // Assert
         const [values] = Zona.create.mock.calls[0];
-        expect(Object.keys(values).sort()).toEqual(['address', 'latitude', 'longitude', 'name', 'open24h']);
+        // HU-33: and the phone of the parking lot, NULL when it has none
+        expect(Object.keys(values).sort()).toEqual(['address', 'contactPhone', 'latitude', 'longitude', 'name', 'open24h']);
+        expect(values.contactPhone).toBeNull();
     });
 
     test('answers 201 with the types counted in the transaction, as the administrator sees them', async () => {
@@ -311,6 +313,7 @@ describe('Editing the vehicle types of a zone (HU-31, AC-04 and AC-05)', () => {
 
         // Assert
         const [values, options] = zona.update.mock.calls[0];
+        // HU-33: an edit without contactPhone keeps the saved phone
         expect(Object.keys(values).sort()).toEqual(['address', 'latitude', 'longitude', 'name', 'open24h']);
         expect(options).toEqual({ transaction });
     });
