@@ -234,8 +234,11 @@ export default function BrandCombobox({ id = 'brand', value, onChange, vehicleTy
                     the list also takes the width of the icon of the row (2.5rem
                     plus the gap of 1rem, see FieldRow), so brands such as
                     Mitsubishi or International fit whole on a phone with large
-                    text. */}
+                    text. #496: with a bigger text or more spacing that icon is
+                    hidden below 26rem, so there the list stays under the field,
+                    1rem wider on each side (data-brand-list, index.css). */}
                 <div
+                    data-brand-list
                     hidden={!showPopup}
                     onMouseDown={(e) => e.preventDefault()}
                     className="absolute left-0 right-0 top-full z-20 mt-1 rounded-md border border-neutral-200 bg-white py-1 shadow-lg max-[26rem]:-left-14"

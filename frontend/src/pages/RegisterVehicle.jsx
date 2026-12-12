@@ -286,7 +286,12 @@ export default function RegisterVehicle() {
                 Registra un nuevo vehículo para usarlo en tus reservas.
             </p>
 
-            <form onSubmit={handleSubmit} noValidate className="mt-6 w-full rounded-lg border border-neutral-200 bg-white p-8">
+            <form
+                data-vehicle-form
+                onSubmit={handleSubmit}
+                noValidate
+                className="mt-6 w-full rounded-lg border border-neutral-200 bg-white p-8"
+            >
                 {serverError && (
                     <p
                         ref={serverErrorRef}
