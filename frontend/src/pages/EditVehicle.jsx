@@ -275,6 +275,7 @@ transition-colors hover:bg-white`}
                 Actualiza la información de tu vehículo registrado.
             </p>
             <form
+                data-vehicle-form
                 onSubmit={handleSubmit}
                 noValidate
                 className="mt-6 w-full rounded-lg border border-neutral-200 bg-white p-8"
