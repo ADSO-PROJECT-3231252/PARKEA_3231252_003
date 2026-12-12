@@ -77,6 +77,30 @@ describe('Sending a request (HU-33 AC-01 to AC-04)', () => {
         expect(mias.body.requests.map((r) => [r.id, r.status])).toEqual([[res.body.request.id, 'Pending']]);
     });
 
+    test('the vehicle types come in the order of a zone in each answer, and so does the approved zone', async () => {
+        // Arrange: the five types, sent in another order
+        const tipos = ['truck', 'tricycle', 'motorcycle', 'bicycle', 'car'];
+        const ORDEN = ['car', 'motorcycle', 'bicycle', 'tricycle', 'truck'];
+        const cuenta = await createUser();
+        const vehicleTypes = tipos.map((vehicleType) => ({ vehicleType, totalSlots: 2, hourlyRate: 1000 }));
+        const orden = (lista) => lista.map((t) => t.vehicleType);
+
+        // Act
+        const res = await enviar(cuenta, solicitud({ vehicleTypes }));
+        const mias = await request(app).get('/api/zone-requests/mine').set(bearer(cuenta.token));
+        const lista = await request(app).get('/api/admin/zone-requests').query({ status: 'Pending', limit: 100 }).set(bearer(await adminToken()));
+        const aprobacion = await aprobar(res.body.request.id);
+        const zona = await request(app).get(`/api/zones/${aprobacion.body.request.zoneId}`);
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(orden(res.body.request.vehicleTypes)).toEqual(ORDEN);
+        expect(orden(mias.body.requests[0].vehicleTypes)).toEqual(ORDEN);
+        expect(orden(lista.body.requests.find((r) => r.id === res.body.request.id).vehicleTypes)).toEqual(ORDEN);
+        expect(aprobacion.status).toBe(200);
+        expect(orden(zona.body.zone.vehicleTypes)).toEqual(ORDEN);
+    });
+
     test('the description is kept without the spaces around it', async () => {
         // Act
         const res = await enviar(await createUser(), solicitud({ description: '  Cubierto y con cámaras.  ' }));
