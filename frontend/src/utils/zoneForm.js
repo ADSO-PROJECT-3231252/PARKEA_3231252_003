@@ -1,4 +1,5 @@
-import { isNotEmpty, REQUIRED_MESSAGE } from './validators';
+import { isNotEmpty, normalizePhone, REQUIRED_MESSAGE } from './validators';
+import { isValidPhone, PHONE_RULE_MESSAGE } from './personRules';
 import { translateError } from './errorMessages';
 import { DAYS, MIN_OPEN_MINUTES, minutesOf } from './zoneHours';
 import { VEHICLE_TYPES, vehicleTypePlural } from './vehicleTypes';
@@ -25,7 +26,7 @@ export const typeField = (type, name) => `${type}.${name}`;
 
 // Order of the fields on screen: the first one with an error gets the focus.
 export const ZONE_FIELDS = [
-    'name', 'address', 'vehicleTypes',
+    'name', 'address', 'contactPhone', 'vehicleTypes',
     ...VEHICLE_TYPES.flatMap((type) => [typeField(type, 'totalSlots'), typeField(type, 'hourlyRate')]),
     'latitude', 'longitude', 'open24h', 'schedule', ...DAYS.map(dayField),
 ];
@@ -70,7 +71,18 @@ export const EMPTY_ZONE_FORM = {
     // "Horario personalizado" (false); neither is chosen by default
     open24h: null,
     schedule: emptyWeek(),
+    // HU-33: the form of a parking request adds `contactPhone`. A form without
+    // it (create and edit a zone) neither shows nor sends the phone, so an
+    // edit never removes the phone a zone already has.
 };
+
+// HU-33 AC-02: the phone of a parking lot is optional; when it is written it
+// follows the rule of the phone of an account (10 digits starting with 3)
+export function contactPhoneError(value) {
+    const phone = normalizePhone(value);
+    if (phone === '') return '';
+    return isValidPhone(phone) ? '' : PHONE_RULE_MESSAGE;
+}
 
 export const SCHEDULE_MESSAGES = {
     choose: 'Elige si la zona abre las 24 horas o tiene un horario personalizado.',
@@ -268,6 +280,9 @@ export function validateZoneForm(form, { spotsInUse = {} } = {}) {
 
     if (!isNotEmpty(form.name)) errors.name = REQUIRED_MESSAGE;
     if (!isNotEmpty(form.address)) errors.address = REQUIRED_MESSAGE;
+    // HU-33: a form without the phone has no error of it either
+    const phoneError = contactPhoneError(form.contactPhone);
+    if (phoneError) errors.contactPhone = phoneError;
 
     Object.assign(errors, vehicleTypeErrors(form, spotsInUse));
 
@@ -307,6 +322,8 @@ export function buildZonePayload(form) {
         ...(form.open24h
             ? {}
             : { schedule: form.schedule.filter((row) => row.open).map(({ day, opensAt, closesAt }) => ({ day, opensAt, closesAt })) }),
+        // HU-33: only a form with the phone sends it; an empty one is no phone
+        ...(form.contactPhone === undefined ? {} : { contactPhone: normalizePhone(form.contactPhone) || null }),
     };
 }
 
@@ -319,8 +336,15 @@ const FIELD_BY_CODE = {
 const VALIDATION_MESSAGES = {
     name: `El nombre puede tener máximo ${ZONE_LIMITS.name} caracteres.`,
     address: `La dirección puede tener máximo ${ZONE_LIMITS.address} caracteres.`,
+    contactPhone: PHONE_RULE_MESSAGE,
     vehicleTypes: VEHICLE_TYPE_MESSAGES.fromApi,
 };
+
+// #281: a parking request checks the words of its name. The API sends that
+// error with the path of the name and no code of its own, so it is told
+// apart from a long name by its text. The form never sends a long name.
+export const NAME_WORDS_MESSAGE = translateError('NAME_NOT_ALLOWED');
+const refusesWords = (msg) => typeof msg === 'string' && msg.includes('not allowed');
 
 // HU-31 AC-02: "vehicleTypes[1].totalSlots" is the spots of the second type
 // sent, which buildZonePayload sends in the order of checkedTypes
@@ -350,8 +374,9 @@ export function mapZoneApiError(err, form) {
         fields = capacityFields(data);
     } else if (data.code === 'VALIDATION_ERROR' && Array.isArray(data.errors)) {
         const sent = form ? checkedTypes(form) : [];
-        for (const { path, day } of data.errors) {
-            if (VALIDATION_MESSAGES[path]) fields[path] = VALIDATION_MESSAGES[path];
+        for (const { path, day, msg } of data.errors) {
+            if (path === 'name' && refusesWords(msg)) fields.name = NAME_WORDS_MESSAGE;
+            else if (VALIDATION_MESSAGES[path]) fields[path] = VALIDATION_MESSAGES[path];
             const typePath = TYPE_PATH.exec(path ?? '');
             if (typePath) {
                 const type = sent[Number(typePath[1])];

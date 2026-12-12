@@ -69,6 +69,9 @@ const errorMessages = {
     // been turned off since the page opened); the screen names the type
     VEHICLE_TYPE_NOT_ACCEPTED: 'Esta zona no recibe este tipo de vehículo',
 
+    // Parking requests (HU-33)
+    ZONE_REQUEST_PENDING: 'Ya tienes una solicitud pendiente. Espera la respuesta antes de enviar otra',
+
     // Reservations
     INVALID_DATE: 'La fecha u hora no es válida',
     START_TIME_IN_PAST: 'La hora de inicio debe ser en el futuro',

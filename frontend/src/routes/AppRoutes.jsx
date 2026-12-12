@@ -62,6 +62,7 @@ const VerifyEmail = lazyPage(() => import('../pages/VerifyEmail'), true);
 const ResendVerification = lazyPage(() => import('../pages/ResendVerification'), true);
 const Terms = lazyPage(() => import('../pages/Terms'));
 const MyParking = lazyPage(() => import('../pages/MyParking'));
+const ParkingRequest = lazyPage(() => import('../pages/ParkingRequest'));
 
 // Shown while the file of a page is being downloaded
 function PageFallback() {
@@ -112,6 +113,8 @@ export default function AppRoutes() {
                     <Route path="/reservations" element={<ProtectedRoute view="user"><Reservations /></ProtectedRoute>} />
                     <Route path="/reservations/:id" element={<ProtectedRoute view="user"><ReservationConfirmation /></ProtectedRoute>} />
                     <Route path="/reservations/:id/payment" element={<ProtectedRoute view="user"><PayReservation /></ProtectedRoute>} />
+                    {/* HU-33: a user (or a zone administrator in a user session) asks to register a parking lot */}
+                    <Route path="/parking-request" element={<ProtectedRoute view="user"><ParkingRequest /></ProtectedRoute>} />
 
                     <Route path="/admin/dashboard" element={<ProtectedRoute view="admin"><Home /></ProtectedRoute>} />
                     <Route path="/admin/panel" element={<ProtectedRoute view="admin"><AdminPanel /></ProtectedRoute>} />
