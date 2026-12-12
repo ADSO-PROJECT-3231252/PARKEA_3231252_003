@@ -135,8 +135,9 @@ CREATE TABLE `vehicles` (
 -- UTC (#391). The zones created before #391 keep NULL, because those dates
 -- are not known. The API does not send them
 -- contact_phone: the public phone of the parking lot (HU-33, #483), copied
--- from its request when it is approved. NULL without one; when it has one,
--- it is a mobile of 10 digits starting with 3 (CHECK
+-- from its request when it is approved, and set or changed with POST /zones
+-- and PUT /zones/:id (the super admin and the zone admin). NULL without one;
+-- when it has one, it is a mobile of 10 digits starting with 3 (CHECK
 -- zones_contact_phone_format)
 CREATE TABLE `zones` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
