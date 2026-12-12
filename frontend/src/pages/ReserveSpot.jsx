@@ -14,13 +14,14 @@ import {
     AlertCircle,
     RefreshCw,
     Info,
+    Phone,
 } from 'lucide-react';
 import { getZone } from '../services/zoneService';
 import { getVehicles } from '../services/vehicleService';
 import { createReservation, hasPendingBalance } from '../services/reservationService';
 import { useSpotsForHours } from '../hooks/useSpotsForHours';
 import SpotsForHours from '../components/SpotsForHours';
-import { formatCurrency, formatDuration } from '../utils/format';
+import { formatCurrency, formatDuration, formatPhone, phoneHref } from '../utils/format';
 import { acceptedTypesOf, getZoneAvailability, joinTypes, zoneTypeOf } from '../utils/zones';
 import { VEHICLE_TYPES, vehicleTypeLabel, vehicleTypePlural } from '../utils/vehicleTypes';
 // #428: "Sin placa" for a bicycle
@@ -629,6 +630,24 @@ export default function ReserveSpot() {
                     <div className="min-w-0">
                         <h2 className="break-words text-subtitle-sm font-display uppercase text-neutral-900">{zone.name}</h2>
                         {zone.address && <p className="break-words text-body text-neutral-600">{zone.address}</p>}
+                        {/* HU-33 AC-09: the public phone of the parking lot, never
+                            the personal phone of its owner */}
+                        {zone.contactPhone && (
+                            <p className="flex flex-wrap items-center gap-x-1.5 text-body text-neutral-600">
+                                <Phone className="h-4 w-4 shrink-0 text-neutral-500" aria-hidden="true" />
+                                <span>Teléfono del parqueadero:</span>{' '}
+                                {phoneHref(zone.contactPhone) ? (
+                                    <a
+                                        href={phoneHref(zone.contactPhone)}
+                                        className="rounded-sm font-medium text-parkea-700 underline hover:text-parkea-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600 focus-visible:ring-offset-2"
+                                    >
+                                        {formatPhone(zone.contactPhone)}
+                                    </a>
+                                ) : (
+                                    <span>{formatPhone(zone.contactPhone)}</span>
+                                )}
+                            </p>
+                        )}
                         {/* HU-31: the types it accepts, so a vehicle that is not
                             in the list makes sense */}
                         {acceptedTypes.length > 0 && (
