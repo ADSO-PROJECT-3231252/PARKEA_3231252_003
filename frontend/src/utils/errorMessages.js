@@ -40,6 +40,9 @@ const errorMessages = {
     MIN_ONE_ADMIN_REQUIRED: 'El sistema debe conservar al menos un administrador activo',
     // #348: an account with something open cannot change its role or be deactivated
     USER_HAS_OPEN_RESERVATIONS: 'Este usuario tiene reservas pendientes o activas, o un saldo por pagar. Espera a que se resuelvan para cambiar su rol o desactivarlo',
+    // #485 (HU-32): only when the list was old and the account became a zone
+    // administrator meanwhile; the screen reads the list again
+    ZONE_ADMIN_ONLY_TO_USER: 'Esta cuenta ahora es administrador de zona, así que solo puede pasar a Usuario. Ya actualizamos la lista con su rol actual.',
     INVALID_ROLE: 'Rol inválido',
     INVALID_RANGE: 'El rango de fechas no es válido',
 

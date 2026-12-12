@@ -6,6 +6,14 @@ export const PAGE_SIZE_OPTIONS = [10, 25, 50];
 // administrator is the one of the header.
 export const ROLE_LABELS = { admin: 'Administrador', zone_admin: 'Administrador de zona', user: 'Usuario' };
 
+// "Cambiar rol" is one button: a user becomes an administrator, and an
+// administrator or a zone administrator becomes a user. Nobody becomes a zone
+// administrator here (only an approved request does it), and a zone
+// administrator never becomes an administrator (400 ZONE_ADMIN_ONLY_TO_USER).
+export function nextRoleOf(role) {
+    return role === 'user' ? 'admin' : 'user';
+}
+
 // The backend's audit-log `details` field is a short English sentence
 // (e.g. `Role changed from "user" to "admin"` / `Status changed to active`).
 // Parse the part we need and render it as a Spanish sentence.

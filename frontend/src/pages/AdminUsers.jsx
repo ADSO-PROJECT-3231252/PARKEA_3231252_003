@@ -21,7 +21,7 @@ import { useAuth } from '../hooks/useAuth';
 import { getUsers, getUserLogs, changeUserRole, changeUserStatus } from '../services/adminService';
 import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import { getInitials, formatDate, formatTime } from '../utils/format';
-import { PAGE_SIZE_OPTIONS, ROLE_LABELS, describeLog, getPageWindow } from '../utils/adminUsersHelpers';
+import { PAGE_SIZE_OPTIONS, ROLE_LABELS, describeLog, getPageWindow, nextRoleOf } from '../utils/adminUsersHelpers';
 import MetricCard from '../components/MetricCard';
 import ConfirmDialog from '../components/ConfirmDialog';
 import LogDetailsModal from '../components/LogDetailsModal';
@@ -343,9 +343,13 @@ export default function AdminUsers() {
         setActionError('');
         try {
             if (type === 'role') {
-                const nextRole = target.role === 'admin' ? 'user' : 'admin';
+                const nextRole = nextRoleOf(target.role);
                 await changeUserRole(target.id, nextRole);
-                setSuccessMessage(`Se actualizó el rol de ${target.fullName} a ${ROLE_LABELS[nextRole]}.`);
+                setSuccessMessage(
+                    target.role === 'zone_admin'
+                        ? `Se actualizó el rol de ${target.fullName} a Usuario. Ya no administra ninguna zona.`
+                        : `Se actualizó el rol de ${target.fullName} a ${ROLE_LABELS[nextRole]}.`,
+                );
             } else {
                 await changeUserStatus(target.id, !target.isActive);
                 setSuccessMessage(`${target.fullName} fue ${target.isActive ? 'desactivado' : 'activado'} correctamente.`);
@@ -356,7 +360,15 @@ export default function AdminUsers() {
             setReloadKey((k) => k + 1);
             setLogsReloadKey((k) => k + 1);
         } catch (err) {
-            setActionError(translateError(err.response?.data?.code));
+            const code = err.response?.data?.code;
+            setActionError(translateError(code));
+            // #485: the list was old (the account became a zone administrator
+            // meanwhile). There is no button to read it again, so the screen
+            // does it, and the message stays in the dialog.
+            if (code === 'ZONE_ADMIN_ONLY_TO_USER') {
+                setReloadKey((k) => k + 1);
+                setLogsReloadKey((k) => k + 1);
+            }
         } finally {
             setConfirming(false);
         }
@@ -367,9 +379,12 @@ export default function AdminUsers() {
     let dialogMessage = '';
     if (pendingAction?.type === 'role') {
         const { fullName, role: currentRole } = pendingAction.user;
-        const nextRole = currentRole === 'admin' ? 'user' : 'admin';
+        const nextRole = nextRoleOf(currentRole);
         dialogTitle = 'Cambiar rol';
-        dialogMessage = `Vas a cambiar el rol de ${fullName} de ${ROLE_LABELS[currentRole]} a ${ROLE_LABELS[nextRole]}.`;
+        dialogMessage =
+            currentRole === 'zone_admin'
+                ? `Vas a cambiar el rol de ${fullName} de Administrador de zona a Usuario. Dejará de administrar todas sus zonas, que siguen igual (una zona que se quede sin administradores pasa a la plataforma). Conserva su cuenta, sus vehículos, sus reservas y su saldo como usuario.`
+                : `Vas a cambiar el rol de ${fullName} de ${ROLE_LABELS[currentRole]} a ${ROLE_LABELS[nextRole]}.`;
     } else if (pendingAction?.type === 'status') {
         const { fullName, isActive } = pendingAction.user;
         dialogTitle = isActive ? 'Desactivar cuenta' : 'Activar cuenta';
