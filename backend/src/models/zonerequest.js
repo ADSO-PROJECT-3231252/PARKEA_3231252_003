@@ -1,5 +1,6 @@
 'use strict';
 const { Model } = require('sequelize');
+const { VEHICLE_TYPES } = require('../constants/vehicleTypes');
 
 // HU-33: a request to register a parking lot as a zone. It carries what a
 // zone needs (vehicle types, spots, rates and opening hours), and approving
@@ -15,7 +16,8 @@ module.exports = (sequelize, DataTypes) => {
         }
 
         // Like a zone (Zona.toJSON): the custom hours as "schedule", sorted by
-        // day, and each vehicle type with its spots and its rate
+        // day, and each vehicle type with its spots and its rate, in the order
+        // of VEHICLE_TYPES like the types of a zone (services/zoneVehicleTypes.js)
         toJSON() {
             const values = { ...this.get() };
             if (values.schedules !== undefined) {
@@ -27,7 +29,7 @@ module.exports = (sequelize, DataTypes) => {
             if (values.vehicleTypes !== undefined) {
                 values.vehicleTypes = values.vehicleTypes
                     .map((t) => ({ vehicleType: t.vehicleType, totalSlots: t.totalSlots, hourlyRate: Number(t.hourlyRate) }))
-                    .sort((a, b) => a.vehicleType.localeCompare(b.vehicleType));
+                    .sort((a, b) => VEHICLE_TYPES.indexOf(a.vehicleType) - VEHICLE_TYPES.indexOf(b.vehicleType));
             }
             return values;
         }

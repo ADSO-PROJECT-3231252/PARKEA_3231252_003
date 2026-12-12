@@ -1,7 +1,9 @@
 // HU-33: the NIT or RUT with its check digit (DIAN), the phone of a parking
-// lot, and the two emails of an answered request
+// lot, the two emails of an answered request, and how a request is sent
 const { normalizeNit, checkDigit } = require('../src/utils/nitRules');
 const { contactPhoneOf } = require('../src/utils/contactPhone');
+const { ZoneRequest, ZoneRequestVehicleType, ZoneRequestSchedule } = require('../src/models');
+const { VEHICLE_TYPES } = require('../src/constants/vehicleTypes');
 
 const mockCreateTransport = jest.fn();
 jest.mock('nodemailer', () => ({ createTransport: (...args) => mockCreateTransport(...args) }));
@@ -89,5 +91,60 @@ describe('The emails of an answered request (HU-33 AC-06 and AC-07)', () => {
         expect(mail.html).toContain('<strong>Motivo:</strong> Falta la foto &lt;script&gt;x&lt;/script&gt; del lugar.');
         expect(mail.text).toContain('Motivo: Falta la foto <script>x</script> del lugar.');
         expect(mail.html).toContain('href="http://localhost:5173/parking-request"');
+    });
+});
+
+describe('A request as the API sends it', () => {
+    const conTipos = (tipos, extra = {}) => ZoneRequest.build(
+        {
+            open24h: false,
+            ...extra,
+            vehicleTypes: tipos.map((vehicleType, i) => ({ vehicleType, totalSlots: i + 1, hourlyRate: '1000.00' })),
+        },
+        { include: [{ model: ZoneRequestVehicleType, as: 'vehicleTypes' }, { model: ZoneRequestSchedule, as: 'schedules' }] }
+    );
+
+    test('the vehicle types come in the order of a zone, not in alphabetical order', () => {
+        // Arrange: saved in another order
+        const solicitud = conTipos(['truck', 'tricycle', 'car', 'bicycle', 'motorcycle']);
+
+        // Act
+        const tipos = solicitud.toJSON().vehicleTypes;
+
+        // Assert
+        expect(tipos.map((t) => t.vehicleType)).toEqual([...VEHICLE_TYPES]);
+        expect(tipos.map((t) => t.vehicleType)).toEqual(['car', 'motorcycle', 'bicycle', 'tricycle', 'truck']);
+    });
+
+    test('each type keeps its spots and its rate as a number', () => {
+        // Act
+        const tipos = conTipos(['bicycle', 'car']).toJSON().vehicleTypes;
+
+        // Assert
+        expect(tipos).toEqual([
+            { vehicleType: 'car', totalSlots: 2, hourlyRate: 1000 },
+            { vehicleType: 'bicycle', totalSlots: 1, hourlyRate: 1000 },
+        ]);
+    });
+
+    test('the hours come as schedule, by day, and none when it opens 24 hours', () => {
+        // Arrange
+        const schedules = [
+            { dayOfWeek: 3, opensAt: '08:00', closesAt: '18:00' },
+            { dayOfWeek: 1, opensAt: '06:00', closesAt: '20:00' },
+        ];
+        const include = [{ model: ZoneRequestSchedule, as: 'schedules' }];
+
+        // Act
+        const conHorario = ZoneRequest.build({ open24h: false, schedules }, { include }).toJSON();
+        const abierta = ZoneRequest.build({ open24h: true, schedules }, { include }).toJSON();
+
+        // Assert
+        expect(conHorario.schedule).toEqual([
+            { day: 1, opensAt: '06:00', closesAt: '20:00' },
+            { day: 3, opensAt: '08:00', closesAt: '18:00' },
+        ]);
+        expect(conHorario).not.toHaveProperty('schedules');
+        expect(abierta.schedule).toEqual([]);
     });
 });
