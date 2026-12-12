@@ -177,7 +177,6 @@ function RequestForm({ initialForm, fromRejected, canCancel, onCancel, onSent, o
                             ref={fieldRef('nit')}
                             id="nit"
                             type="text"
-                            inputMode="numeric"
                             maxLength={25}
                             value={form.nit}
                             onChange={(e) => setField('nit', e.target.value)}
@@ -345,6 +344,17 @@ export default function ParkingRequest() {
                 Envía los datos de tu parqueadero. Un administrador de PARKEA revisa cada solicitud antes de publicarlo.
             </p>
 
+            {/* What happened to the last request sent. It is outside "Mi
+                solicitud", so it also shows when the list cannot be read right
+                after sending */}
+            {notice && (
+                <p
+                    className={`mt-4 rounded-md px-3 py-2 text-body ${notice.tone === 'success' ? 'bg-parkea-50 text-parkea-700' : 'bg-warning-soft text-neutral-900'}`}
+                >
+                    {notice.text}
+                </p>
+            )}
+
             {requests === null && !loadError && (
                 <p role="status" className="mt-6 text-body text-neutral-600">
                     Cargando…
@@ -383,13 +393,6 @@ export default function ParkingRequest() {
                     >
                         Mi solicitud
                     </h2>
-                    {notice && (
-                        <p
-                            className={`mt-2 rounded-md px-3 py-2 text-body ${notice.tone === 'success' ? 'bg-parkea-50 text-parkea-700' : 'bg-warning-soft text-neutral-900'}`}
-                        >
-                            {notice.text}
-                        </p>
-                    )}
                     <ul className="mt-3 space-y-3">
                         {requests.map((request) => (
                             <RequestCard key={request.id} request={request} email={user?.email} isZoneAdmin={isZoneAdmin} />

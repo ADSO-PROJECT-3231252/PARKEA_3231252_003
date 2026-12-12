@@ -107,7 +107,8 @@ describe('The first request (AC-01, AC-02)', () => {
             expect(screen.getByLabelText(label)).toBeInTheDocument();
         }
         expect(screen.getByLabelText('Teléfono del parqueadero (opcional)')).toBeInTheDocument();
-        expect(screen.getByLabelText('NIT o RUT (opcional)')).toBeInTheDocument();
+        // The NIT can be written with its dots and hyphen also on a phone
+        expect(screen.getByLabelText('NIT o RUT (opcional)')).not.toHaveAttribute('inputmode');
         expect(screen.getByRole('group', { name: /Tipos de vehículo/ })).toBeInTheDocument();
         expect(screen.getByRole('radio', { name: /Horario personalizado/ })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument();
@@ -351,8 +352,10 @@ describe('The errors (AC-02, AC-03)', () => {
         // Act
         await user.click(send());
 
-        // Assert: what was sent is not sent again from a form still open
+        // Assert: what was sent is not sent again from a form still open, and
+        // the screen says that it was sent, not only the error
         expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar tus solicitudes.');
+        expect(screen.getAllByText('Tu solicitud fue enviada.').filter((p) => p.getAttribute('role') !== 'status')).toHaveLength(1);
         expect(screen.queryByRole('heading', { name: 'Datos del parqueadero' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Enviando/ })).not.toBeInTheDocument();
         expect(screen.getAllByRole('status').some((status) => status.textContent === 'Tu solicitud fue enviada.')).toBe(true);
