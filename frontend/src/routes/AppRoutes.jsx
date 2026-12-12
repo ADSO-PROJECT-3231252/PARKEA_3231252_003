@@ -62,6 +62,7 @@ const VerifyEmail = lazyPage(() => import('../pages/VerifyEmail'), true);
 const ResendVerification = lazyPage(() => import('../pages/ResendVerification'), true);
 const Terms = lazyPage(() => import('../pages/Terms'));
 const MyParking = lazyPage(() => import('../pages/MyParking'));
+const MyParkingZone = lazyPage(() => import('../pages/MyParkingZone'));
 
 // Shown while the file of a page is being downloaded
 function PageFallback() {
@@ -122,6 +123,9 @@ export default function AppRoutes() {
 
                     {/* #482: a zone administrator in an administrator session */}
                     <Route path={MY_PARKING_PATH} element={<ProtectedRoute view="zoneAdmin"><MyParking /></ProtectedRoute>} />
+                    {/* #487 (HU-34): one of their zones, and its edit form */}
+                    <Route path={`${MY_PARKING_PATH}/zones/:id`} element={<ProtectedRoute view="zoneAdmin"><MyParkingZone /></ProtectedRoute>} />
+                    <Route path={`${MY_PARKING_PATH}/zones/:id/edit`} element={<ProtectedRoute view="zoneAdmin"><EditZone forZoneAdmin /></ProtectedRoute>} />
                 </Route>
 
                 {/* Unknown address: full-screen 404, no shared Header */}
