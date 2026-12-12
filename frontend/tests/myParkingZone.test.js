@@ -99,6 +99,20 @@ describe('The page of a zone in "Mi parqueadero" (#487)', () => {
         expect(screen.getByText('Sin teléfono del parqueadero')).toBeInTheDocument();
     });
 
+    test('a phone that is not of 10 digits shows as it is, without a link to call it', async () => {
+        // Arrange: saved before the rule of the phone of a parking lot (HU-33)
+        getAllZones.mockResolvedValue({ data: { zones: [{ ...ZONE, contactPhone: '606 3334455 ext 2' }, OTHER] } });
+
+        // Act
+        renderZone();
+
+        // Assert
+        await title();
+        const phone = screen.getByText('606 3334455 ext 2');
+        expect(phone.closest('a')).toBeNull();
+        expect(screen.queryByRole('link', { name: '606 3334455 ext 2' })).not.toBeInTheDocument();
+    });
+
     test('the summary of today: free spots, reservations by state and the income of simulated payments (AC-02)', async () => {
         // Act
         renderZone();

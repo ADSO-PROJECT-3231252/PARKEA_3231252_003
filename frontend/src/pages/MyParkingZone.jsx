@@ -19,7 +19,7 @@ import {
 import { getAllZones, toggleZone } from '../services/zoneService';
 import { getParkingSummary } from '../services/myParkingService';
 import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
-import { COLOMBIA_TIME_ZONE, formatCurrency, formatTime, keepTogether } from '../utils/format';
+import { COLOMBIA_TIME_ZONE, formatCurrency, formatPhone, formatTime, keepTogether, phoneHref } from '../utils/format';
 import { getZoneAvailability, getZoneToggleDialog, getZoneToggleSuccess } from '../utils/zones';
 import { todayHoursLabel } from '../utils/zoneHours';
 import { vehicleTypeLabel } from '../utils/vehicleTypes';
@@ -28,8 +28,6 @@ import {
     AVAILABILITY_BAR,
     AVAILABILITY_TEXT,
     countOf,
-    phoneHref,
-    phoneText,
     reservationsTodayText,
     takenPercent,
     typesOf,
@@ -147,15 +145,20 @@ function ZoneFacts({ zone }) {
         facts.push(
             <li key="phone" className="flex items-start gap-1.5">
                 <Phone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                {/* HU-33: a phone that is not of 10 digits shows as it is, without a link */}
                 {zone.contactPhone ? (
                     <span>
                         Teléfono del parqueadero:{' '}
-                        <a
-                            href={phoneHref(zone.contactPhone)}
-                            className="whitespace-nowrap font-medium tabular-nums text-parkea-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600"
-                        >
-                            {phoneText(zone.contactPhone)}
-                        </a>
+                        {phoneHref(zone.contactPhone) ? (
+                            <a
+                                href={phoneHref(zone.contactPhone)}
+                                className="whitespace-nowrap font-medium tabular-nums text-parkea-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600"
+                            >
+                                {formatPhone(zone.contactPhone)}
+                            </a>
+                        ) : (
+                            <span className="whitespace-nowrap font-medium tabular-nums text-neutral-900">{formatPhone(zone.contactPhone)}</span>
+                        )}
                     </span>
                 ) : (
                     <span>Sin teléfono del parqueadero</span>
