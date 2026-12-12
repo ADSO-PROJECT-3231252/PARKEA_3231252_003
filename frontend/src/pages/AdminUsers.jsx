@@ -42,14 +42,18 @@ const STICKY_ACTIONS = 'sm:sticky sm:right-0 sm:z-10 sm:shadow-[inset_8px_0_8px_
 const percent = (part, total) => (total > 0 ? `${((part / total) * 100).toFixed(1)}% del total` : '—');
 
 // AC-17: role and status are always written out, not color alone.
+// HU-32: a zone administrator has a badge of its own.
+const ROLE_BADGE_COLORS = {
+    admin: 'bg-parkea-50 text-parkea-700',
+    zone_admin: 'bg-info-soft text-info',
+    user: 'bg-neutral-100 text-neutral-700',
+};
+
 function RoleBadge({ role }) {
-    return role === 'admin' ? (
-        <span className="inline-block rounded-md bg-parkea-50 px-2.5 py-0.5 text-caption font-medium text-parkea-700">
-            Administrador
-        </span>
-    ) : (
-        <span className="inline-block rounded-md bg-neutral-100 px-2.5 py-0.5 text-caption font-medium text-neutral-700">
-            Usuario
+    const known = Object.hasOwn(ROLE_BADGE_COLORS, role) ? role : 'user';
+    return (
+        <span className={`inline-block rounded-md px-2.5 py-0.5 text-caption font-medium ${ROLE_BADGE_COLORS[known]}`}>
+            {ROLE_LABELS[known]}
         </span>
     );
 }
@@ -488,8 +492,9 @@ export default function AdminUsers() {
                         className="w-full rounded-md border border-neutral-200 px-3 py-2 text-body text-neutral-900 focus:outline-none focus:ring-2 focus:ring-parkea-600"
                     >
                         <option value="">Todos los roles</option>
-                        <option value="admin">Administrador</option>
-                        <option value="user">Usuario</option>
+                        {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                            <option key={value} value={value}>{label}</option>
+                        ))}
                     </select>
                 </div>
                 <div className="min-w-[180px]">

@@ -2,7 +2,9 @@
 
 export const PAGE_SIZE_OPTIONS = [10, 25, 50];
 
-export const ROLE_LABELS = { admin: 'Administrador', user: 'Usuario' };
+// HU-32: the three roles, in the order of the filter. The label of a zone
+// administrator is the one of the header.
+export const ROLE_LABELS = { admin: 'Administrador', zone_admin: 'Administrador de zona', user: 'Usuario' };
 
 // The backend's audit-log `details` field is a short English sentence
 // (e.g. `Role changed from "user" to "admin"` / `Status changed to active`).
