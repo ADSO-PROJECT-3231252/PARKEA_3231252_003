@@ -376,10 +376,29 @@ describe('"Mi solicitud" (AC-04)', () => {
         expect(within(card).getByRole('heading', { name: 'Parqueadero La 30' })).toBeInTheDocument();
         expect(within(card).getByText('Pendiente').closest('span')).toHaveClass('bg-warning-soft');
         expect(within(card).getByText(/la está revisando/)).toBeInTheDocument();
-        expect(read(within(card).getByText(/^Enviada el/).textContent)).toBe('Enviada el 12 de dic de 2026');
         expect(screen.getByText('Podrás enviar otra solicitud cuando esta tenga respuesta.')).toBeInTheDocument();
         expect(screen.queryByRole('heading', { name: 'Datos del parqueadero' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /solicitud|parqueadero/ })).not.toBeInTheDocument();
+    });
+
+    test('the day it was sent is the day of Colombia, also on a computer in UTC', async () => {
+        // Arrange: a date without its own time zone reads as on a computer in
+        // UTC, like the CI, so it would show the 13th even where the tests run
+        // in Colombia
+        const toLocaleDateString = Date.prototype.toLocaleDateString;
+        const inUtc = jest.spyOn(Date.prototype, 'toLocaleDateString').mockImplementation(function (locale, options = {}) {
+            return toLocaleDateString.call(this, locale, { ...options, timeZone: options.timeZone ?? 'UTC' });
+        });
+        try {
+            // Act: sent at 9:30 p. m. of December 12 in Colombia, already the 13th in UTC
+            renderScreen({ requests: [request({ created_at: '2026-12-13T02:30:00.000Z' })] });
+
+            // Assert
+            const card = (await screen.findAllByRole('listitem'))[0];
+            expect(read(within(card).getByText(/^Enviada el/).textContent)).toBe('Enviada el 12 de dic de 2026');
+        } finally {
+            inUtc.mockRestore();
+        }
     });
 
     test('a Rejected request shows its reason, and a new one starts with its data', async () => {
