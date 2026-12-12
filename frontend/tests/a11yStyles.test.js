@@ -180,6 +180,19 @@ test('the animations stop as with the reduce motion of the system, and the cards
     expect(rule('html.a11y-no-motion .motion-safe\\:opacity-0')).toEqual({ opacity: '1' });
 });
 
+test('with a bigger text or more spacing, below 26rem the vehicle forms use less padding, hide the round icons of their fields and keep the list of brands inside the form (#496)', () => {
+    // Arrange
+    const narrow = '(width < 26rem)';
+
+    // Assert
+    expect(rule(`${BIGGER} [data-vehicle-form]`, narrow)).toEqual({ padding: '1.5rem' });
+    expect(rule(`${BIGGER} [data-vehicle-form] [data-field-row-icon]`, narrow)).toEqual({ display: 'none' });
+    expect(rule(`${BIGGER} [data-vehicle-form] [data-brand-list]`, narrow)).toEqual({
+        left: '-1rem',
+        right: '-1rem',
+    });
+});
+
 test('the stronger focus is a thick dark outline with a white edge', () => {
     expect(rule('html.a11y-focus :focus-visible')).toEqual({
         outline: '3px solid var(--color-neutral-900)',
