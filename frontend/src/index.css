@@ -413,8 +413,15 @@ html.a11y-focus :focus-visible {
     box-shadow: 0 0 0 5px #ffffff;
 }
 
-/* #496: vehicle forms with large text or extra spacing need more room on
-   narrow screens. The decorative icons are hidden only in this situation. */
+/* #496: in "Registrar vehículo" and "Editar vehículo" each field of FieldRow
+   had little room for its text at 320 px, and with a bigger text or more
+   spacing brands such as International broke inside the word up to 375 px.
+   Below 26rem (416 px) the form keeps 1.5rem of padding instead of 2rem and
+   hides the round icon of each field, which is only decorative
+   (aria-hidden), so the text gets 72 px more. The list of brands of
+   BrandCombobox went over that icon (max-[26rem]:-left-14): without it, it
+   stays under the field, 1rem wider on each side, inside the form. With the
+   normal size, and from 26rem, the forms look as before */
 @media (width < 26rem) {
     html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-form] {
         padding: 1.5rem;
@@ -422,5 +429,10 @@ html.a11y-focus :focus-visible {
 
     html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-form] [data-field-row-icon] {
         display: none;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-form] [data-brand-list] {
+        left: -1rem;
+        right: -1rem;
     }
 }
