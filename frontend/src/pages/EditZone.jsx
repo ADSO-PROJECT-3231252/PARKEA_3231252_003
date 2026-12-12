@@ -11,10 +11,16 @@ import useZoneForm from '../hooks/useZoneForm';
 import ZoneFormFields from '../components/ZoneFormFields';
 import ZoneStatusBadge from '../components/ZoneStatusBadge';
 import ConfirmDialog from '../components/ConfirmDialog';
+import { MY_PARKING_PATH } from '../utils/sessionKind';
+import { zonePagePath } from '../utils/myParking';
 
 const PAGE_CLASS = 'mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6';
 
-function PageTitle({ zone }) {
+// #487 (HU-34 AC-06): the page a zone is edited from, and goes back to: the
+// list of zones of the super admin, or the zone in "Mi parqueadero"
+const backPathOf = (id, forZoneAdmin) => (forZoneAdmin ? zonePagePath(id) : '/admin/zones');
+
+function PageTitle({ zone, forZoneAdmin = false }) {
     return (
         <>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -22,7 +28,10 @@ function PageTitle({ zone }) {
                 {zone && <ZoneStatusBadge isActive={zone.isActive} />}
             </div>
             <p className="mt-1 text-body text-neutral-600">
-                Actualiza la información de la zona de parqueo. Los campos marcados con{' '}
+                {forZoneAdmin
+                    ? 'Actualiza el horario, los tipos de vehículo, los cupos, las tarifas y el teléfono de tu parqueadero.'
+                    : 'Actualiza la información de la zona de parqueo.'}{' '}
+                Los campos marcados con{' '}
                 <span className="text-danger" aria-hidden="true">*</span>
                 <span className="sr-only">asterisco</span> son obligatorios.
             </p>
@@ -40,8 +49,11 @@ const adminTypesOf = (listed) => (Array.isArray(listed?.vehicleTypes) ? listed.v
 // only come in the admin list (/zones/all), so if that request fails the form
 // still opens with the types the zone takes: the backend checks the spots in
 // use anyway (AC-03). #503: the reservations of the zone are read when
-// "Desactivar zona" is pressed, not here.
-export default function EditZone() {
+// "Desactivar zona" is pressed, not here. #487 (HU-34 AC-06): forZoneAdmin
+// is the form of a zone administrator in "Mi parqueadero". GET /zones/:id is
+// public, so their list is what says the zone is theirs: a zone that is not
+// in it does not open (HU-32 AC-08), and without the list the form waits.
+export default function EditZone({ forZoneAdmin = false }) {
     const { id } = useParams();
     const [zone, setZone] = useState(null);
     const [adminTypes, setAdminTypes] = useState(null);
@@ -57,13 +69,21 @@ export default function EditZone() {
                     else setFetchError(isNoResponse(one.reason) ? 'noResponse' : 'generic');
                     return;
                 }
-                setZone(one.value.data.zone);
+                if (forZoneAdmin && all.status === 'rejected') {
+                    setFetchError(isNoResponse(all.reason) ? 'noResponse' : 'generic');
+                    return;
+                }
                 const listed = all.status === 'fulfilled' ? all.value.data.zones.find((z) => z.id === id) : null;
+                if (forZoneAdmin && !listed) {
+                    setFetchError('not_found');
+                    return;
+                }
+                setZone(one.value.data.zone);
                 setAdminTypes(adminTypesOf(listed));
                 setFetchError(null);
             })
             .finally(() => setLoading(false));
-    }, [id]);
+    }, [id, forZoneAdmin]);
 
     useEffect(() => {
         fetchZone();
@@ -79,7 +99,7 @@ export default function EditZone() {
         return (
             <div className={PAGE_CLASS}>
                 <title>Editar zona | PARKEA</title>
-                <PageTitle />
+                <PageTitle forZoneAdmin={forZoneAdmin} />
                 <p role="status" aria-live="polite" className="mt-6 rounded-lg border border-neutral-200 bg-white p-6 text-body text-neutral-600">
                     Cargando datos de la zona…
                 </p>
@@ -91,12 +111,14 @@ export default function EditZone() {
         return (
             <div className={PAGE_CLASS}>
                 <title>Editar zona | PARKEA</title>
-                <PageTitle />
+                <PageTitle forZoneAdmin={forZoneAdmin} />
                 <div role="alert" className="mt-6 flex flex-col items-start gap-3 rounded-lg border border-neutral-200 bg-white p-6">
                     <p className="flex items-center gap-2 text-body text-danger">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {fetchError === 'not_found'
-                            ? 'No encontramos esta zona. Puede que el enlace esté incompleto.'
+                            ? forZoneAdmin
+                                ? 'No encontramos esta zona entre las tuyas. Puede que el enlace esté incompleto o que ya no la administres.'
+                                : 'No encontramos esta zona. Puede que el enlace esté incompleto.'
                             : loadErrorText('No pudimos cargar los datos de la zona.', fetchError)}
                     </p>
                     <div className="flex flex-wrap gap-3">
@@ -111,11 +133,11 @@ export default function EditZone() {
                             </button>
                         )}
                         <Link
-                            to="/admin/zones"
+                            to={fetchError === 'not_found' && forZoneAdmin ? MY_PARKING_PATH : backPathOf(id, forZoneAdmin)}
                             className="flex items-center gap-1.5 rounded-md border border-neutral-200 px-3 py-1.5 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600"
                         >
                             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                            Volver a zonas
+                            {forZoneAdmin ? (fetchError === 'not_found' ? 'Volver a Mi parqueadero' : 'Volver a la zona') : 'Volver a zonas'}
                         </Link>
                     </div>
                 </div>
@@ -123,14 +145,14 @@ export default function EditZone() {
         );
     }
 
-    return <EditZoneForm initialZone={zone} adminTypes={adminTypes} />;
+    return <EditZoneForm initialZone={zone} adminTypes={adminTypes} forZoneAdmin={forZoneAdmin} />;
 }
 
 // HU-31 AC-04 / AC-05: { car: 3 } and { car: 5 } from the admin list
 const countsOf = (adminTypes, name) =>
     Object.fromEntries((adminTypes ?? []).filter((t) => Number.isInteger(t[name])).map((t) => [t.vehicleType, t[name]]));
 
-function EditZoneForm({ initialZone, adminTypes }) {
+function EditZoneForm({ initialZone, adminTypes, forZoneAdmin }) {
     const navigate = useNavigate();
     // The zone as saved: the form may hold changes not saved yet
     const [zone, setZone] = useState(initialZone);
@@ -171,7 +193,7 @@ function EditZoneForm({ initialZone, adminTypes }) {
         setServerError('');
 
         // AC-02 / AC-03: the HU-20 rules, and no type below its spots in use
-        const newErrors = validateZoneForm(form, { spotsInUse });
+        const newErrors = validateZoneForm(form, { spotsInUse, forZoneAdmin });
         if (Object.keys(newErrors).length > 0) {
             showErrors(newErrors);
             return;
@@ -207,9 +229,10 @@ function EditZoneForm({ initialZone, adminTypes }) {
         setTypesDialog(null);
         setSaving(true);
         try {
-            const { data } = await updateZone(zone.id, buildZonePayload(form));
-            // AC-08: back to the list, which shows the confirmation and the zone
-            navigate('/admin/zones', {
+            const { data } = await updateZone(zone.id, buildZonePayload(form, { forZoneAdmin }));
+            // AC-08: back to the list, which shows the confirmation and the
+            // zone. #487: a zone administrator goes back to the zone.
+            navigate(backPathOf(zone.id, forZoneAdmin), {
                 state: { zoneUpdated: { id: data.zone.id, name: data.zone.name, rateChanged } },
             });
         } catch (err) {
@@ -221,8 +244,8 @@ function EditZoneForm({ initialZone, adminTypes }) {
         }
     };
 
-    // AC-06: discards the changes and goes back to the list
-    const handleCancel = () => navigate('/admin/zones');
+    // AC-06: discards the changes and goes back to the list (#487: or to the zone)
+    const handleCancel = () => navigate(backPathOf(zone.id, forZoneAdmin));
 
     // #503: the admin list is read again before the dialog opens, so it counts
     // the reservations of this moment, as the types turned off do (#420), and
@@ -275,6 +298,8 @@ function EditZoneForm({ initialZone, adminTypes }) {
         address: 'Dirección exacta de la zona de parqueo.',
         // HU-29 AC-07: new hours do not move the reservations already made
         schedule: 'Si cambias el horario, aplica a las reservas y ampliaciones nuevas. Las reservas que ya existen no cambian.',
+        // HU-33 AC-09 (#487): the users see it when they reserve
+        contactPhone: 'Celular de 10 dígitos. Los usuarios lo ven al reservar para llamar al parqueadero. Déjalo vacío si no quieres mostrar ninguno.',
     };
     const typeHints = Object.fromEntries(VEHICLE_TYPES.map((type) => [type, typeHintsOf(type, original, form, spotsInUse)]));
 
@@ -288,10 +313,10 @@ function EditZoneForm({ initialZone, adminTypes }) {
     return (
         <div className={PAGE_CLASS}>
             <title>Editar zona | PARKEA</title>
-            <PageTitle zone={zone} />
+            <PageTitle zone={zone} forZoneAdmin={forZoneAdmin} />
 
             <form onSubmit={handleSubmit} noValidate className="mt-6 rounded-lg border border-neutral-200 bg-white">
-                <ZoneFormFields zoneForm={zoneForm} hints={hints} typeHints={typeHints} keepOneChecked />
+                <ZoneFormFields zoneForm={zoneForm} hints={hints} typeHints={typeHints} keepOneChecked forZoneAdmin={forZoneAdmin} />
 
                 {/* AC-07: outcome of activating or deactivating, next to the button */}
                 <div role="status" aria-live="polite">
