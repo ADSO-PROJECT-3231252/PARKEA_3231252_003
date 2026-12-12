@@ -412,3 +412,15 @@ html.a11y-focus :focus-visible {
     outline-offset: 2px;
     box-shadow: 0 0 0 5px #ffffff;
 }
+
+/* #496: vehicle forms with large text or extra spacing need more room on
+   narrow screens. The decorative icons are hidden only in this situation. */
+@media (width < 26rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-form] {
+        padding: 1.5rem;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-form] [data-field-row-icon] {
+        display: none;
+    }
+}
