@@ -14,6 +14,7 @@ describe('searchTermOf', () => {
         ['WTU-0012-XZ', 'WTU0012XZ', 'a serial with its hyphens'],
         ['421', '421', 'only a part of the plate'],
         ['a'.repeat(SEARCH_MAX_LENGTH), 'A'.repeat(SEARCH_MAX_LENGTH), 'the longest search'],
+        [`  ${'a'.repeat(SEARCH_MAX_LENGTH)}  `, 'A'.repeat(SEARCH_MAX_LENGTH), 'the longest search with spaces at the ends'],
     ])('"%s" searches "%s" (%s)', (value, term) => {
         // Act
         const result = searchTermOf(value);
