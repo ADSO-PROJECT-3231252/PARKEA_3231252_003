@@ -23,9 +23,12 @@ function MapUnavailable() {
 // Fields of the zone form, shared by create (HU-20) and edit (HU-21).
 // zoneForm is what useZoneForm returns; hints has the line under the name
 // and the address, which each screen words for its own case, and optionally
-// under the opening hours (HU-29). HU-31: typeHints and keepOneChecked go to
-// the section of the vehicle types (VehicleTypeFields).
-export default function ZoneFormFields({ zoneForm, hints, typeHints, keepOneChecked = false }) {
+// under the opening hours (HU-29) and the phone. HU-31: typeHints and
+// keepOneChecked go to the section of the vehicle types (VehicleTypeFields).
+// HU-33: the phone of the parking lot shows only when the form has
+// `contactPhone` (see EMPTY_ZONE_FORM), and a parking request names the
+// field of the name for the parking lot (nameLabel).
+export default function ZoneFormFields({ zoneForm, hints, typeHints, keepOneChecked = false, nameLabel = 'Nombre de la zona' }) {
     const {
         form,
         errors,
@@ -56,7 +59,7 @@ export default function ZoneFormFields({ zoneForm, hints, typeHints, keepOneChec
             <div className="grid grid-cols-1 lg:grid-cols-2">
                 {/* HU-20 AC-01: zone details */}
                 <div className="space-y-5 p-5 sm:p-8">
-                    <Field id="name" label="Nombre de la zona" hint={hints.name} error={errors.name}>
+                    <Field id="name" label={nameLabel} hint={hints.name} error={errors.name}>
                         {(a11y) => (
                             <input
                                 ref={fieldRef('name')}
@@ -91,6 +94,27 @@ export default function ZoneFormFields({ zoneForm, hints, typeHints, keepOneChec
                             />
                         )}
                     </Field>
+
+                    {/* HU-33 AC-02 and AC-09: the public phone of the parking lot */}
+                    {form.contactPhone !== undefined && (
+                        <Field id="contactPhone" label="Teléfono del parqueadero" hint={hints.contactPhone} error={errors.contactPhone} optional>
+                            {(a11y) => (
+                                <input
+                                    ref={fieldRef('contactPhone')}
+                                    id="contactPhone"
+                                    type="tel"
+                                    inputMode="tel"
+                                    maxLength={20}
+                                    value={form.contactPhone}
+                                    onChange={(e) => setField('contactPhone', e.target.value)}
+                                    placeholder="Ej. 3001234567"
+                                    autoComplete="tel"
+                                    className={inputClass(errors.contactPhone)}
+                                    {...a11y}
+                                />
+                            )}
+                        </Field>
+                    )}
 
                     {/* HU-31: the vehicle types, with their spots and rates */}
                     <VehicleTypeFields zoneForm={zoneForm} hints={typeHints} keepOneChecked={keepOneChecked} />
