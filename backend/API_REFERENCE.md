@@ -252,9 +252,9 @@ it is already the next one. `date` says which day it is (`"2026-12-14"`).
     "availableSlots": 3,
     "occupiedSlots": 4,
     "vehicleTypes": [
-      { "vehicleType": "car", "totalSlots": 3, "availableSlots": 1, "occupiedSlots": 2 },
-      { "vehicleType": "motorcycle", "totalSlots": 2, "availableSlots": 1, "occupiedSlots": 1 },
-      { "vehicleType": "bicycle", "totalSlots": 2, "availableSlots": 1, "occupiedSlots": 1 }
+      { "vehicleType": "car", "isAccepting": true, "totalSlots": 3, "availableSlots": 1, "occupiedSlots": 2 },
+      { "vehicleType": "motorcycle", "isAccepting": true, "totalSlots": 2, "availableSlots": 1, "occupiedSlots": 1 },
+      { "vehicleType": "bicycle", "isAccepting": true, "totalSlots": 2, "availableSlots": 1, "occupiedSlots": 1 }
     ]
   },
   "reservationsToday": { "inProgress": 2, "upcoming": 2, "finished": 2, "total": 6 },
@@ -262,13 +262,17 @@ it is already the next one. `date` says which day it is (`"2026-12-14"`).
 }
 ```
 
-- `spots`: the types the zone accepts, in the order of the vehicle types.
-  `availableSlots` is the one of `GET /zones` (free for the shortest stay,
-  30 minutes from now, #373), and `occupiedSlots` is `totalSlots` minus
-  `availableSlots`, the rule of the occupancy of the dashboard of the
-  super admin, so both panels give the same number. A spot held by a
-  `Pending` reservation, or by a stay that starts in the next 30 minutes
-  (with the 10 minutes kept between two stays), counts as occupied.
+- `spots`: the types of the zone in the order of the vehicle types, the
+  same ones as `GET /zones/all`. A type it no longer accepts (HU-31 AC-05)
+  still shows with `isAccepting: false`, because it keeps its stays, but
+  the totals are only of the types it accepts, as in `GET /zones/all` and
+  the dashboard. `availableSlots` is the one of `GET /zones` (free for the
+  shortest stay, 30 minutes from now, #373), and `occupiedSlots` is
+  `totalSlots` minus `availableSlots`, the rule of the occupancy of the
+  dashboard of the super admin, so both panels give the same number. A
+  spot held by a `Pending` reservation, by a stay that starts in the next
+  30 minutes, or by one that ended less than 10 minutes ago (the 10 minutes
+  kept between two stays) counts as occupied.
 - `reservationsToday`: the paid reservations of the zone whose stay is
   today. `inProgress` are `Active` and in the spot now, `upcoming` are
   `Active` and start later today, and `finished` ended today before now
