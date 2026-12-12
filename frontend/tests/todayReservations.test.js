@@ -102,6 +102,21 @@ describe('"Reservas de hoy" (#487)', () => {
         expect(bicycle).toHaveTextContent('Sin teléfono registrado');
     });
 
+    test('a phone that is not of 10 digits (saved before #312) shows as it is, without a link to call it', async () => {
+        // Arrange
+        getTodaysReservations.mockResolvedValue(answer([reservation({ client: { name: 'Laura G.', phone: '(606) 123-4567' } })]));
+
+        // Act
+        render(<TodayReservations zoneId="zone-1" />);
+
+        // Assert
+        await screen.findByRole('list', { name: 'Reservas de hoy' });
+        const [item] = items();
+        expect(within(item).queryByRole('link')).not.toBeInTheDocument();
+        expect(item).toHaveTextContent('Teléfono: (606) 123-4567');
+        expect(item).not.toHaveTextContent('Sin teléfono registrado');
+    });
+
     test('never shows a document or an email (AC-05)', async () => {
         // Arrange: even if the API sent them by mistake
         getTodaysReservations.mockResolvedValue(answer([

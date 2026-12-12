@@ -3,11 +3,10 @@ import { AlertCircle, CalendarClock, Phone, PhoneOff, RefreshCw, Search, SearchX
 import { getTodaysReservations } from '../services/myParkingService';
 import { loadErrorText, loadFailure } from '../utils/errorMessages';
 import { spotLabel } from '../utils/vehicleTypes';
+import { formatPhone, phoneHref } from '../utils/format';
 import {
     SEARCH_MAX_LENGTH,
     countOf,
-    phoneHref,
-    phoneText,
     reservationHours,
     reservationState,
     searchResultText,
@@ -31,6 +30,40 @@ function StateBadge({ reservation }) {
             <span className={`h-1.5 w-1.5 rounded-full ${STATE_CLASS[key].dot}`} aria-hidden="true" />
             {text}
         </span>
+    );
+}
+
+// AC-03: the phone of the client, as a link to call it. A phone that is not
+// of 10 digits (saved before #312) shows as it is, without a link (HU-33).
+function ClientPhone({ client }) {
+    if (!client.phone) {
+        return (
+            <p className="mt-0.5 flex items-center gap-1.5 text-caption text-neutral-600">
+                <PhoneOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Sin teléfono registrado
+            </p>
+        );
+    }
+    const href = phoneHref(client.phone);
+    const text = <span className="whitespace-nowrap tabular-nums">{formatPhone(client.phone)}</span>;
+    if (!href) {
+        return (
+            <p className="mt-0.5 flex items-center gap-1.5 text-label font-medium text-neutral-900">
+                <Phone className="h-3.5 w-3.5 shrink-0 text-neutral-600" aria-hidden="true" />
+                <span className="sr-only">Teléfono: </span>
+                {text}
+            </p>
+        );
+    }
+    return (
+        <a
+            href={href}
+            aria-label={`Llamar a ${client.name} al ${formatPhone(client.phone)}`}
+            className="mt-0.5 inline-flex items-center gap-1.5 rounded-sm text-label font-medium text-parkea-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600"
+        >
+            <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {text}
+        </a>
     );
 }
 
@@ -68,21 +101,7 @@ function ReservationItem({ reservation }) {
                     <span className="sr-only">Cliente: </span>
                     <span className="wrap-anywhere">{client.name}</span>
                 </p>
-                {client.phone ? (
-                    <a
-                        href={phoneHref(client.phone)}
-                        aria-label={`Llamar a ${client.name} al ${phoneText(client.phone)}`}
-                        className="mt-0.5 inline-flex items-center gap-1.5 rounded-sm text-label font-medium text-parkea-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600"
-                    >
-                        <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span className="whitespace-nowrap tabular-nums">{phoneText(client.phone)}</span>
-                    </a>
-                ) : (
-                    <p className="mt-0.5 flex items-center gap-1.5 text-caption text-neutral-600">
-                        <PhoneOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        Sin teléfono registrado
-                    </p>
-                )}
+                <ClientPhone client={client} />
             </div>
         </li>
     );
