@@ -8,5 +8,7 @@ router.use('/payments', require('./pago.routes'));
 router.use('/users', require('./usuario.routes'));
 router.use('/zone-requests', require('./zoneRequest.routes'));
 router.use('/admin', require('./admin.routes'));
+// HU-34: the panel of a zone administrator
+router.use('/my-parking', require('./myParking.routes'));
 
 module.exports = router;

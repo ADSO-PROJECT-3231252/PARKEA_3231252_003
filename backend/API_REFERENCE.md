@@ -218,6 +218,117 @@ The zones of each zone admin are the rows of the table `zone_admins` (a zone
 can have several, and a zone without rows belongs to the platform). They are
 read on every request: a zone they leave is closed to them at once.
 
+### Zone administrator panel (HU-34)
+
+"Mi parqueadero" shows a zone admin their zones, and of each one the
+occupied spots, the reservations and the income of today, and "Reservas de
+hoy", to receive the people who arrive.
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| GET | `/zones/all` | Admin, zone admin | The list of the panel: a zone admin gets only their zones, each with `isActive` and its free spots now, `availableSlots` (see [Zones](#zones)) |
+| GET | `/my-parking/zones/:id/summary` | Zone admin | The occupied spots of each vehicle type, the reservations of today and the income of today of one of their zones (AC-02) |
+| GET | `/my-parking/zones/:id/reservations?search=` | Zone admin | "Reservas de hoy" of one of their zones, with the search by plate or by the serial of a bicycle (AC-03, AC-04) |
+
+The routes of `/my-parking` are only for the role `zone_admin` with an
+administrator session: the super admin and a user get 403 `FORBIDDEN_ROLE`,
+and a zone admin with a user session 403 `WRONG_SESSION`. A zone of someone
+else answers 404 `ZONE_NOT_FOUND`, like a zone that does not exist, and a
+zone they leave answers it at once. A deactivated zone of their own still
+answers.
+
+"Today" is the day in Colombia (UTC-5), from midnight to midnight, whatever
+the time zone of the server: at 11 p.m. it is still that day, and at 1 a.m.
+it is already the next one. `date` says which day it is (`"2026-12-14"`).
+
+#### Summary
+
+```json
+{
+  "zone": { "id": "…", "name": "Centro", "isActive": true },
+  "date": "2026-12-14",
+  "spots": {
+    "totalSlots": 7,
+    "availableSlots": 3,
+    "occupiedSlots": 4,
+    "vehicleTypes": [
+      { "vehicleType": "car", "isAccepting": true, "totalSlots": 3, "availableSlots": 1, "occupiedSlots": 2 },
+      { "vehicleType": "motorcycle", "isAccepting": true, "totalSlots": 2, "availableSlots": 1, "occupiedSlots": 1 },
+      { "vehicleType": "bicycle", "isAccepting": true, "totalSlots": 2, "availableSlots": 1, "occupiedSlots": 1 }
+    ]
+  },
+  "reservationsToday": { "inProgress": 2, "upcoming": 2, "finished": 2, "total": 6 },
+  "incomeToday": 28950
+}
+```
+
+- `spots`: the types of the zone in the order of the vehicle types, the
+  same ones as `GET /zones/all`. A type it no longer accepts (HU-31 AC-05)
+  still shows with `isAccepting: false`, because it keeps its stays, but
+  the totals are only of the types it accepts, as in `GET /zones/all` and
+  the dashboard. `availableSlots` is the one of `GET /zones` (free for the
+  shortest stay, 30 minutes from now, #373), and `occupiedSlots` is
+  `totalSlots` minus `availableSlots`, the rule of the occupancy of the
+  dashboard of the super admin, so both panels give the same number. A
+  spot held by a `Pending` reservation, by a stay that starts in the next
+  30 minutes, or by one that ended less than 10 minutes ago (the 10 minutes
+  kept between two stays) counts as occupied.
+- `reservationsToday`: the paid reservations of the zone whose stay is
+  today. `inProgress` are `Active` and in the spot now, `upcoming` are
+  `Active` and start later today, and `finished` ended today before now
+  (`Finished`, or `Active` with its exit time passed before the job marked
+  it). `total` is the sum. `Pending`, `Cancelled` and `Expired` never count.
+- `incomeToday`: the sum of the payments `Paid` of the reservations of the
+  zone whose `paidAt` is today, the initial one, the extensions and the
+  balances. A refunded payment is no longer `Paid`. The payments are
+  simulated (HU-17), and the screen says so.
+
+#### Reservas de hoy
+
+```json
+{
+  "zone": { "id": "…", "name": "Centro" },
+  "date": "2026-12-14",
+  "search": null,
+  "reservations": [
+    {
+      "id": "…",
+      "startTime": "2026-12-15T03:00:00.000Z",
+      "endTime": "2026-12-15T05:00:00.000Z",
+      "openEnded": false,
+      "inProgress": true,
+      "vehicle": { "vehicleType": "car", "plate": "GHT421", "frameSerial": null },
+      "spot": { "number": 1, "vehicleType": "car" },
+      "client": { "name": "Laura G.", "phone": "3001234567" }
+    }
+  ]
+}
+```
+
+- Only the paid reservations (`Active`) whose stay is today: the ones in
+  the spot now (`inProgress: true`) and the ones that start later today,
+  the earliest first. Never a `Pending` one, which is only the hold of 15
+  minutes waiting for its payment (HU-26), one that starts tomorrow, or one
+  that already ended.
+- An open stay (HU-27) has `endTime: null` and `openEnded: true`: the
+  screen shows "Estadía abierta".
+- A bicycle has `plate: null`, and its `frameSerial` or `null` (#428). A
+  vehicle deleted after reserving still shows (HU-13).
+- `client` has only the name already shortened and the phone (`null`
+  without one), never the full name, the document or the email (AC-05).
+  The name is the first word and the initial of a surname
+  (`utils/shortName.js`): of the second word with two or three words, and
+  of the third one with four or more ("Laura Marcela Gómez Ruiz" is
+  "Laura G."). The particles "de", "del", "la", "las", "los" and "y" are not
+  counted after the first word ("Juan de la Cruz" is "Juan C.").
+- `search` finds the reservations whose plate, or whose serial without its
+  hyphens, contains it, written with or without spaces, hyphens or periods,
+  in small letters or capitals: `ght 421`, `GHT-421` and `421` find
+  `GHT421`. The answer brings it as it was looked for (`"GHT421"`), or
+  `null` without a search. A character that no plate or serial has (like
+  `ñ` or `%`) finds nothing. A search of more than 30 characters, or sent
+  twice, answers 400 `VALIDATION_ERROR` with the field `search`.
+
 ### Opening hours (HU-29)
 
 A zone is either open 24 hours (`open24h: true`, `schedule: []`) or has its
