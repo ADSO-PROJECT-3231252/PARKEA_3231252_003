@@ -53,7 +53,7 @@ const FOCUS_RING =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600 focus-visible:ring-offset-2';
 
 export default function Header() {
-    const { user, logoutUser } = useAuth();
+    const { user, loading, logoutUser } = useAuth();
     const navigate = useNavigate();
     const [menuOpen, setMenuOpen] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -137,7 +137,9 @@ export default function Header() {
                     className={`flex shrink-0 items-center rounded-md ${FOCUS_RING}`}
                     aria-label="Ir al inicio"
                 >
-                    {user && !isAdminSession ? (
+                    {/* #507: no logo until the saved session is read, so the first render
+                        does not ask for the logo of a visitor that a user session hides */}
+                    {loading ? null : user && !isAdminSession ? (
                         <img src={logo} alt="PARKEA" className="h-10 w-auto sm:h-15" />
                     ) : (
                         // HU-02 and HU-04 AC-08: below 400px the full logo leaves no room
