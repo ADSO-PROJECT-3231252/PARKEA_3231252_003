@@ -633,19 +633,25 @@ export default function ReserveSpot() {
                         {/* HU-33 AC-09: the public phone of the parking lot, never
                             the personal phone of its owner */}
                         {zone.contactPhone && (
-                            <p className="flex flex-wrap items-center gap-x-1.5 text-body text-neutral-600">
-                                <Phone className="h-4 w-4 shrink-0 text-neutral-500" aria-hidden="true" />
-                                <span>Teléfono del parqueadero:</span>{' '}
-                                {phoneHref(zone.contactPhone) ? (
-                                    <a
-                                        href={phoneHref(zone.contactPhone)}
-                                        className="rounded-sm font-medium text-parkea-700 underline hover:text-parkea-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600 focus-visible:ring-offset-2"
-                                    >
-                                        {formatPhone(zone.contactPhone)}
-                                    </a>
-                                ) : (
-                                    <span>{formatPhone(zone.contactPhone)}</span>
-                                )}
+                            <p className="flex items-start gap-1.5 text-body text-neutral-600">
+                                {/* The icon is centered on the first line, and the text
+                                    wraps beside it, also with a bigger text (#465) */}
+                                <span className="flex h-[1.6em] shrink-0 items-center">
+                                    <Phone className="h-4 w-4 text-neutral-500" aria-hidden="true" />
+                                </span>
+                                <span className="min-w-0">
+                                    Teléfono del parqueadero:{' '}
+                                    {phoneHref(zone.contactPhone) ? (
+                                        <a
+                                            href={phoneHref(zone.contactPhone)}
+                                            className="rounded-sm font-medium text-parkea-700 underline hover:text-parkea-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600 focus-visible:ring-offset-2"
+                                        >
+                                            {formatPhone(zone.contactPhone)}
+                                        </a>
+                                    ) : (
+                                        formatPhone(zone.contactPhone)
+                                    )}
+                                </span>
                             </p>
                         )}
                         {/* HU-31: the types it accepts, so a vehicle that is not

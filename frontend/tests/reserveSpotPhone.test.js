@@ -59,6 +59,18 @@ describe('The phone of the parking lot in "Reservar cupo" (HU-33 AC-09)', () => 
         expect(screen.getByText('Calle 1 # 2-3').nextElementSibling).toBe(link.closest('p'));
     });
 
+    test('the label and the number wrap together beside the icon, so the icon never stays alone on a line', async () => {
+        // Act
+        await renderZone(zoneWith({ contactPhone: '3209876543' }));
+
+        // Assert: the line has two parts, the icon and one text
+        const line = screen.getByRole('link', { name: '320 987 6543' }).closest('p');
+        expect(line).toHaveClass('flex', 'items-start');
+        expect(line).not.toHaveClass('flex-wrap');
+        expect([...line.children].map((child) => child.textContent)).toEqual(['', 'Teléfono del parqueadero: 320 987 6543']);
+        expect(line.children[0].querySelector('svg')).not.toBeNull();
+    });
+
     test.each([
         ['without a phone', { contactPhone: null }],
         ['with an empty phone', { contactPhone: '' }],
@@ -77,7 +89,7 @@ describe('The phone of the parking lot in "Reservar cupo" (HU-33 AC-09)', () => 
         await renderZone(zoneWith({ contactPhone: '3101234' }));
 
         // Assert
-        expect(screen.getByText('3101234')).toBeInTheDocument();
+        expect(screen.getByText('Teléfono del parqueadero: 3101234')).toBeInTheDocument();
         expect(screen.queryByRole('link', { name: '3101234' })).not.toBeInTheDocument();
     });
 
