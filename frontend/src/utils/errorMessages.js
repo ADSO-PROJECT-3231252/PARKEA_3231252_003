@@ -57,6 +57,10 @@ const errorMessages = {
     // Zones
     ZONE_NOT_FOUND: 'Zona no encontrada',
     ZONE_NAME_TAKEN: 'Ya existe una zona con este nombre',
+    // HU-32 AC-07: only the super admin changes the name, the address and the
+    // location of a zone. The form of a zone administrator never sends them,
+    // so this only shows if a request sends them anyway.
+    ZONE_FIELD_LOCKED: 'Solo el administrador de PARKEA puede cambiar el nombre, la dirección y la ubicación de la zona',
     ZONE_INACTIVE: 'Esta zona ya no acepta reservas',
     MISSING_REQUIRED_FIELDS: 'Completa todos los campos obligatorios',
     NEGATIVE_VALUE: 'Los valores no pueden ser negativos',

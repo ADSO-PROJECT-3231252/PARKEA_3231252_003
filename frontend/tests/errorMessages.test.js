@@ -30,6 +30,8 @@ describe('translateError', () => {
         ['NOT_ADMIN_ACCOUNT', 'Esta cuenta es de usuario. Inicia sesión en el login de usuarios.'],
         ['USE_ADMIN_LOGIN', 'Esta cuenta es de administrador. Inicia sesión como administrador.'],
         ['WRONG_SESSION', 'Esta pantalla es de otro tipo de sesión. Inicia sesión en este login para verla'],
+        // #487: the fields of a zone that only the super admin changes
+        ['ZONE_FIELD_LOCKED', 'Solo el administrador de PARKEA puede cambiar el nombre, la dirección y la ubicación de la zona'],
         ['SPOT_RESERVED_LATER', 'Tu cupo tiene otra reserva más tarde, así que no se puede ampliar hasta esa hora. Elige una hora de salida más temprana'],
     ])('translates %s', (code, text) => {
         expect(translateError(code)).toBe(text);
