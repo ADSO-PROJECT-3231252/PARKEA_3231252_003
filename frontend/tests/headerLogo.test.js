@@ -3,6 +3,14 @@ import { MemoryRouter } from 'react-router-dom';
 import Header from '../src/components/Header';
 import { AuthProvider } from '../src/context/AuthContext';
 
+// The first render, before AuthProvider reads the saved session, can be given
+// here; every other test uses the real useAuth
+let mockAuth = null;
+jest.mock('../src/hooks/useAuth', () => {
+    const actual = jest.requireActual('../src/hooks/useAuth');
+    return { ...actual, useAuth: () => mockAuth ?? actual.useAuth() };
+});
+
 // #507: for visitors and administrator sessions the Header shows the mark
 // (logo-mark.webp) below 400px and the full logo (logo.webp) from 400px. One
 // <picture> lets the browser download only the one it shows. In the tests
@@ -26,6 +34,7 @@ const logosOf = (container) => container.querySelectorAll('header img[alt="PARKE
 describe('The header logo is downloaded only once (#507)', () => {
     beforeEach(() => {
         localStorage.clear();
+        mockAuth = null;
     });
 
     test.each([
@@ -57,6 +66,19 @@ describe('The header logo is downloaded only once (#507)', () => {
         expect([...logo.classList]).toEqual(['h-10', 'w-10', 'min-[400px]:w-auto', 'sm:h-15']);
         expect(logo.closest('picture')).toHaveClass('contents');
         expect(logo.closest('picture').querySelector('source')).toHaveClass('hidden');
+    });
+
+    test('while the saved session is read, the header asks for no logo', () => {
+        // Arrange: in its first render a user session would ask for the mark of
+        // a visitor, which it then hides
+        mockAuth = { user: null, loading: true, logoutUser: jest.fn() };
+
+        // Act
+        const { container } = render(<MemoryRouter><Header /></MemoryRouter>);
+
+        // Assert
+        expect(logosOf(container)).toHaveLength(0);
+        expect(container.querySelector('picture')).toBeNull();
     });
 
     test('a user session keeps its single full logo, without a <picture>', () => {
