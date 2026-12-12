@@ -1,8 +1,6 @@
 import {
     SEARCH_MAX_LENGTH,
     countOf,
-    phoneHref,
-    phoneText,
     reservationHours,
     reservationState,
     reservationsTodayText,
@@ -21,24 +19,6 @@ describe('The pages of a zone', () => {
     test('the zone and its edit form are inside "Mi parqueadero"', () => {
         expect(zonePagePath('zone-1')).toBe('/my-parking/zones/zone-1');
         expect(zoneEditPath('zone-1')).toBe('/my-parking/zones/zone-1/edit');
-    });
-});
-
-describe('The phone of a client (AC-03)', () => {
-    test('shows a mobile in groups', () => {
-        expect(phoneText('3001234567')).toBe('300 123 4567');
-    });
-
-    test.each([['601234567'], ['+57 300 123 4567'], ['']])('shows "%s", which is not of 10 digits, as it is', (phone) => {
-        expect(phoneText(phone)).toBe(phone);
-    });
-
-    test('a mobile is called with +57', () => {
-        expect(phoneHref('3001234567')).toBe('tel:+573001234567');
-    });
-
-    test('another phone is called with its digits only', () => {
-        expect(phoneHref('(606) 123-4567')).toBe('tel:6061234567');
     });
 });
 

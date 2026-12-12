@@ -26,23 +26,6 @@ export const takenPercent = (free, total) => (total > 0 ? Math.round(((total - f
 // "3 cupos", "1 cupo"
 export const countOf = (count, singular, plural) => `${count} ${count === 1 ? singular : plural}`;
 
-// AC-03: the phone in groups, "300 123 4567". The screens keep it on one
-// line (whitespace-nowrap); with a bigger text it may use two, between its
-// groups (#431). A phone that is not of 10 digits (saved before #312) shows
-// as it is.
-export function phoneText(phone) {
-    const value = String(phone ?? '');
-    if (!/^\d{10}$/.test(value)) return value;
-    return `${value.slice(0, 3)} ${value.slice(3, 6)} ${value.slice(6)}`;
-}
-
-// AC-03: the link to call a phone. A Colombian mobile goes with +57, so it
-// can be called from a phone of any country.
-export function phoneHref(phone) {
-    const digits = String(phone ?? '').replace(/[^\d+]/g, '');
-    return /^3\d{9}$/.test(digits) ? `tel:+57${digits}` : `tel:${digits}`;
-}
-
 // AC-03: the entry and the exit of a reservation of today, in Colombia time
 // like every stay (#357): "08:00 a. m. – 10:00 a. m.", with the day of the
 // exit when it is tomorrow. An open stay (HU-27) has no exit: "08:00 a. m. –
