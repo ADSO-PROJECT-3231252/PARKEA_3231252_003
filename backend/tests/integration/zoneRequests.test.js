@@ -166,6 +166,28 @@ describe('Sending a request (HU-33 AC-01 to AC-04)', () => {
         expect(res.status).toBe(201);
     });
 
+    test.each([
+        ['is deactivated', (u, t) => u.update({ isActive: false }, { transaction: t }), 'ACCOUNT_DEACTIVATED'],
+        ['changes its role', async (u, t) => u.update({ roleId: await roleId('zone_admin') }, { transaction: t }), 'FORBIDDEN_ROLE'],
+    ])('an account that %s while its request waits at the lock gets 403, and nothing is saved (#348)', async (_, cambio, code) => {
+        // Arrange: an admin holds the row of the account to change it
+        const cuenta = await createUser();
+        const t = await sequelize.transaction();
+        const fila = await Usuario.findByPk(cuenta.usuario.id, { transaction: t, lock: t.LOCK.UPDATE });
+
+        // Act: then() sends it now (supertest only sends a request when it is awaited)
+        const envio = enviar(cuenta, solicitud()).then((res) => res);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await cambio(fila, t);
+        await t.commit();
+        const res = await envio;
+
+        // Assert
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe(code);
+        expect(await ZoneRequest.count({ where: { userId: cuenta.usuario.id } })).toBe(0);
+    });
+
     test('two requests sent at the same moment save one', async () => {
         // Arrange
         const cuenta = await createUser();
