@@ -156,7 +156,12 @@ function EditZoneForm({ initialZone, adminTypes, forZoneAdmin }) {
     const navigate = useNavigate();
     // The zone as saved: the form may hold changes not saved yet
     const [zone, setZone] = useState(initialZone);
-    const [original] = useState(() => zoneToForm(initialZone, adminTypes ?? initialZone.vehicleTypes));
+    // HU-34 AC-06: the form of a zone administrator also has the phone of the
+    // parking lot (HU-33), which the form of the super admin does not show
+    const [original] = useState(() => ({
+        ...zoneToForm(initialZone, adminTypes ?? initialZone.vehicleTypes),
+        ...(forZoneAdmin ? { contactPhone: initialZone.contactPhone ?? '' } : {}),
+    }));
     const [spotsInUse, setSpotsInUse] = useState(() => countsOf(adminTypes, 'spotsInUse'));
     const zoneForm = useZoneForm(original);
     const { form, setServerError, showErrors, showApiError } = zoneForm;

@@ -63,8 +63,6 @@ export const emptyWeek = () => DAYS.map((day) => ({ day, open: true, opensAt: ''
 export const EMPTY_ZONE_FORM = {
     name: '',
     address: '',
-    // HU-33 AC-09: the phone of the parking lot, optional
-    contactPhone: '',
     // HU-31: { car: { checked, totalSlots, hourlyRate }, motorcycle, truck }
     vehicleTypes: emptyVehicleTypes(),
     latitude: '',
@@ -73,7 +71,19 @@ export const EMPTY_ZONE_FORM = {
     // "Horario personalizado" (false); neither is chosen by default
     open24h: null,
     schedule: emptyWeek(),
+    // HU-33: the form of a parking request adds `contactPhone`, and so does
+    // the form of a zone administrator (HU-34 AC-06). A form without it
+    // (create a zone, and the edit of the super admin) neither shows nor sends
+    // the phone, so that edit never removes the phone a zone already has.
 };
+
+// HU-33 AC-02: the phone of a parking lot is optional; when it is written it
+// follows the rule of the phone of an account (10 digits starting with 3)
+export function contactPhoneError(value) {
+    const phone = normalizePhone(value);
+    if (phone === '') return '';
+    return isValidPhone(phone) ? '' : PHONE_RULE_MESSAGE;
+}
 
 export const SCHEDULE_MESSAGES = {
     choose: 'Elige si la zona abre las 24 horas o tiene un horario personalizado.',
@@ -164,7 +174,6 @@ export function zoneToForm(zone, types = zone.vehicleTypes) {
     return {
         name: zone.name ?? '',
         address: zone.address ?? '',
-        contactPhone: zone.contactPhone ?? '',
         vehicleTypes: typesToForm(types),
         latitude: zone.latitude == null ? '' : String(Number(zone.latitude)),
         longitude: zone.longitude == null ? '' : String(Number(zone.longitude)),
@@ -265,14 +274,6 @@ function vehicleTypeErrors(form, spotsInUse) {
     return errors;
 }
 
-// HU-33 AC-09: the phone of a parking lot is optional; when it is written,
-// it follows the rule of the phone of an account (personRules.js). Returns
-// the message, or '' when it is valid or empty.
-export function contactPhoneError(value) {
-    const phone = normalizePhone(value);
-    return phone === '' || isValidPhone(phone) ? '' : PHONE_RULE_MESSAGE;
-}
-
 // HU-20 AC-01 to AC-06: one message per field, or none when the field is
 // valid. spotsInUse (HU-21 AC-03, HU-31 AC-04) is only known when editing.
 // HU-34 AC-06: forZoneAdmin is the form of a zone administrator, who does not
@@ -281,13 +282,13 @@ export function contactPhoneError(value) {
 export function validateZoneForm(form, { spotsInUse = {}, forZoneAdmin = false } = {}) {
     const errors = {};
 
-    if (forZoneAdmin) {
-        const phoneError = contactPhoneError(form.contactPhone);
-        if (phoneError) errors.contactPhone = phoneError;
-    } else {
+    if (!forZoneAdmin) {
         if (!isNotEmpty(form.name)) errors.name = REQUIRED_MESSAGE;
         if (!isNotEmpty(form.address)) errors.address = REQUIRED_MESSAGE;
     }
+    // HU-33: a form without the phone has no error of it either
+    const phoneError = contactPhoneError(form.contactPhone);
+    if (phoneError) errors.contactPhone = phoneError;
 
     Object.assign(errors, vehicleTypeErrors(form, spotsInUse));
 
@@ -311,8 +312,7 @@ export function validateZoneForm(form, { spotsInUse = {}, forZoneAdmin = false }
 // Body of POST /api/zones (and PUT /api/zones/:id). The backend checks the
 // types, so the numbers are sent as numbers, not as the strings typed.
 // HU-34 AC-06: the body of a zone administrator has no name, address or
-// location, since the API answers ZONE_FIELD_LOCKED when they come at all,
-// and has the phone of the parking lot: only its digits, or null to remove it.
+// location, since the API answers ZONE_FIELD_LOCKED when they come at all.
 export function buildZonePayload(form, { forZoneAdmin = false } = {}) {
     const place = forZoneAdmin
         ? {}
@@ -324,7 +324,6 @@ export function buildZonePayload(form, { forZoneAdmin = false } = {}) {
         };
     return {
         ...place,
-        ...(forZoneAdmin ? { contactPhone: normalizePhone(form.contactPhone) || null } : {}),
         // HU-31: the checked types only; a type that is not sent is turned off
         vehicleTypes: checkedTypes(form).map((vehicleType) => ({
             vehicleType,
@@ -336,6 +335,8 @@ export function buildZonePayload(form, { forZoneAdmin = false } = {}) {
         ...(form.open24h
             ? {}
             : { schedule: form.schedule.filter((row) => row.open).map(({ day, opensAt, closesAt }) => ({ day, opensAt, closesAt })) }),
+        // HU-33: only a form with the phone sends it; an empty one is no phone
+        ...(form.contactPhone === undefined ? {} : { contactPhone: normalizePhone(form.contactPhone) || null }),
     };
 }
 
@@ -351,6 +352,12 @@ const VALIDATION_MESSAGES = {
     contactPhone: PHONE_RULE_MESSAGE,
     vehicleTypes: VEHICLE_TYPE_MESSAGES.fromApi,
 };
+
+// #281: a parking request checks the words of its name. The API sends that
+// error with the path of the name and no code of its own, so it is told
+// apart from a long name by its text. The form never sends a long name.
+export const NAME_WORDS_MESSAGE = translateError('NAME_NOT_ALLOWED');
+const refusesWords = (msg) => typeof msg === 'string' && msg.includes('not allowed');
 
 // HU-31 AC-02: "vehicleTypes[1].totalSlots" is the spots of the second type
 // sent, which buildZonePayload sends in the order of checkedTypes
@@ -380,8 +387,9 @@ export function mapZoneApiError(err, form) {
         fields = capacityFields(data);
     } else if (data.code === 'VALIDATION_ERROR' && Array.isArray(data.errors)) {
         const sent = form ? checkedTypes(form) : [];
-        for (const { path, day } of data.errors) {
-            if (VALIDATION_MESSAGES[path]) fields[path] = VALIDATION_MESSAGES[path];
+        for (const { path, day, msg } of data.errors) {
+            if (path === 'name' && refusesWords(msg)) fields.name = NAME_WORDS_MESSAGE;
+            else if (VALIDATION_MESSAGES[path]) fields[path] = VALIDATION_MESSAGES[path];
             const typePath = TYPE_PATH.exec(path ?? '');
             if (typePath) {
                 const type = sent[Number(typePath[1])];

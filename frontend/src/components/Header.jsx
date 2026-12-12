@@ -16,6 +16,7 @@ import {
     X,
     Home,
     SquareParking,
+    ClipboardList,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { getInitials } from '../utils/format';
@@ -243,7 +244,7 @@ export default function Header() {
                                 {menuOpen && (
                                     <div
                                         ref={menuRef}
-                                        className="absolute right-0 top-full mt-2 w-48 rounded-lg border border-neutral-200 bg-white py-1 shadow-lg"
+                                        className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-neutral-200 bg-white py-1 shadow-lg"
                                     >
                                         <NavLink
                                             to="/profile"
@@ -262,6 +263,18 @@ export default function Header() {
                                             >
                                                 <Car className="h-4 w-4" aria-hidden="true" />
                                                 Mis vehículos
+                                            </NavLink>
+                                        )}
+
+                                        {/* HU-33: a user session asks to register a parking lot */}
+                                        {view === 'user' && (
+                                            <NavLink
+                                                to="/parking-request"
+                                                onClick={() => setMenuOpen(false)}
+                                                className={`flex items-center gap-2 px-4 py-2 text-label text-neutral-900 hover:bg-neutral-50 ${FOCUS_RING}`}
+                                            >
+                                                <ClipboardList className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                                Registrar mi parqueadero
                                             </NavLink>
                                         )}
 

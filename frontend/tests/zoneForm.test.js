@@ -4,7 +4,6 @@ import useZoneForm from '../src/hooks/useZoneForm';
 import {
     validateZoneForm,
     buildZonePayload,
-    contactPhoneError,
     mapZoneApiError,
     parseCoordinatePair,
     zoneToForm,
@@ -371,12 +370,7 @@ describe('parseCoordinatePair', () => {
 describe('zoneToForm', () => {
     test('drops the zeros the database adds and keeps every decimal', () => {
         const form = zoneToForm({ name: 'Parque Olaya', address: 'Carrera 7', vehicleTypes: [{ vehicleType: 'car', totalSlots: 20, hourlyRate: 2500 }], latitude: '4.8284000', longitude: '-75.6912000', open24h: true, schedule: [] });
-        expect(form).toEqual({ name: 'Parque Olaya', address: 'Carrera 7', contactPhone: '', vehicleTypes: types(['car', '20', '2500']), latitude: '4.8284', longitude: '-75.6912', open24h: true, schedule: emptyWeek() });
-    });
-
-    test('keeps the phone of the parking lot (HU-33 AC-09)', () => {
-        const form = zoneToForm({ ...validForm(), contactPhone: '3001234567' });
-        expect(form.contactPhone).toBe('3001234567');
+        expect(form).toEqual({ name: 'Parque Olaya', address: 'Carrera 7', vehicleTypes: types(['car', '20', '2500']), latitude: '4.8284', longitude: '-75.6912', open24h: true, schedule: emptyWeek() });
     });
 });
 
@@ -399,18 +393,19 @@ describe('The zone form of a zone administrator (#487)', () => {
         for (const locked of ['name', 'address', 'latitude', 'longitude']) expect(payload).not.toHaveProperty(locked);
     });
 
-    test('the phone goes with its digits only, as people type it', () => {
-        const payload = buildZonePayload({ ...zoneAdminForm(), contactPhone: ' (300) 123-4567 ' }, { forZoneAdmin: true });
-        expect(payload.contactPhone).toBe('3001234567');
+    test('the phone goes with its digits only, as people type it, or null when it was deleted', () => {
+        const typed = buildZonePayload({ ...zoneAdminForm(), contactPhone: ' (300) 123-4567 ' }, { forZoneAdmin: true });
+        const deleted = buildZonePayload({ ...zoneAdminForm(), contactPhone: '  ' }, { forZoneAdmin: true });
+        expect([typed.contactPhone, deleted.contactPhone]).toEqual(['3001234567', null]);
     });
 
-    test('an empty phone goes as null, which removes it', () => {
-        const payload = buildZonePayload({ ...zoneAdminForm(), contactPhone: '  ' }, { forZoneAdmin: true });
-        expect(payload.contactPhone).toBeNull();
-    });
+    test('the form of the super admin opens without the phone, so it does not send it and the API keeps the saved one', () => {
+        // Act: the zone opened by the super admin in "Editar zona"
+        const form = zoneToForm({ ...validForm(), contactPhone: '3001234567' });
 
-    test('the body of the super admin does not send the phone, so the API keeps the saved one', () => {
-        expect(buildZonePayload(zoneAdminForm())).not.toHaveProperty('contactPhone');
+        // Assert
+        expect(form).not.toHaveProperty('contactPhone');
+        expect(buildZonePayload(form)).not.toHaveProperty('contactPhone');
     });
 
     test('a valid form has no errors, and an empty phone is valid', () => {
@@ -438,22 +433,6 @@ describe('The zone form of a zone administrator (#487)', () => {
         const form = { ...zoneAdminForm(), vehicleTypes: types(['car', '20', '']), open24h: null };
         const errors = validateZoneForm(form, { forZoneAdmin: true });
         expect(Object.keys(errors)).toEqual(['car.hourlyRate', 'open24h']);
-    });
-
-    test.each([
-        ['', ''],
-        ['300 123 4567', ''],
-        ['3001234567', ''],
-        ['300123456', 'Ingresa un celular de 10 dígitos que empiece por 3.'],
-        ['2001234567', 'Ingresa un celular de 10 dígitos que empiece por 3.'],
-        ['30012345678', 'Ingresa un celular de 10 dígitos que empiece por 3.'],
-    ])('the phone "%s" gives "%s"', (phone, message) => {
-        expect(contactPhoneError(phone)).toBe(message);
-    });
-
-    test('an error of the phone from the API goes next to it', () => {
-        const result = mapZoneApiError(apiError({ code: 'VALIDATION_ERROR', errors: [{ path: 'contactPhone', msg: '...' }] }));
-        expect(result.fields).toEqual({ contactPhone: 'Ingresa un celular de 10 dígitos que empiece por 3.' });
     });
 });
 

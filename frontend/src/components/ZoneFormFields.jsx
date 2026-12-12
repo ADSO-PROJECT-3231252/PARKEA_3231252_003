@@ -32,12 +32,13 @@ function MapLoading() {
     );
 }
 
-// HU-20 AC-01: the name and the address of the zone
-function PlaceFields({ zoneForm, hints }) {
+// HU-20 AC-01: the name and the address of the zone. A parking request
+// names the field of the name for the parking lot (nameLabel, HU-33).
+function PlaceFields({ zoneForm, hints, nameLabel }) {
     const { form, errors, setField, fieldRef } = zoneForm;
     return (
         <>
-            <Field id="name" label="Nombre de la zona" hint={hints.name} error={errors.name}>
+            <Field id="name" label={nameLabel} hint={hints.name} error={errors.name}>
                 {(a11y) => (
                     <input
                         ref={fieldRef('name')}
@@ -102,37 +103,43 @@ function LockedNote({ children }) {
 }
 
 // HU-34 AC-06 (#487): the name and the address of the zone of a zone
-// administrator, which they see and do not change, and the phone of the
-// parking lot (HU-33 AC-09), optional, which the users see to call it
-function LockedPlaceFields({ zoneForm, hints }) {
+// administrator, which they see and do not change
+function LockedPlaceFields({ zoneForm }) {
+    const { form } = zoneForm;
+    return (
+        <div className="space-y-2">
+            <dl className="space-y-5">
+                <ReadOnlyValue label="Nombre de la zona">{form.name}</ReadOnlyValue>
+                <ReadOnlyValue label="Dirección">{form.address}</ReadOnlyValue>
+            </dl>
+            <LockedNote>Solo el administrador de PARKEA puede cambiar el nombre, la dirección y la ubicación.</LockedNote>
+        </div>
+    );
+}
+
+// HU-33 AC-02 and AC-09: the public phone of the parking lot, optional. It
+// shows only when the form has `contactPhone` (see EMPTY_ZONE_FORM): a
+// parking request and the form of a zone administrator (HU-34 AC-06).
+function ContactPhoneField({ zoneForm, hints }) {
     const { form, errors, setField, fieldRef } = zoneForm;
     return (
-        <>
-            <div className="space-y-2">
-                <dl className="space-y-5">
-                    <ReadOnlyValue label="Nombre de la zona">{form.name}</ReadOnlyValue>
-                    <ReadOnlyValue label="Dirección">{form.address}</ReadOnlyValue>
-                </dl>
-                <LockedNote>Solo el administrador de PARKEA puede cambiar el nombre, la dirección y la ubicación.</LockedNote>
-            </div>
-
-            <Field id="contactPhone" label="Teléfono del parqueadero" optional hint={hints.contactPhone} error={errors.contactPhone}>
-                {(a11y) => (
-                    <input
-                        ref={fieldRef('contactPhone')}
-                        id="contactPhone"
-                        type="tel"
-                        maxLength={20}
-                        value={form.contactPhone}
-                        onChange={(e) => setField('contactPhone', e.target.value)}
-                        placeholder="Ej. 300 123 4567"
-                        autoComplete="off"
-                        className={inputClass(errors.contactPhone)}
-                        {...a11y}
-                    />
-                )}
-            </Field>
-        </>
+        <Field id="contactPhone" label="Teléfono del parqueadero" hint={hints.contactPhone} error={errors.contactPhone} optional>
+            {(a11y) => (
+                <input
+                    ref={fieldRef('contactPhone')}
+                    id="contactPhone"
+                    type="tel"
+                    inputMode="tel"
+                    maxLength={20}
+                    value={form.contactPhone}
+                    onChange={(e) => setField('contactPhone', e.target.value)}
+                    placeholder="Ej. 3001234567"
+                    autoComplete="tel"
+                    className={inputClass(errors.contactPhone)}
+                    {...a11y}
+                />
+            )}
+        </Field>
     );
 }
 
@@ -250,13 +257,21 @@ function LockedLocation({ zoneForm }) {
 // Fields of the zone form, shared by create (HU-20) and edit (HU-21).
 // zoneForm is what useZoneForm returns; hints has the line under the name
 // and the address, which each screen words for its own case, and optionally
-// under the opening hours (HU-29). HU-31: typeHints and keepOneChecked go to
-// the section of the vehicle types (VehicleTypeFields). #487 (HU-34 AC-06):
-// forZoneAdmin is the form of a zone administrator: the name, the address
-// and the location show without being changed, and the phone of the parking
-// lot is changed (with the line hints.contactPhone).
-export default function ZoneFormFields({ zoneForm, hints, typeHints, keepOneChecked = false, forZoneAdmin = false }) {
-    const { serverError, serverErrorRef } = zoneForm;
+// under the opening hours (HU-29) and the phone. HU-31: typeHints and
+// keepOneChecked go to the section of the vehicle types (VehicleTypeFields).
+// HU-33: a parking request names the field of the name for the parking lot
+// (nameLabel). #487 (HU-34 AC-06): forZoneAdmin is the form of a zone
+// administrator: the name, the address and the location show without being
+// changed.
+export default function ZoneFormFields({
+    zoneForm,
+    hints,
+    typeHints,
+    keepOneChecked = false,
+    nameLabel = 'Nombre de la zona',
+    forZoneAdmin = false,
+}) {
+    const { form, serverError, serverErrorRef } = zoneForm;
 
     return (
         <>
@@ -275,10 +290,12 @@ export default function ZoneFormFields({ zoneForm, hints, typeHints, keepOneChec
                 {/* HU-20 AC-01: zone details */}
                 <div className="space-y-5 p-5 sm:p-8">
                     {forZoneAdmin ? (
-                        <LockedPlaceFields zoneForm={zoneForm} hints={hints} />
+                        <LockedPlaceFields zoneForm={zoneForm} />
                     ) : (
-                        <PlaceFields zoneForm={zoneForm} hints={hints} />
+                        <PlaceFields zoneForm={zoneForm} hints={hints} nameLabel={nameLabel} />
                     )}
+
+                    {form.contactPhone !== undefined && <ContactPhoneField zoneForm={zoneForm} hints={hints} />}
 
                     {/* HU-31: the vehicle types, with their spots and rates */}
                     <VehicleTypeFields zoneForm={zoneForm} hints={typeHints} keepOneChecked={keepOneChecked} />

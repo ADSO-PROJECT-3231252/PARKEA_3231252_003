@@ -39,6 +39,7 @@ jest.mock('../src/pages/EditZone', () => {
         },
     };
 });
+jest.mock('../src/pages/ParkingRequest', () => ({ __esModule: true, default: () => 'Page ParkingRequest' }));
 jest.mock('../src/pages/Login', () => {
     const { useLocation: useRouterLocation } = jest.requireActual('react-router-dom');
     return {
@@ -115,6 +116,8 @@ beforeEach(() => {
 const USER_SCREENS = [
     ['/vehicles', 'VehicleList'],
     ['/reservations', 'Reservations'],
+    // HU-33: "Registrar mi parqueadero"
+    ['/parking-request', 'ParkingRequest'],
 ];
 const ADMIN_SCREENS = [
     ['/admin/zones', 'AdminZones'],
