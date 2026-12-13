@@ -18,6 +18,7 @@ jest.mock('../src/pages/VehicleList', () => ({ __esModule: true, default: () => 
 jest.mock('../src/pages/Reservations', () => ({ __esModule: true, default: () => 'Page Reservations' }));
 jest.mock('../src/pages/AdminZones', () => ({ __esModule: true, default: () => 'Page AdminZones' }));
 jest.mock('../src/pages/AdminUsers', () => ({ __esModule: true, default: () => 'Page AdminUsers' }));
+jest.mock('../src/pages/AdminParkingRequests', () => ({ __esModule: true, default: () => 'Page AdminParkingRequests' }));
 jest.mock('../src/pages/MyParking', () => ({ __esModule: true, default: () => 'Page MyParking' }));
 jest.mock('../src/pages/ParkingRequest', () => ({ __esModule: true, default: () => 'Page ParkingRequest' }));
 jest.mock('../src/pages/Login', () => {
@@ -102,6 +103,8 @@ const USER_SCREENS = [
 const ADMIN_SCREENS = [
     ['/admin/zones', 'AdminZones'],
     ['/admin/users', 'AdminUsers'],
+    // #485: only the super admin answers the requests (HU-32 AC-09)
+    ['/admin/parking-requests', 'AdminParkingRequests'],
 ];
 
 describe('A user (#482)', () => {
