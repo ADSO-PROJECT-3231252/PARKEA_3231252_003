@@ -3,8 +3,8 @@ import { AlertCircle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Chev
 import ZoneRequestDetail from '../components/ZoneRequestDetail';
 import ConfirmDialog from '../components/ConfirmDialog';
 import usePendingFocus from '../hooks/usePendingFocus';
-import { approveZoneRequest, getZoneRequests } from '../services/adminService';
-import { loadErrorText, loadFailure } from '../utils/errorMessages';
+import { approveZoneRequest, getZoneRequests, rejectZoneRequest } from '../services/adminService';
+import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import { getPageWindow } from '../utils/adminUsersHelpers';
 import { statusOf } from '../utils/zoneRequest';
 import {
@@ -14,13 +14,19 @@ import {
     PENDING_LEAD,
     REQUEST_FILTERS,
     LIST_IS_OLD,
+    REASON_ERROR,
+    REJECT_DEAD_ENDS,
     REQUEST_PAGE_SIZE,
     approveErrorText,
     approveMessage,
     approveSuccess,
     colombiaDateTime,
     filterLabel,
+    isReasonValid,
     pendingLine,
+    reasonCounter,
+    rejectMessage,
+    rejectSuccess,
     reviewedLine,
 } from '../utils/zoneRequestReview';
 
@@ -46,7 +52,7 @@ function StatusBadge({ request }) {
 
 // One request: what it is, where, who sent it and when. "Ver detalle" opens
 // everything it carries inside the same card (there is no page of one request)
-function RequestCard({ request, open, onToggle, onApprove }) {
+function RequestCard({ request, open, onToggle, onApprove, onReject }) {
     const reviewed = reviewedLine(request);
     const detailId = `request-detail-${request.id}`;
     const toggleText = open ? 'Ocultar detalle' : 'Ver detalle';
@@ -87,13 +93,22 @@ function RequestCard({ request, open, onToggle, onApprove }) {
                     actions={
                         // Only a Pending request is answered
                         request.status === 'Pending' && (
-                            <button
-                                type="button"
-                                onClick={() => onApprove(request)}
-                                className="min-h-11 rounded-md bg-parkea-600 px-5 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
-                            >
-                                Aprobar
-                            </button>
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={() => onApprove(request)}
+                                    className="min-h-11 rounded-md bg-parkea-600 px-5 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
+                                >
+                                    Aprobar
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onReject(request)}
+                                    className="min-h-11 rounded-md border border-danger bg-white px-5 py-2 text-label font-medium text-danger transition-colors hover:bg-danger-soft"
+                                >
+                                    Rechazar
+                                </button>
+                            </>
                         )
                     }
                 />
@@ -115,11 +130,17 @@ export default function AdminParkingRequests() {
     // The requests whose detail is open, by id
     const [openIds, setOpenIds] = useState(() => new Set());
 
-    // "Aprobar": the request of the dialog, and how the answer went
+    // "Aprobar" and "Rechazar": the request of the dialog, and how the answer
+    // went (answerBlocked: the same answer would come again, so only
+    // "Cancelar" is left)
     const [review, setReview] = useState(null);
     const [confirming, setConfirming] = useState(false);
     const [reviewError, setReviewError] = useState('');
-    const [approveBlocked, setApproveBlocked] = useState(false);
+    const [answerBlocked, setAnswerBlocked] = useState(false);
+    // "Rechazar": the reason and its error
+    const [reason, setReason] = useState('');
+    const [reasonError, setReasonError] = useState('');
+    const reasonRef = useRef(null);
     const [successMessage, setSuccessMessage] = useState('');
     // After an answer the focus goes to the message of success, so it is not
     // lost with the card that leaves the list
@@ -197,8 +218,22 @@ export default function AdminParkingRequests() {
 
     const openApprove = (request) => {
         setReviewError('');
-        setApproveBlocked(false);
+        setAnswerBlocked(false);
         setReview({ type: 'approve', request });
+    };
+
+    const openReject = (request) => {
+        setReviewError('');
+        setAnswerBlocked(false);
+        setReason('');
+        setReasonError('');
+        setReview({ type: 'reject', request });
+    };
+
+    const changeReason = (value) => {
+        setReason(value);
+        // The error goes away as soon as the reason is right
+        if (reasonError && isReasonValid(value)) setReasonError('');
     };
 
     const closeReview = () => {
@@ -214,7 +249,7 @@ export default function AdminParkingRequests() {
             setRequests((current) => current.filter((r) => r.id !== answered.id));
             setTotal((t) => Math.max(0, t - 1));
         } else {
-            setRequests((current) => current.map((r) => (r.id === answered.id ? { ...r, status, reviewedAt: new Date().toISOString() } : r)));
+            setRequests((current) => current.map((r) => (r.id === answered.id ? { ...answered, status, reviewedAt: new Date().toISOString() } : r)));
         }
         setPendingCount((n) => Math.max(0, n - 1));
         setReloadKey((k) => k + 1);
@@ -233,8 +268,39 @@ export default function AdminParkingRequests() {
         } catch (err) {
             const code = err.response?.data?.code;
             setReviewError(approveErrorText(code));
-            if (APPROVE_DEAD_ENDS.includes(code)) setApproveBlocked(true);
+            if (APPROVE_DEAD_ENDS.includes(code)) setAnswerBlocked(true);
             if (LIST_IS_OLD.includes(code)) setReloadKey((k) => k + 1);
+        } finally {
+            setConfirming(false);
+        }
+    };
+
+    const handleReject = async () => {
+        const { request } = review;
+        if (!isReasonValid(reason)) {
+            setReasonError(REASON_ERROR);
+            reasonRef.current?.focus();
+            return;
+        }
+        setConfirming(true);
+        setReviewError('');
+        try {
+            await rejectZoneRequest(request.id, reason.trim());
+            pendingFocusRef.current = 'server';
+            setSuccessMessage(rejectSuccess(request));
+            setReview(null);
+            afterReview({ ...request, rejectionReason: reason.trim() }, 'Rejected');
+        } catch (err) {
+            const code = err.response?.data?.code;
+            if (code === 'VALIDATION_ERROR') {
+                // The API counts it the same way, so this only happens if the
+                // rule changes: the error goes under the field
+                setReasonError(REASON_ERROR);
+            } else {
+                setReviewError(translateError(code));
+                if (REJECT_DEAD_ENDS.includes(code)) setAnswerBlocked(true);
+                if (LIST_IS_OLD.includes(code)) setReloadKey((k) => k + 1);
+            }
         } finally {
             setConfirming(false);
         }
@@ -341,6 +407,7 @@ export default function AdminParkingRequests() {
                                     open={openIds.has(request.id)}
                                     onToggle={() => toggleDetail(request.id)}
                                     onApprove={openApprove}
+                                    onReject={openReject}
                                 />
                             ))}
                         </ul>
@@ -421,11 +488,56 @@ export default function AdminParkingRequests() {
                 confirmLabel="Aprobar solicitud"
                 cancelLabel="Cancelar"
                 confirming={confirming}
-                confirmDisabled={approveBlocked}
+                confirmDisabled={answerBlocked}
                 error={reviewError}
                 onConfirm={handleApprove}
                 onCancel={closeReview}
             />
+
+            <ConfirmDialog
+                open={review?.type === 'reject'}
+                variant="danger"
+                title="Rechazar solicitud"
+                message={review?.type === 'reject' ? rejectMessage(review.request) : ''}
+                confirmLabel="Rechazar solicitud"
+                cancelLabel="Cancelar"
+                confirming={confirming}
+                confirmDisabled={answerBlocked}
+                error={reviewError}
+                onConfirm={handleReject}
+                onCancel={closeReview}
+            >
+                <div className="flex flex-col gap-1.5">
+                    <label htmlFor="reject-reason" className="text-label text-neutral-900">
+                        Motivo del rechazo <span className="text-danger" aria-hidden="true">*</span>
+                    </label>
+                    <p id="reject-reason-help" className="text-caption text-neutral-600">
+                        Entre 20 y 500 caracteres. La persona lo verá en el correo y en "Mi solicitud".
+                    </p>
+                    {/* The counter is joined to the field, and is not read aloud
+                        with each key; no maxLength, so nothing is cut (#388) */}
+                    <textarea
+                        ref={reasonRef}
+                        id="reject-reason"
+                        rows={4}
+                        required
+                        value={reason}
+                        onChange={(e) => changeReason(e.target.value)}
+                        aria-invalid={Boolean(reasonError) || undefined}
+                        aria-describedby={`reject-reason-help reject-reason-count${reasonError ? ' reject-reason-error' : ''}`}
+                        className={`w-full resize-y rounded-md border px-3 py-2 text-body text-neutral-900 focus:outline-none focus:ring-2 focus:ring-parkea-600 ${reasonError ? 'border-danger' : 'border-neutral-300'}`}
+                    />
+                    <p id="reject-reason-count" className="text-right font-mono text-caption tabular-nums text-neutral-600">
+                        {reasonCounter(reason)}
+                    </p>
+                    {reasonError && (
+                        <p id="reject-reason-error" className="flex items-center gap-1.5 text-caption text-danger">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            {reasonError}
+                        </p>
+                    )}
+                </div>
+            </ConfirmDialog>
         </div>
     );
 }

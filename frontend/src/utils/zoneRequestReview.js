@@ -1,5 +1,6 @@
 import { COLOMBIA_TIME_ZONE, formatDate, formatTime, keepTogether } from './format';
 import { translateError } from './errorMessages';
+import { lengthOf } from './zoneRequest';
 
 // #485 (HU-33): the rules and texts of "Solicitudes", where the super admin
 // reads, approves and rejects the requests to register a parking lot.
@@ -87,3 +88,20 @@ export const APPROVE_DEAD_ENDS = ['ZONE_NAME_TAKEN', 'ZONE_REQUEST_ACCOUNT_IS_AD
 // After these the list on screen is old (another admin answered it, or it is
 // gone), so the screen reads it again
 export const LIST_IS_OLD = ['ZONE_REQUEST_ALREADY_REVIEWED', 'ZONE_REQUEST_NOT_FOUND'];
+
+// "Rechazar" (texts of the Product Owner). The reason is counted like the API
+// counts it: without the spaces at the ends, and an emoji is one character.
+export const REASON_MIN = 20;
+export const REASON_MAX = 500;
+export const REASON_ERROR = `El motivo debe tener entre ${REASON_MIN} y ${REASON_MAX} caracteres.`;
+
+export const isReasonValid = (reason) => lengthOf(reason) >= REASON_MIN && lengthOf(reason) <= REASON_MAX;
+export const reasonCounter = (reason) => `${lengthOf(reason)} de ${REASON_MAX} caracteres`;
+
+export const rejectMessage = (request) =>
+    `Vas a rechazar la solicitud de ${sender(request)} para la zona ${request.name}. Le llegará un correo con el motivo y podrá enviar una nueva solicitud.`;
+
+export const rejectSuccess = (request) => `Rechazaste la solicitud de ${sender(request)} para la zona ${request.name}.`;
+
+// After these rejecting again gives the same answer
+export const REJECT_DEAD_ENDS = ['ZONE_REQUEST_ALREADY_REVIEWED', 'ZONE_REQUEST_NOT_FOUND'];
