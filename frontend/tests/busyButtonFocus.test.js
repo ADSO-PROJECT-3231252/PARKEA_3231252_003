@@ -378,7 +378,7 @@ describe('"Marcar como predeterminado" (#412)', () => {
 
     async function markLogan(user) {
         render(<MemoryRouter initialEntries={['/vehicles']}><VehicleList /></MemoryRouter>);
-        const button = await screen.findByRole('button', { name: /marcar .*XYZ987 como vehículo predeterminado/i });
+        const button = await screen.findByRole('button', { name: /^Marcar como predeterminado: .*XYZ987/i });
         await sendTwice(user, button);
         return button;
     }
@@ -395,6 +395,8 @@ describe('"Marcar como predeterminado" (#412)', () => {
         const button = await markLogan(user);
 
         // Assert
+        expect(button).toHaveTextContent('Marcando…');
+        expect(button).toHaveAccessibleName('Marcando…: Renault Logan, placa XYZ987');
         expect(setDefaultVehicle).toHaveBeenCalledTimes(1);
         expectWaiting(button);
 
@@ -444,7 +446,7 @@ describe('"Marcar como predeterminado" (#412)', () => {
         await user.click(retry);
 
         // Assert
-        await screen.findByRole('button', { name: /marcar .*ABC123 como vehículo predeterminado/i });
+        await screen.findByRole('button', { name: /^Marcar como predeterminado: .*ABC123/i });
         expect(document.getElementById('default-badge-8')).not.toHaveFocus();
     });
 });
