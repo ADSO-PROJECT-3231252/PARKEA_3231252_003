@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { formatCurrency, formatPhone } from '../utils/format';
 import { groupedWeekHours } from '../utils/zoneHours';
@@ -8,6 +9,33 @@ import { coordinatesText, googleMapsUrl } from '../utils/zoneRequestReview';
 // the super admin can decide without leaving the list. The data go in the
 // formats of the rest of the app: the hours of "Reservar cupo", the rates
 // with formatCurrency and the phones with formatPhone.
+
+// Leaflet is only downloaded when a detail opens (like the zone forms), so
+// it adds no weight to the list. #525: the map shows the pin and does not let
+// it move.
+const LocationPicker = lazy(() =>
+    import('./LocationPicker').catch(() => ({ default: MapUnavailable })),
+);
+
+// If the map code can't be downloaded, the coordinates and Google Maps are
+// still there
+function MapUnavailable() {
+    return (
+        <p role="alert" className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-6 py-8 text-center text-caption text-neutral-600">
+            No pudimos cargar el mapa. Las coordenadas y &quot;Ver en Google Maps&quot; están debajo.
+        </p>
+    );
+}
+
+function MapLoading() {
+    return (
+        <div className="flex h-[280px] w-full items-center justify-center rounded-lg border border-neutral-200 bg-neutral-100 sm:h-[320px]">
+            <p role="status" aria-live="polite" className="text-body text-neutral-600">
+                Cargando mapa…
+            </p>
+        </div>
+    );
+}
 
 const SECTION_TITLE = 'mb-2 text-caption font-medium uppercase tracking-wide text-neutral-600';
 const TERM = 'text-caption text-neutral-600';
@@ -110,6 +138,11 @@ export default function ZoneRequestDetail({ id, request, actions = null }) {
             <div className="flex min-w-0 flex-col gap-4">
                 <section aria-labelledby={`${id}-place`} className="flex flex-col items-start gap-3">
                     <h3 id={`${id}-place`} className={SECTION_TITLE}>Ubicación</h3>
+                    <div className="w-full">
+                        <Suspense fallback={<MapLoading />}>
+                            <LocationPicker position={[Number(request.latitude), Number(request.longitude)]} readOnly />
+                        </Suspense>
+                    </div>
                     <p className="font-mono text-body text-neutral-900">{coordinatesText(request)}</p>
                     <a
                         href={googleMapsUrl(request)}
