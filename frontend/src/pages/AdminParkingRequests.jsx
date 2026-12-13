@@ -1,16 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronUp, Inbox } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronUp, Inbox } from 'lucide-react';
 import ZoneRequestDetail from '../components/ZoneRequestDetail';
-import { getZoneRequests } from '../services/adminService';
+import ConfirmDialog from '../components/ConfirmDialog';
+import usePendingFocus from '../hooks/usePendingFocus';
+import { approveZoneRequest, getZoneRequests } from '../services/adminService';
 import { loadErrorText, loadFailure } from '../utils/errorMessages';
 import { getPageWindow } from '../utils/adminUsersHelpers';
 import { statusOf } from '../utils/zoneRequest';
 import {
+    APPROVE_DEAD_ENDS,
     DEFAULT_REQUEST_FILTER,
     EMPTY_TEXTS,
     PENDING_LEAD,
     REQUEST_FILTERS,
+    LIST_IS_OLD,
     REQUEST_PAGE_SIZE,
+    approveErrorText,
+    approveMessage,
+    approveSuccess,
     colombiaDateTime,
     filterLabel,
     pendingLine,
@@ -39,7 +46,7 @@ function StatusBadge({ request }) {
 
 // One request: what it is, where, who sent it and when. "Ver detalle" opens
 // everything it carries inside the same card (there is no page of one request)
-function RequestCard({ request, open, onToggle }) {
+function RequestCard({ request, open, onToggle, onApprove }) {
     const reviewed = reviewedLine(request);
     const detailId = `request-detail-${request.id}`;
     const toggleText = open ? 'Ocultar detalle' : 'Ver detalle';
@@ -73,7 +80,24 @@ function RequestCard({ request, open, onToggle }) {
                     <ToggleIcon className="h-4 w-4" aria-hidden="true" />
                 </button>
             </div>
-            {open && <ZoneRequestDetail id={detailId} request={request} />}
+            {open && (
+                <ZoneRequestDetail
+                    id={detailId}
+                    request={request}
+                    actions={
+                        // Only a Pending request is answered
+                        request.status === 'Pending' && (
+                            <button
+                                type="button"
+                                onClick={() => onApprove(request)}
+                                className="min-h-11 rounded-md bg-parkea-600 px-5 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
+                            >
+                                Aprobar
+                            </button>
+                        )
+                    }
+                />
+            )}
         </li>
     );
 }
@@ -91,6 +115,17 @@ export default function AdminParkingRequests() {
     // The requests whose detail is open, by id
     const [openIds, setOpenIds] = useState(() => new Set());
 
+    // "Aprobar": the request of the dialog, and how the answer went
+    const [review, setReview] = useState(null);
+    const [confirming, setConfirming] = useState(false);
+    const [reviewError, setReviewError] = useState('');
+    const [approveBlocked, setApproveBlocked] = useState(false);
+    const [successMessage, setSuccessMessage] = useState('');
+    // After an answer the focus goes to the message of success, so it is not
+    // lost with the card that leaves the list
+    const successRef = useRef(null);
+    const pendingFocusRef = usePendingFocus(successRef);
+
     // After a change of page the focus goes to the range ("Mostrando…"), so it
     // is not lost with the buttons that change
     const rangeRef = useRef(null);
@@ -102,6 +137,13 @@ export default function AdminParkingRequests() {
         getZoneRequests({ status: filter || undefined, page, limit: REQUEST_PAGE_SIZE })
             .then(({ data }) => {
                 if (!active) return;
+                // The last request of a page was answered: that page no longer
+                // exists, so the list goes to the last one that does
+                const lastPage = Math.max(1, Math.ceil((data.total ?? 0) / REQUEST_PAGE_SIZE));
+                if (page > lastPage) {
+                    setPage(lastPage);
+                    return;
+                }
                 setRequests(data.requests ?? []);
                 setTotal(data.total ?? 0);
                 setPendingCount(data.pendingCount ?? 0);
@@ -153,6 +195,51 @@ export default function AdminParkingRequests() {
         });
     };
 
+    const openApprove = (request) => {
+        setReviewError('');
+        setApproveBlocked(false);
+        setReview({ type: 'approve', request });
+    };
+
+    const closeReview = () => {
+        setReview(null);
+        setReviewError('');
+    };
+
+    // After an answer: in "Pendientes" the card leaves the list; in the other
+    // filters it stays with its new status. Then the page is read again, so it
+    // shows 20 and the count is the one of the API.
+    const afterReview = (answered, status) => {
+        if (filter === 'Pending') {
+            setRequests((current) => current.filter((r) => r.id !== answered.id));
+            setTotal((t) => Math.max(0, t - 1));
+        } else {
+            setRequests((current) => current.map((r) => (r.id === answered.id ? { ...r, status, reviewedAt: new Date().toISOString() } : r)));
+        }
+        setPendingCount((n) => Math.max(0, n - 1));
+        setReloadKey((k) => k + 1);
+    };
+
+    const handleApprove = async () => {
+        const { request } = review;
+        setConfirming(true);
+        setReviewError('');
+        try {
+            await approveZoneRequest(request.id);
+            pendingFocusRef.current = 'server';
+            setSuccessMessage(approveSuccess(request));
+            setReview(null);
+            afterReview(request, 'Approved');
+        } catch (err) {
+            const code = err.response?.data?.code;
+            setReviewError(approveErrorText(code));
+            if (APPROVE_DEAD_ENDS.includes(code)) setApproveBlocked(true);
+            if (LIST_IS_OLD.includes(code)) setReloadKey((k) => k + 1);
+        } finally {
+            setConfirming(false);
+        }
+    };
+
     const handleRetry = () => {
         startLoading();
         setReloadKey((k) => k + 1);
@@ -174,6 +261,21 @@ export default function AdminParkingRequests() {
                 {line.count && ' '}
                 {line.rest}
             </p>
+
+            {/* The live region is always on the page, so a screen reader reads
+                the new message; the message gets the focus after an answer */}
+            <div role="status" aria-live="polite">
+                {successMessage && (
+                    <p
+                        ref={successRef}
+                        tabIndex={-1}
+                        className="mt-4 flex items-center gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600"
+                    >
+                        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {successMessage}
+                    </p>
+                )}
+            </div>
 
             <div role="group" aria-label="Filtrar solicitudes por estado" className="mt-6 flex flex-wrap gap-2">
                 {REQUEST_FILTERS.map((option) => {
@@ -238,6 +340,7 @@ export default function AdminParkingRequests() {
                                     request={request}
                                     open={openIds.has(request.id)}
                                     onToggle={() => toggleDetail(request.id)}
+                                    onApprove={openApprove}
                                 />
                             ))}
                         </ul>
@@ -310,6 +413,19 @@ export default function AdminParkingRequests() {
                     </>
                 )}
             </div>
+
+            <ConfirmDialog
+                open={review?.type === 'approve'}
+                title="Aprobar solicitud"
+                message={review?.type === 'approve' ? approveMessage(review.request) : ''}
+                confirmLabel="Aprobar solicitud"
+                cancelLabel="Cancelar"
+                confirming={confirming}
+                confirmDisabled={approveBlocked}
+                error={reviewError}
+                onConfirm={handleApprove}
+                onCancel={closeReview}
+            />
         </div>
     );
 }

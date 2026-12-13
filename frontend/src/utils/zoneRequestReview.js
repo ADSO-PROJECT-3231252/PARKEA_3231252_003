@@ -1,4 +1,5 @@
 import { COLOMBIA_TIME_ZONE, formatDate, formatTime, keepTogether } from './format';
+import { translateError } from './errorMessages';
 
 // #485 (HU-33): the rules and texts of "Solicitudes", where the super admin
 // reads, approves and rejects the requests to register a parking lot.
@@ -60,3 +61,29 @@ export const coordinatesText = (request) => `${Number(request.latitude)}, ${Numb
 
 export const googleMapsUrl = (request) =>
     `https://www.google.com/maps?q=${Number(request.latitude)},${Number(request.longitude)}`;
+
+// "Aprobar" (texts of the Product Owner). The phone of the parking lot is
+// optional: without one the zone gets none, so the message does not promise it.
+const sender = (request) => request.user?.fullName ?? 'esta persona';
+
+export function approveMessage(request) {
+    const what = request.contactPhone ? 'cupos, tarifas, horario y teléfono' : 'cupos, tarifas y horario';
+    return `Vas a aprobar la solicitud de ${sender(request)}. Se creará la zona ${request.name} con sus tipos de vehículo, ${what}, y aparecerá en la lista pública. ${sender(request)} la administrará como administrador de zona y le llegará un correo con el enlace al login de administradores.`;
+}
+
+export const approveSuccess = (request) =>
+    `Aprobaste la solicitud de ${sender(request)}. La zona ${request.name} ya está creada y aparece en la lista pública.`;
+
+// ZONE_NAME_TAKEN says something else when it comes from approving: the only
+// way out is to reject the request and ask for a new one
+export const APPROVE_NAME_TAKEN = 'Ya existe una zona con este nombre. Rechaza la solicitud y pide en el motivo que envíe una nueva con otro nombre.';
+
+export const approveErrorText = (code) => (code === 'ZONE_NAME_TAKEN' ? APPROVE_NAME_TAKEN : translateError(code));
+
+// After these answers approving again gives the same answer, so "Aprobar
+// solicitud" is turned off and only "Cancelar" is left
+export const APPROVE_DEAD_ENDS = ['ZONE_NAME_TAKEN', 'ZONE_REQUEST_ACCOUNT_IS_ADMIN', 'ZONE_REQUEST_ALREADY_REVIEWED', 'ZONE_REQUEST_NOT_FOUND'];
+
+// After these the list on screen is old (another admin answered it, or it is
+// gone), so the screen reads it again
+export const LIST_IS_OLD = ['ZONE_REQUEST_ALREADY_REVIEWED', 'ZONE_REQUEST_NOT_FOUND'];

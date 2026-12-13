@@ -141,7 +141,7 @@ describe('Loading, errors and empty lists (#485)', () => {
         renderScreen();
 
         // Assert
-        expect(screen.getByRole('status')).toHaveTextContent('Cargando solicitudes…');
+        expect(screen.getByText('Cargando solicitudes…')).toHaveAttribute('role', 'status');
     });
 
     test('a list that cannot be read says so, and "Reintentar" reads it again', async () => {
