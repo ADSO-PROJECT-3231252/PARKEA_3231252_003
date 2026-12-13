@@ -53,7 +53,14 @@ function resultMessage(result, rate, zoneName) {
 // is the one for that moment, and the one the backend is asked to charge).
 // onClose({ stale }): the user kept the stay; stale = reload the screen.
 // onFinished(message): ended; message is the result to show on the screen.
-export default function FinishStayDialog({ reservation, hourlyRate, openedAt, onClose, onFinished }) {
+export default function FinishStayDialog({
+    reservation,
+    hourlyRate,
+    openedAt,
+    onClose,
+    onFinished,
+    fallbackFocusRef,
+}) {
     const [charge, setCharge] = useState(() =>
         openStayCharge(reservation.startTime, hourlyRate, openedAt, paidBeforeEnd(reservation, hourlyRate), reservation.latestEndTime)
     );
@@ -89,6 +96,7 @@ export default function FinishStayDialog({ reservation, hourlyRate, openedAt, on
 
     return (
         <ConfirmDialog
+            fallbackFocusRef={fallbackFocusRef}
             open
             title="Terminar estadía"
             message={chargeMessage(charge, hourlyRate, zoneName)}
