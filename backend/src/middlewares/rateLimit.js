@@ -145,6 +145,16 @@ const registerLimiter = [createdAccountsLimiter, conflictsLimiter];
 // finds: 30 leave room to fix the form, and still stop a script.
 const zoneRequestLimiter = rateLimit({ ...common, keyGenerator: userKey, windowMs: ONE_HOUR, limit: 30 });
 
+// HU-36: limit review creation attempts per signed-in account.
+// Every attempt counts, including invalid comments and duplicate
+// reviews, so repeated submissions cannot overload the API.
+const createReviewLimiter = rateLimit({
+    ...common,
+    keyGenerator: userKey,
+    windowMs: ONE_HOUR,
+    limit: 30,
+});
+
 module.exports = {
     loginLimiter,
     forgotPasswordLimiter,
@@ -153,4 +163,5 @@ module.exports = {
     changePasswordLimiter,
     resetPasswordLimiter,
     zoneRequestLimiter,
+    createReviewLimiter,
 };

@@ -90,6 +90,7 @@ counted only per network, so everyone on that network shares their count
 | `/auth/register` | 30 every hour per network, and 20 every 15 minutes per network | The 30: only the accounts that are created. The 20: only the sign-ups rejected because the email or the document is already registered (409); not form errors, not an old version of the terms (#376), not created accounts, not server errors (#383) |
 | `/auth/reset-password` | 10 every 15 minutes per network | Only failed tries (a link that is not valid, used or expired, a password that is not valid). Not the ones that work, not server errors |
 | `/users/me/password` | 5 every 15 minutes per account, from any network | Only failed changes (a wrong current password, a new password that is not valid or is the same). Not the ones that work, not server errors |
+| `/reservations/:reservationId/review` | 30 every hour per account, from any network | Every attempt to publish a review after authentication and session checks, including invalid ratings, offensive comments and duplicate reviews (#490) |
 
 ## Vehicles
 
@@ -197,6 +198,26 @@ Volkswagen when "VW" is typed. Two of the brands of the answer:
 | POST | `/zones` | Admin | Create a zone with its vehicle types, auto-generates the parking spots of each type (HU-20, HU-31). Requires valid coordinates inside Colombia (`COORDINATES_OUTSIDE_COLOMBIA` otherwise), its `vehicleTypes` (see below) and its opening hours (HU-29): `open24h: true`, or `open24h: false` with a `schedule`. `contactPhone` is optional (HU-33): the phone of the parking lot, a mobile of 10 digits starting with 3, or `null`; another value answers 400 `VALIDATION_ERROR` with the field. The name must not belong to another zone, without telling capitals or accents apart: 409 `ZONE_NAME_TAKEN`, also when two admins save the same name at the same time (#304, unique index `zones_name_unique`) |
 | PUT | `/zones/:id` | Admin, zone admin | Edit a zone and its vehicle types (a zone admin: see below); adjusts the spots of each type whose capacity changes (HU-21, HU-31). Same rules as creation, opening hours included. New hours apply to new reservations and extensions; existing reservations keep their times (HU-29). `contactPhone` (HU-33) changes only when it comes in the body (`null` removes it), also from a zone admin. Lowering the spots of a type disables only spots of that type with no `Pending` or `Active` reservation from now on, the highest numbers first; below the spots of the type in use it answers 400 `CAPACITY_BELOW_IN_USE` with `vehicleType` and `spotsInUse` (#373). A type left out of the list is turned off (see below) |
 | PATCH | `/zones/:id/toggle` | Admin, zone admin | Activate/deactivate a zone (HU-19). The body says the state wanted, `{ "isActive": true }` or `false` (#304): repeating it changes nothing, so two admins who deactivate it at the same time both leave it inactive. Without a real boolean it answers 400 `VALIDATION_ERROR` |
+
+### Zone review statistics (HU-36)
+
+`GET /zones` and `GET /zones/:id` include the following fields for each zone:
+
+| Field | Type | Description |
+|---|---|---|
+| `averageRating` | Number or null | Average rating of visible reviews. Returns `null` when there are no visible reviews |
+| `reviewCount` | Number | Number of visible reviews. Returns `0` when there are none |
+
+Both values are calculated in a single grouped query for all requested zones.
+Hidden reviews are excluded from both calculations.
+
+Example:
+
+```json
+{
+    "averageRating": 4.5,
+    "reviewCount": 12
+}
 
 ### Zone administrators (HU-32)
 
@@ -489,6 +510,129 @@ A request comes like a zone: `vehicleTypes` in the order car, motorcycle, bicycl
 The rules of `POST /zones` are checked first, in the same order, and an error of them answers alone, with its own code, like in `POST /zones` (`MISSING_REQUIRED_FIELDS`, `VALIDATION_ERROR`, `INVALID_COORDINATES`, `COORDINATES_OUTSIDE_COLOMBIA`). Then a wrong `contactPhone` or `nit`, a missing or long `description`, and an offensive word in the name or the description (#281) answer together 400 `VALIDATION_ERROR`, with every field in `errors`. A name of a zone that exists answers 409 `ZONE_NAME_TAKEN`. An account has at most one `Pending` request: another one answers 409 `ZONE_REQUEST_PENDING`, also when two are sent at the same moment (the account is locked first, and a unique index keeps it). Like a reservation (#348), the account is read again after its lock: if it was deactivated or its role changed while the request waited, it answers 403 `ACCOUNT_DEACTIVATED` or `FORBIDDEN_ROLE` and nothing is saved. After a rejection a new one can be sent. Each account can send 30 every hour, counting the ones refused; then 429 `TOO_MANY_REQUESTS`.
 
 Approving does, in one transaction: the zone with its vehicle types, spots, opening hours and phone; the account as its administrator (`zone_admins`, with the super admin in `added_by`); the role `user` becomes `zone_admin` (a zone admin keeps it and gets one more zone); the request `Approved` with its `zoneId`; and `request_approved` in the change log. The vehicles, reservations and sessions of the person are not touched. If one step fails, nothing changes. Rejecting saves the reason and logs `request_rejected`. Both lock the two accounts (in the order of their id, like `PATCH /admin/users/:id/role`) and then the request, so two answers at the same moment give one, and the other answers 409 `ZONE_REQUEST_ALREADY_REVIEWED`. Other answers: 404 `ZONE_REQUEST_NOT_FOUND`, 409 `ZONE_REQUEST_ACCOUNT_DEACTIVATED` (the account of the request is deactivated: it cannot be approved), 409 `ZONE_REQUEST_ACCOUNT_IS_ADMIN` (the account was made super admin after sending it: it cannot be approved, because only a user or a zone admin is in `zone_admins`, but it can be rejected), and 409 `ZONE_NAME_TAKEN` if a zone took the name after the request. After the answer, an email tells the person: the approval with a link to the administrator login, the rejection with the reason and a link to `/parking-request`. An email that fails only goes to the server log.
+
+## Zone reviews (HU-36)
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| POST | `/reservations/:reservationId/review` | User (owner) | Publish one review per finished reservation |
+| GET | `/zones/:id/reviews` | Public | List visible reviews and administrator replies, newest first |
+| POST | `/my-parking/reviews/:reviewId/reply` | Zone admin | Reply once to a visible review of a managed zone |
+| PATCH | `/admin/reviews/:reviewId/hide` | Admin | Hide a review and record the moderation action in the change log |
+
+### POST /reservations/:reservationId/review
+
+Requires a user session. A zone administrator with a user session can review
+reservations outside the zones they manage.
+
+Request body:
+
+```json
+{
+    "rating": 5,
+    "comment": "Excellent service"
+}
+```
+
+| Field | Required | Rules |
+|---|---|---|
+| `rating` | Yes | Integer between 1 and 5 |
+| `comment` | No | Up to 500 characters. Offensive words are rejected (#281) |
+
+Only the owner of a `Finished` reservation can publish a review.
+A reservation can have only one review, even when two requests arrive
+at the same time. A zone administrator cannot review their own zone.
+
+| Status | Code | Description |
+|---|---|---|
+| 201 | — | Review created. Returns `review` with `id`, `reservationId`, `zoneId`, `rating` and `comment` |
+| 400 | `VALIDATION_ERROR` | Invalid rating or comment |
+| 401 | `NO_TOKEN` | Authentication is required |
+| 403 | `REVIEW_OWN_ZONE` | The author manages this zone |
+| 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist or belongs to another user |
+| 409 | `RESERVATION_NOT_FINISHED` | The reservation has not finished |
+| 409 | `REVIEW_ALREADY_EXISTS` | The reservation already has a review |
+| 429 | `TOO_MANY_REQUESTS` | The account has reached 30 attempts in one hour. The response includes `Retry-After` |
+
+### GET /zones/:id/reviews
+
+Public endpoint. Returns visible reviews in descending creation order.
+The author's name is shortened to the first name and the initial of the
+last name (AC-04). Private account information is excluded.
+
+Example response:
+
+```json
+{
+    "reviews": [
+        {
+            "id": "33333333-3333-4333-8333-333333333333",
+            "rating": 5,
+            "comment": "Excellent service",
+            "author": "Laura M.",
+            "ownerReply": "Thank you for your review",
+            "repliedAt": "2026-12-13T15:00:00.000Z",
+            "createdAt": "2026-12-13T14:00:00.000Z"
+        }
+    ]
+}
+```
+
+A review without a reply has `ownerReply` and `repliedAt` set to `null`.
+
+| Status | Code | Description |
+|---|---|---|
+| 200 | — | Visible reviews, or an empty `reviews` array |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist |
+
+### POST /my-parking/reviews/:reviewId/reply
+
+Requires a zone administrator with an administrator session.
+Only an administrator of the reviewed zone can reply.
+
+Request body:
+
+```json
+{
+    "reply": "Thank you for your review"
+}
+```
+
+The reply is required, accepts up to 500 characters and passes the
+offensive words filter (#281). Each review can receive only one reply.
+
+| Status | Code | Description |
+|---|---|---|
+| 200 | — | Reply saved. Returns `review` with `id`, `ownerReply` and `repliedAt` |
+| 400 | `VALIDATION_ERROR` | Missing, invalid or offensive reply |
+| 401 | `NO_TOKEN` | Authentication is required |
+| 403 | `FORBIDDEN_ROLE` | The account is not a zone administrator |
+| 403 | `WRONG_SESSION` | An administrator session is required |
+| 404 | `REVIEW_NOT_FOUND` | The review does not exist, is hidden or belongs to an unmanaged zone |
+| 409 | `REVIEW_ALREADY_ANSWERED` | The review already has a reply |
+
+### PATCH /admin/reviews/:reviewId/hide
+
+Requires a super administrator with an administrator session.
+No request body is required.
+
+The review remains in the database with `isHidden`, `hiddenBy` and
+`hiddenAt` updated. Both the public list and the rating statistics exclude
+the hidden review.
+
+The action is recorded as `review_hidden` in `admin_action_logs`, with
+the administrator, the author, the zone and the review identifier.
+The review update and the audit entry share one transaction. If the audit
+entry fails, the review remains visible.
+
+| Status | Code | Description |
+|---|---|---|
+| 200 | — | Review hidden. Returns `review` with `id`, `isHidden` and `hiddenAt` |
+| 401 | `NO_TOKEN` | Authentication is required |
+| 403 | `FORBIDDEN_ROLE` | Only the super administrator can hide reviews |
+| 403 | `WRONG_SESSION` | An administrator session is required |
+| 404 | `REVIEW_NOT_FOUND` | The review does not exist |
+| 409 | `REVIEW_ALREADY_HIDDEN` | The review is already hidden |
 
 ## Reservations
 

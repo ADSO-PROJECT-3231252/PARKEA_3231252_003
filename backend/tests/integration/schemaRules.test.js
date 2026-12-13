@@ -48,7 +48,7 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
         pagoId = (await Pago.findOne({ where: { reservationId: reservaId } })).id;
     });
 
-    test('after db:migrate the database lists the twenty-one checks (two of them of #428, one of HU-32, ten of HU-33)', async () => {
+    test('after db:migrate the database lists the twenty-four checks (two of them of #428, one of HU-32, ten of HU-33, three of HU-36)', async () => {
         // Act
         const [rows] = await run(`
             SELECT CONSTRAINT_NAME AS name FROM information_schema.CHECK_CONSTRAINTS
@@ -71,6 +71,9 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
             'zone_requests_contact_phone_format',
             'zone_requests_rejection_reason_length',
             'zone_requests_status_fields',
+            'zone_reviews_hidden_fields',
+            'zone_reviews_rating_range',
+            'zone_reviews_reply_fields',
             'zone_schedules_day_of_week_range',
             'zone_schedules_open_30_minutes',
             'zone_schedules_times_in_day',

@@ -3,6 +3,7 @@ const { verificarToken, verificarRol, verificarTipoSesion } = require('../middle
 const { validarCambiarRol, validarCambiarEstado } = require('../middlewares/admin.validator');
 const adminController = require('../controllers/admin.controller');
 const zoneRequestController = require('../controllers/zoneRequest.controller');
+const { hideReview } = require('../controllers/zoneReview.controller');
 
 // #481: with an administrator session
 router.use(verificarToken, verificarRol('admin'), verificarTipoSesion('admin'));
@@ -23,5 +24,8 @@ router.patch('/users/:id/status', validarCambiarEstado, adminController.cambiarE
 router.get('/zone-requests', zoneRequestController.listarSolicitudes);
 router.post('/zone-requests/:id/approve', zoneRequestController.aprobarSolicitud);
 router.post('/zone-requests/:id/reject', zoneRequestController.rechazarSolicitud);
+
+// HU-36: hide a review and record the moderation action.
+router.patch('/reviews/:reviewId/hide', hideReview);
 
 module.exports = router;
