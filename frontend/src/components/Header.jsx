@@ -17,6 +17,7 @@ import {
     Home,
     SquareParking,
     ClipboardList,
+    Inbox,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { getInitials } from '../utils/format';
@@ -37,6 +38,8 @@ const NAV_ITEMS_ADMIN = [
     { to: '/admin/panel', label: 'Panel', icon: LayoutDashboard },
     { to: '/admin/zones', label: 'Zonas', icon: MapPin },
     { to: '/admin/users', label: 'Usuarios', icon: Users },
+    // #485 (HU-33): the requests to register a parking lot
+    { to: '/admin/parking-requests', label: 'Solicitudes', icon: Inbox },
 ];
 
 // #482: a zone administrator in an administrator session only sees its parking
@@ -163,7 +166,7 @@ export default function Header() {
                     phone up to 1023 px when the text is bigger (see index.css) */}
                 {user && (
                     <nav
-                        className="hidden min-h-16 flex-1 items-center gap-4 self-stretch md:flex lg:gap-6"
+                        className="hidden min-h-16 flex-1 items-center gap-3 self-stretch md:flex lg:gap-6"
                         aria-label="Navegación principal"
                         data-header-nav
                     >

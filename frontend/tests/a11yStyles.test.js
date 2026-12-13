@@ -81,15 +81,20 @@ test('between 768 and 1023 px a bigger text or more spacing shows the menu of a 
     expect(rule(`${BIGGER} [data-header-mobile-nav]`, tablet)).toEqual({ display: 'block' });
 });
 
-test('between 1024 and 1087 px, 150 % with more spacing still shows the menu of a phone', () => {
+test('between 1024 and 1103 px, 150 % with more spacing still shows the menu of a phone (1087 px before #485)', () => {
     // Arrange
-    const narrowDesktop = '(64rem <= width < 68rem)';
+    const narrowDesktop = '(64rem <= width < 69rem)';
     const both = 'html.a11y-text-150.a11y-spacing';
 
     // Assert
     expect(rule(`${both} [data-header-nav]`, narrowDesktop)).toEqual({ display: 'none' });
     expect(rule(`${both} [data-header-menu-button]`, narrowDesktop)).toEqual({ display: 'flex' });
     expect(rule(`${both} [data-header-mobile-nav]`, narrowDesktop)).toEqual({ display: 'block' });
+});
+
+test('between 1024 and 1279 px, a bigger text or more spacing leaves the icons out of the menu of the header (#485)', () => {
+    // Assert: only the five words of the administrator fit there
+    expect(rule(`${BIGGER} [data-header-nav] svg`, '(64rem <= width < 80rem)')).toEqual({ display: 'none' });
 });
 
 test('with a bigger text or more spacing, the rate of a vehicle type goes under its name below 32rem, and breaks inside if it does not fit (#465)', () => {

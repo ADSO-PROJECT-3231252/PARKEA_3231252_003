@@ -142,7 +142,11 @@ describe('The Header of each view (#482)', () => {
             ['Panel', '/admin/panel'],
             ['Zonas', '/admin/zones'],
             ['Usuarios', '/admin/users'],
+            ['Solicitudes', '/admin/parking-requests'],
         ]);
+        // #485: at 768 px the five items fit only 12 px apart (16 px went 11 px out)
+        expect(mainNav()).toHaveClass('gap-3', 'lg:gap-6');
+        expect(mainNav()).not.toHaveClass('gap-4');
         expect(screen.getByText('Administrador')).toBeInTheDocument();
         expect(screen.queryByText('Administrador de zona')).not.toBeInTheDocument();
     });
