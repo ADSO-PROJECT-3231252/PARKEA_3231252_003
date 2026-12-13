@@ -3,6 +3,7 @@
 const { ZoneReview, Reserva, Usuario, Zona, AdminActionLog, sequelize } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
 const { managesZone } = require('../services/zoneAdmins');
+const { shortName } = require('../utils/shortName');
 const { validateReview, validateReply } = require('../utils/zoneReviewValidation');
 
 const DUPLICATE_REVIEW = {
@@ -150,19 +151,6 @@ async function createReview(req, res, next) {
     }
 }
 
-// HU-36 AC-04: show only the first name and the initial of
-// the last name to protect the author's personal information.
-function shortenedName(fullName) {
-    const parts = fullName?.trim().split(/\s+/) || [];
-
-    if (!parts[0]) return 'Usuario';
-    if (parts.length === 1) return parts[0];
-
-    const initial = Array.from(parts[parts.length - 1])[0].toUpperCase();
-
-    return `${parts[0]} ${initial}.`;
-}
-
 // HU-36 AC-05: public reviews of a zone, newest first.
 // Hidden reviews and private account information are never returned.
 async function getZoneReviews(req, res, next) {
@@ -210,7 +198,7 @@ async function getZoneReviews(req, res, next) {
             id: review.id,
             rating: review.rating,
             comment: review.comment,
-            author: shortenedName(review.author?.fullName),
+            author: shortName(review.author?.fullName),
             ownerReply: review.ownerReply,
             repliedAt: review.repliedAt,
             createdAt: review.created_at,

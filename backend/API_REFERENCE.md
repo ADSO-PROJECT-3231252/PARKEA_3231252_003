@@ -218,6 +218,7 @@ Example:
     "averageRating": 4.5,
     "reviewCount": 12
 }
+```
 
 ### Zone administrators (HU-32)
 
@@ -557,8 +558,9 @@ at the same time. A zone administrator cannot review their own zone.
 ### GET /zones/:id/reviews
 
 Public endpoint. Returns visible reviews in descending creation order.
-The author's name is shortened to the first name and the initial of the
-last name (AC-04). Private account information is excluded.
+The author's name is shortened using the same rule as the zone
+administrator panel (`utils/shortName.js`, AC-04).
+Private account information is excluded.
 
 Example response:
 

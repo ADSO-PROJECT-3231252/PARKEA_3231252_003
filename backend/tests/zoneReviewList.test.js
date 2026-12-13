@@ -122,7 +122,7 @@ describe('Public zone reviews (HU-36, #490)', () => {
 
         // Assert
         expect(res.status).toBe(200);
-        expect(res.body.reviews[0].author).toBe('Juan L.');
+        expect(res.body.reviews[0].author).toBe('Juan P.');
     });
 
     test('does not expose private account information', async () => {
