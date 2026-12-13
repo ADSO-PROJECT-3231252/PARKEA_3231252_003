@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Inbox } from 'lucide-react';
+import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronUp, Inbox } from 'lucide-react';
+import ZoneRequestDetail from '../components/ZoneRequestDetail';
 import { getZoneRequests } from '../services/adminService';
 import { loadErrorText, loadFailure } from '../utils/errorMessages';
 import { getPageWindow } from '../utils/adminUsersHelpers';
@@ -36,9 +37,13 @@ function StatusBadge({ request }) {
     );
 }
 
-// One request: what it is, where, who sent it and when
-function RequestCard({ request }) {
+// One request: what it is, where, who sent it and when. "Ver detalle" opens
+// everything it carries inside the same card (there is no page of one request)
+function RequestCard({ request, open, onToggle }) {
     const reviewed = reviewedLine(request);
+    const detailId = `request-detail-${request.id}`;
+    const toggleText = open ? 'Ocultar detalle' : 'Ver detalle';
+    const ToggleIcon = open ? ChevronUp : ChevronDown;
     return (
         <li className="rounded-lg border border-neutral-200 bg-white">
             <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
@@ -55,7 +60,20 @@ function RequestCard({ request }) {
                     </p>
                     {reviewed && <p className="text-caption text-neutral-600">{reviewed}</p>}
                 </div>
+                {/* Each one has its own name for a screen reader: "Ver detalle de …" */}
+                <button
+                    type="button"
+                    onClick={onToggle}
+                    aria-expanded={open}
+                    aria-controls={detailId}
+                    aria-label={`${toggleText} de ${request.name}`}
+                    className="flex min-h-11 shrink-0 items-center justify-center gap-1.5 self-stretch whitespace-nowrap rounded-md border border-parkea-600 px-4 py-2 text-label text-parkea-600 transition-colors hover:bg-parkea-50 sm:self-start"
+                >
+                    {toggleText}
+                    <ToggleIcon className="h-4 w-4" aria-hidden="true" />
+                </button>
             </div>
+            {open && <ZoneRequestDetail id={detailId} request={request} />}
         </li>
     );
 }
@@ -70,6 +88,8 @@ export default function AdminParkingRequests() {
     const [error, setError] = useState(false);
     // Bumped by "Reintentar" (and, later, after approving or rejecting)
     const [reloadKey, setReloadKey] = useState(0);
+    // The requests whose detail is open, by id
+    const [openIds, setOpenIds] = useState(() => new Set());
 
     // After a change of page the focus goes to the range ("Mostrando…"), so it
     // is not lost with the buttons that change
@@ -122,6 +142,15 @@ export default function AdminParkingRequests() {
         focusRangeAfterLoad.current = true;
         startLoading();
         setPage(target);
+    };
+
+    const toggleDetail = (id) => {
+        setOpenIds((current) => {
+            const next = new Set(current);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
     };
 
     const handleRetry = () => {
@@ -204,7 +233,12 @@ export default function AdminParkingRequests() {
                     <>
                         <ul className="flex flex-col gap-4">
                             {requests.map((request) => (
-                                <RequestCard key={request.id} request={request} />
+                                <RequestCard
+                                    key={request.id}
+                                    request={request}
+                                    open={openIds.has(request.id)}
+                                    onToggle={() => toggleDetail(request.id)}
+                                />
                             ))}
                         </ul>
 
