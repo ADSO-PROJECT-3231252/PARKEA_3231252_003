@@ -64,17 +64,18 @@ function pageDataOf(all, summary, id) {
 }
 
 // AC-02: each vehicle type of the zone with its free spots now. A spot is
-// not available with a vehicle in it, a hold waiting for its payment, a stay
-// that starts in the next 30 minutes or one that ended less than 10 minutes
-// ago (#373), so it is not called "occupied".
+// not available with a vehicle in it, or with a reservation (paid or waiting
+// for its payment) that starts in the next 40 minutes (the shortest stay of 30
+// and the 10 kept between two stays) or that ended less than 10 minutes ago
+// (#373), so it is not called "occupied".
 function SpotsByType({ spots }) {
     const types = typesOf(spots.vehicleTypes);
     return (
         <section aria-labelledby="spots-title" className="min-w-0 rounded-lg border border-neutral-200 bg-white p-5 sm:p-6">
             <h2 id="spots-title" className="text-title font-display uppercase text-neutral-900">Cupos por tipo</h2>
             <p className="mt-1 text-caption text-neutral-600">
-                Un cupo no disponible tiene un vehículo parqueado, una reserva por pagar, una que empieza en menos de 30
-                minutos o una que terminó hace menos de 10.
+                Un cupo no disponible tiene un vehículo parqueado, o una reserva (pagada o por pagar) que empieza en menos
+                de 40 minutos o que terminó hace menos de 10.
             </p>
             {types.length === 0 ? (
                 <p className="mt-4 text-body text-neutral-600">Esta zona no tiene tipos de vehículo.</p>

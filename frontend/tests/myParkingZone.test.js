@@ -127,7 +127,7 @@ describe('The page of a zone in "Mi parqueadero" (#487)', () => {
         expect(summaryCard('Ingresos de hoy')).toHaveTextContent('De pagos simulados: no son cobros reales');
     });
 
-    test('the spots of each type, in the order of every screen, with their state in words (AC-02)', async () => {
+    test('the spots of each type, in the order of every screen, with their state in words and what makes a spot not available (AC-02)', async () => {
         // Act
         renderZone();
 
@@ -140,6 +140,10 @@ describe('The page of a zone in "Mi parqueadero" (#487)', () => {
             'Moto:Casi llena1 libre de 10 · 9 no disponibles',
             'Vehículo pesado:No recibe reservas nuevas3 libres de 4 · 1 no disponible',
         ]);
+        // #373: the 30 minutes of the shortest stay and the 10 kept between two stays
+        expect(section).toHaveTextContent(
+            'Un cupo no disponible tiene un vehículo parqueado, o una reserva (pagada o por pagar) que empieza en menos de 40 minutos o que terminó hace menos de 10.',
+        );
     });
 
     test('"Reservas de hoy" is on the page', async () => {
