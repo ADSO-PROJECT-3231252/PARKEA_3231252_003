@@ -39,5 +39,7 @@ test('the map is not drawn until the detail opens, and then shows the pin withou
     // Assert: the coordinates as numbers, not as the text of MySQL
     expect(await screen.findByTestId('map')).toBeInTheDocument();
     expect(mockMapProps.at(-1)).toEqual({ position: [4.8391, -75.6721], readOnly: true });
-    expect(screen.getByText('4.8391, -75.6721')).toBeInTheDocument();
+    // The coordinates go above the map, where its message of error says they are
+    const coordinates = screen.getByText('4.8391, -75.6721');
+    expect(coordinates.compareDocumentPosition(screen.getByTestId('map')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });

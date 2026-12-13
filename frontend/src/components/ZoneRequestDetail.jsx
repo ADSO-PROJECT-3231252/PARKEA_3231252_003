@@ -17,12 +17,12 @@ const LocationPicker = lazy(() =>
     import('./LocationPicker').catch(() => ({ default: MapUnavailable })),
 );
 
-// If the map code can't be downloaded, the coordinates and Google Maps are
-// still there
+// If the map code can't be downloaded, the coordinates are still above it (the
+// same text as the read-only map of the zone forms, #525)
 function MapUnavailable() {
     return (
         <p role="alert" className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-6 py-8 text-center text-caption text-neutral-600">
-            No pudimos cargar el mapa. Las coordenadas y &quot;Ver en Google Maps&quot; están debajo.
+            No pudimos cargar el mapa. La latitud y la longitud de la zona están arriba.
         </p>
     );
 }
@@ -163,12 +163,14 @@ export default function ZoneRequestDetail({ id, request, actions = null }) {
             <div className="flex min-w-0 flex-col gap-4">
                 <section aria-labelledby={`${id}-place`} className="flex flex-col items-start gap-3">
                     <h3 id={`${id}-place`} className={SECTION_TITLE}>Ubicación</h3>
+                    {/* Above the map: when its tiles do not load, the map says the
+                        latitude and the longitude are above it (#525) */}
+                    <p className="font-mono text-body text-neutral-900">{coordinatesText(request)}</p>
                     <div className="w-full">
                         <Suspense fallback={<MapLoading />}>
                             <LocationPicker position={[Number(request.latitude), Number(request.longitude)]} readOnly />
                         </Suspense>
                     </div>
-                    <p className="font-mono text-body text-neutral-900">{coordinatesText(request)}</p>
                     <a
                         href={googleMapsUrl(request)}
                         target="_blank"

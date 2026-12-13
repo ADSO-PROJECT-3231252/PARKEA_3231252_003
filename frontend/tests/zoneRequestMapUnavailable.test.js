@@ -16,7 +16,7 @@ jest.mock('../src/services/adminService', () => ({
     rejectZoneRequest: jest.fn(),
 }));
 
-test('a map that cannot be downloaded says so, and the coordinates and Google Maps stay (#485)', async () => {
+test('a map that cannot be downloaded says so, and the coordinates above it and Google Maps stay (#485)', async () => {
     // Arrange
     getZoneRequests.mockResolvedValue(answer());
     const user = userEvent.setup();
@@ -27,8 +27,9 @@ test('a map that cannot be downloaded says so, and the coordinates and Google Ma
 
     // Assert
     expect(await screen.findByRole('alert')).toHaveTextContent(
-        'No pudimos cargar el mapa. Las coordenadas y "Ver en Google Maps" están debajo.',
+        'No pudimos cargar el mapa. La latitud y la longitud de la zona están arriba.',
     );
-    expect(screen.getByText('4.8391, -75.6721')).toBeInTheDocument();
+    const coordinates = screen.getByText('4.8391, -75.6721');
+    expect(coordinates.compareDocumentPosition(screen.getByRole('alert')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Ver en Google Maps (se abre en una pestaña nueva)' })).toBeInTheDocument();
 });
