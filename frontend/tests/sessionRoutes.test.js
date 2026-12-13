@@ -19,6 +19,26 @@ jest.mock('../src/pages/Reservations', () => ({ __esModule: true, default: () =>
 jest.mock('../src/pages/AdminZones', () => ({ __esModule: true, default: () => 'Page AdminZones' }));
 jest.mock('../src/pages/AdminUsers', () => ({ __esModule: true, default: () => 'Page AdminUsers' }));
 jest.mock('../src/pages/MyParking', () => ({ __esModule: true, default: () => 'Page MyParking' }));
+// #487: the pages of one zone say which zone they opened, and the edit form
+// whose form it is
+jest.mock('../src/pages/MyParkingZone', () => {
+    const { useParams } = jest.requireActual('react-router-dom');
+    return {
+        __esModule: true,
+        default: function MyParkingZonePage() {
+            return `Page MyParkingZone ${useParams().id}`;
+        },
+    };
+});
+jest.mock('../src/pages/EditZone', () => {
+    const { useParams } = jest.requireActual('react-router-dom');
+    return {
+        __esModule: true,
+        default: function EditZonePage({ forZoneAdmin = false }) {
+            return `Page EditZone ${forZoneAdmin ? 'of a zone administrator' : 'of the super admin'} ${useParams().id}`;
+        },
+    };
+});
 jest.mock('../src/pages/ParkingRequest', () => ({ __esModule: true, default: () => 'Page ParkingRequest' }));
 jest.mock('../src/pages/Login', () => {
     const { useLocation: useRouterLocation } = jest.requireActual('react-router-dom');
@@ -113,7 +133,12 @@ describe('A user (#482)', () => {
         expect(await screen.findByText(`Page ${page}`)).toBeInTheDocument();
     });
 
-    test.each([...ADMIN_SCREENS, ['/my-parking', 'MyParking']])('on %s goes to the home page', async (path, page) => {
+    test.each([
+        ...ADMIN_SCREENS,
+        ['/my-parking', 'MyParking'],
+        ['/my-parking/zones/zone-1', 'MyParkingZone'],
+        ['/my-parking/zones/zone-1/edit', 'EditZone'],
+    ])('on %s goes to the home page', async (path, page) => {
         // Act
         renderAt(path, USER);
 
@@ -151,14 +176,18 @@ describe('A zone administrator with a user session (#482)', () => {
         expect(currentPath()).toHaveTextContent(path);
     });
 
-    test('on "Mi parqueadero" goes to the login of administrators, which brings it back', async () => {
-        // Act
-        renderAt('/my-parking', ZONE_ADMIN_USER);
+    // #487: also from the page of one of its zones and its edit form
+    test.each(['/my-parking', '/my-parking/zones/zone-1', '/my-parking/zones/zone-1/edit'])(
+        'on %s goes to the login of administrators, which brings it back',
+        async (path) => {
+            // Act
+            renderAt(path, ZONE_ADMIN_USER);
 
-        // Assert
-        expect(await screen.findByText(`Page AdminLogin ${JSON.stringify({ from: '/my-parking', email: 'pedro@example.com' })}`)).toBeInTheDocument();
-        expect(currentPath()).toHaveTextContent(/^\/admin\/login$/);
-    });
+            // Assert
+            expect(await screen.findByText(`Page AdminLogin ${JSON.stringify({ from: path, email: 'pedro@example.com' })}`)).toBeInTheDocument();
+            expect(currentPath()).toHaveTextContent(/^\/admin\/login$/);
+        },
+    );
 
     test('opens the login of administrators to change its session', async () => {
         // Act
@@ -205,6 +234,27 @@ describe('A zone administrator with an administrator session (#482)', () => {
 
         // Assert
         expect(await screen.findByText('Page MyParking')).toBeInTheDocument();
+    });
+
+    // #487 (HU-34)
+    test.each([
+        ['/my-parking/zones/zone-1', 'Page MyParkingZone zone-1'],
+        ['/my-parking/zones/zone-1/edit', 'Page EditZone of a zone administrator zone-1'],
+    ])('opens %s', async (path, page) => {
+        // Act
+        renderAt(path, ZONE_ADMIN);
+
+        // Assert
+        expect(await screen.findByText(page)).toBeInTheDocument();
+    });
+
+    test('the form of the super admin sends it to "Mi parqueadero"', async () => {
+        // Act
+        renderAt('/admin/zones/zone-1/edit', ZONE_ADMIN);
+
+        // Assert
+        expect(await screen.findByText('Page MyParking')).toBeInTheDocument();
+        expect(currentPath()).toHaveTextContent(/^\/my-parking$/);
     });
 
     test('opens its profile', async () => {
@@ -287,8 +337,23 @@ describe('The super admin (#482)', () => {
         expect(await screen.findByText(`Page ${page}`)).toBeInTheDocument();
     });
 
+    test('edits a zone with the form of the super admin (#487)', async () => {
+        // Act
+        renderAt('/admin/zones/zone-1/edit', ADMIN);
+
+        // Assert
+        expect(await screen.findByText('Page EditZone of the super admin zone-1')).toBeInTheDocument();
+    });
+
     // No login opens these for the super admin (#481)
-    test.each([...USER_SCREENS, ['/my-parking', 'MyParking'], ['/login', 'Login'], ['/admin/login', 'AdminLogin']])(
+    test.each([
+        ...USER_SCREENS,
+        ['/my-parking', 'MyParking'],
+        ['/my-parking/zones/zone-1', 'MyParkingZone'],
+        ['/my-parking/zones/zone-1/edit', 'EditZone'],
+        ['/login', 'Login'],
+        ['/admin/login', 'AdminLogin'],
+    ])(
         'on %s goes to its dashboard',
         async (path, page) => {
             // Act
@@ -340,7 +405,7 @@ describe('A visitor (#482)', () => {
         expect(currentPath()).toHaveTextContent(/^\/login$/);
     });
 
-    test.each([...ADMIN_SCREENS, ['/admin/dashboard'], ['/my-parking']])(
+    test.each([...ADMIN_SCREENS, ['/admin/dashboard'], ['/my-parking'], ['/my-parking/zones/zone-1'], ['/my-parking/zones/zone-1/edit']])(
         'on %s goes to the login of administrators, which brings it back',
         async (path) => {
             // Act

@@ -71,9 +71,10 @@ export const EMPTY_ZONE_FORM = {
     // "Horario personalizado" (false); neither is chosen by default
     open24h: null,
     schedule: emptyWeek(),
-    // HU-33: the form of a parking request adds `contactPhone`. A form without
-    // it (create and edit a zone) neither shows nor sends the phone, so an
-    // edit never removes the phone a zone already has.
+    // HU-33: the form of a parking request adds `contactPhone`, and so does
+    // the form of a zone administrator (HU-34 AC-06). A form without it
+    // (create a zone, and the edit of the super admin) neither shows nor sends
+    // the phone, so that edit never removes the phone a zone already has.
 };
 
 // HU-33 AC-02: the phone of a parking lot is optional; when it is written it
@@ -275,18 +276,23 @@ function vehicleTypeErrors(form, spotsInUse) {
 
 // HU-20 AC-01 to AC-06: one message per field, or none when the field is
 // valid. spotsInUse (HU-21 AC-03, HU-31 AC-04) is only known when editing.
-export function validateZoneForm(form, { spotsInUse = {} } = {}) {
+// HU-34 AC-06: forZoneAdmin is the form of a zone administrator, who does not
+// change the name, the address or the location (they are not checked: they
+// are not sent) and changes the phone of the parking lot.
+export function validateZoneForm(form, { spotsInUse = {}, forZoneAdmin = false } = {}) {
     const errors = {};
 
-    if (!isNotEmpty(form.name)) errors.name = REQUIRED_MESSAGE;
-    if (!isNotEmpty(form.address)) errors.address = REQUIRED_MESSAGE;
+    if (!forZoneAdmin) {
+        if (!isNotEmpty(form.name)) errors.name = REQUIRED_MESSAGE;
+        if (!isNotEmpty(form.address)) errors.address = REQUIRED_MESSAGE;
+    }
     // HU-33: a form without the phone has no error of it either
     const phoneError = contactPhoneError(form.contactPhone);
     if (phoneError) errors.contactPhone = phoneError;
 
     Object.assign(errors, vehicleTypeErrors(form, spotsInUse));
 
-    Object.assign(errors, validateZoneCoordinates(form.latitude, form.longitude));
+    if (!forZoneAdmin) Object.assign(errors, validateZoneCoordinates(form.latitude, form.longitude));
 
     // HU-29 AC-01 / AC-02: the hours must be chosen; a custom schedule needs
     // at least one open day, and each open day valid times
@@ -305,18 +311,25 @@ export function validateZoneForm(form, { spotsInUse = {} } = {}) {
 
 // Body of POST /api/zones (and PUT /api/zones/:id). The backend checks the
 // types, so the numbers are sent as numbers, not as the strings typed.
-export function buildZonePayload(form) {
+// HU-34 AC-06: the body of a zone administrator has no name, address or
+// location, since the API answers ZONE_FIELD_LOCKED when they come at all.
+export function buildZonePayload(form, { forZoneAdmin = false } = {}) {
+    const place = forZoneAdmin
+        ? {}
+        : {
+            name: form.name.trim(),
+            address: form.address.trim(),
+            latitude: Number(Number(form.latitude).toFixed(7)),
+            longitude: Number(Number(form.longitude).toFixed(7)),
+        };
     return {
-        name: form.name.trim(),
-        address: form.address.trim(),
+        ...place,
         // HU-31: the checked types only; a type that is not sent is turned off
         vehicleTypes: checkedTypes(form).map((vehicleType) => ({
             vehicleType,
             totalSlots: Number(form.vehicleTypes[vehicleType].totalSlots),
             hourlyRate: Number(form.vehicleTypes[vehicleType].hourlyRate),
         })),
-        latitude: Number(Number(form.latitude).toFixed(7)),
-        longitude: Number(Number(form.longitude).toFixed(7)),
         // HU-29: the open days only; a day that is not sent is closed
         open24h: form.open24h,
         ...(form.open24h
