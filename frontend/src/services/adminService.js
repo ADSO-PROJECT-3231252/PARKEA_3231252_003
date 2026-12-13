@@ -13,3 +13,9 @@ export const getUsers = (params) => api.get('/admin/users', { params });
 export const getUserLogs = () => api.get('/admin/users/logs');
 export const changeUserRole = (id, role) => api.patch(`/admin/users/${id}/role`, { role });
 export const changeUserStatus = (id, isActive) => api.patch(`/admin/users/${id}/status`, { isActive });
+
+// HU-33 (#485): the requests to register a parking lot. Without `status` the
+// API answers all of them; each page has at most 100.
+export const getZoneRequests = (params) => api.get('/admin/zone-requests', { params });
+export const approveZoneRequest = (id) => api.post(`/admin/zone-requests/${id}/approve`);
+export const rejectZoneRequest = (id, reason) => api.post(`/admin/zone-requests/${id}/reject`, { reason });
