@@ -121,6 +121,35 @@ describe('"Ver detalle" (#485)', () => {
         expect(rows).toEqual([['Carro', '20', '$\u00a03.000'], ['Moto', '15', '$\u00a01.500']]);
     });
 
+    test('on a phone each vehicle type is a block, and from 640 px the table (#485, 150 % at 320 px)', async () => {
+        // Act
+        const { detail } = await openDetail();
+
+        // Assert: at 320 px with a bigger text "$ 3.000" broke in two inside the table
+        const types = section(detail, 'Tipos de vehículo');
+        const blocks = within(types).getByRole('list');
+        expect(blocks).toHaveClass('sm:hidden');
+        expect(blocks).toHaveAttribute('data-whole-words');
+        const [car] = within(blocks).getAllByRole('listitem');
+        expect(within(car).getByText('Carro')).toBeInTheDocument();
+        expect(valueOf(car, 'Cupos')).toHaveTextContent('20');
+        expect(valueOf(car, 'Tarifa por hora').textContent).toBe('$\u00a03.000');
+        expect(valueOf(car, 'Tarifa por hora')).toHaveClass('[white-space:nowrap]');
+        const table = within(types).getByRole('table');
+        expect(table).toHaveClass('hidden', 'sm:table');
+        expect(table).toHaveAttribute('data-whole-words');
+    });
+
+    test('the detail is in two columns only from 1024 px, and the hours keep their words whole', async () => {
+        // Act
+        const { detail } = await openDetail();
+
+        // Assert: between 768 and 1023 px with a bigger text "Bicicleta" broke in the table
+        expect(detail).toHaveClass('lg:grid-cols-2');
+        expect(detail).not.toHaveClass('md:grid-cols-2');
+        expect(within(valueOf(section(detail, 'Parqueadero'), 'Horario')).getByRole('list')).toHaveAttribute('data-whole-words');
+    });
+
     test('who sent it, with the phone like the one of the parking lot', async () => {
         // Act
         const { detail } = await openDetail();

@@ -54,7 +54,8 @@ function Item({ term, children }) {
 function Hours({ request }) {
     if (request.open24h) return 'Abierta 24 horas';
     return (
-        <ul>
+        // The days and "Cerrada" go whole to the next line, without a hyphen
+        <ul data-whole-words>
             {groupedWeekHours(request).map((group) => (
                 <li key={group.key}>
                     {group.days} <span className={group.open ? '' : 'text-neutral-600'}>{group.text}</span>
@@ -66,7 +67,9 @@ function Hours({ request }) {
 
 export default function ZoneRequestDetail({ id, request, actions = null }) {
     return (
-        <div id={id} className="grid gap-6 border-t border-neutral-200 p-5 md:grid-cols-2">
+        // Two columns from 1024 px: between 768 and 1023 px, with a bigger text,
+        // the column of the table was too narrow for "Bicicleta"
+        <div id={id} className="grid gap-6 border-t border-neutral-200 p-5 lg:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-6">
                 <section aria-labelledby={`${id}-lot`}>
                     <h3 id={`${id}-lot`} className={SECTION_TITLE}>Parqueadero</h3>
@@ -92,7 +95,29 @@ export default function ZoneRequestDetail({ id, request, actions = null }) {
 
                 <section aria-labelledby={`${id}-types`}>
                     <h3 id={`${id}-types`} className={SECTION_TITLE}>Tipos de vehículo</h3>
-                    <table className="w-full border-separate border-spacing-0 overflow-hidden rounded-md border border-neutral-200 text-body">
+                    {/* On a phone the three columns do not fit with a bigger text
+                        (at 320 px and 150 % "$ 3.000" broke in two), so each type
+                        goes in its own block there; from 640 px, the table */}
+                    <ul data-whole-words className="flex flex-col gap-2 sm:hidden">
+                        {(request.vehicleTypes ?? []).map((type) => (
+                            <li key={type.vehicleType} className="rounded-md border border-neutral-200 px-3 py-2">
+                                <p className="text-label font-medium text-neutral-900">{vehicleTypeLabel(type.vehicleType)}</p>
+                                <dl className="mt-1 flex flex-col gap-0.5 text-body">
+                                    <div className="flex flex-wrap justify-between gap-x-3">
+                                        <dt className="text-neutral-600">Cupos</dt>
+                                        <dd className="font-mono tabular-nums text-neutral-900">{type.totalSlots}</dd>
+                                    </div>
+                                    <div className="flex flex-wrap justify-between gap-x-3">
+                                        <dt className="text-neutral-600">Tarifa por hora</dt>
+                                        <dd className="font-mono tabular-nums text-neutral-900 [overflow-wrap:normal] [white-space:nowrap]">
+                                            {formatCurrency(type.hourlyRate)}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </li>
+                        ))}
+                    </ul>
+                    <table data-whole-words className="hidden w-full border-separate border-spacing-0 overflow-hidden rounded-md border border-neutral-200 text-body sm:table">
                         <thead className="bg-neutral-50 text-label text-neutral-900">
                             <tr>
                                 <th scope="col" className="border-b border-neutral-200 px-3 py-2 text-left font-medium">Tipo</th>
