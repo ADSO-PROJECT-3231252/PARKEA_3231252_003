@@ -333,6 +333,8 @@ export default function AdminParkingRequests() {
 
     return (
         <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
+            {/* #196: the name of the tab (React puts it in <head>) */}
+            <title>Solicitudes de parqueaderos | PARKEA</title>
             <h1 ref={headingRef} tabIndex={-1} className="text-title font-display uppercase text-neutral-900 focus:outline-none">
                 Solicitudes de parqueaderos
             </h1>

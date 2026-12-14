@@ -39,6 +39,8 @@ describe('The list of "Solicitudes" (#485)', () => {
 
         // Assert
         expect(screen.getByRole('heading', { level: 1, name: 'Solicitudes de parqueaderos' })).toBeInTheDocument();
+        // #196: the tab says which screen it is
+        expect(document.title).toBe('Solicitudes de parqueaderos | PARKEA');
         expect(await screen.findByRole('button', { name: 'Pendientes (3)' })).toHaveAttribute('aria-pressed', 'true');
         expect(getZoneRequests).toHaveBeenCalledWith({ status: 'Pending', page: 1, limit: 20 });
         const line = screen.getByText(/^Revisa las solicitudes/);
