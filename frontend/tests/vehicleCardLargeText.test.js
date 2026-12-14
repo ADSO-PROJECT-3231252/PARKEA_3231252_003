@@ -106,5 +106,6 @@ test('the tag on the top border of each card, its badge or its button, is the ho
         expect(tag.parentElement.firstElementChild).toBe(tag);
     }
     expect(tags[0]).toHaveTextContent(/^Predeterminado$/);
-    expect(within(tags[1]).getByRole('button', { name: 'Marcar Mazda 3, placa ABC123 como vehículo predeterminado' })).toBeInTheDocument();
+    const mark = within(tags[1]).getByText('Marcar como predeterminado');
+    expect(mark).toHaveAccessibleName(`${mark.textContent}: Mazda 3, placa ABC123`);
 });
