@@ -6,6 +6,7 @@ const { safeRollback } = require('../utils/transaction');
 const { checkStayTimes, outsideHoursError } = require('../utils/stayRequest');
 const availability = require('../services/availability');
 const { withVehicleTypes, acceptedType } = require('../services/zoneVehicleTypes');
+const { withPhotoVersions } = require('../services/zonePhotos');
 const { VEHICLE_TYPES } = require('../constants/vehicleTypes');
 const { vehicleTypesErrors, vehicleTypesOf } = require('../utils/zoneVehicleTypes');
 const { zoneIdsOf, managesZone } = require('../services/zoneAdmins');
@@ -35,6 +36,9 @@ async function getZonas(req, res, next) {
       { transaction },
     ));
     zonas.sort((a, b) => shareFree(b) - shareFree(a) || a.name.localeCompare(b.name, 'es'));
+    // HU-35: the version of the photo of each zone. It changes no count, so
+    // it is read after them.
+    await withPhotoVersions(zonas);
     return res.status(200).json({ zones: zonas });
   } catch (error) {
     next(error);
@@ -140,10 +144,12 @@ function validarTelefono(body) {
 // the answer keeps the saved zone and the error goes to the log, instead of a
 // 500 for a change that was saved. #373, HU-31: its vehicle types and free
 // spots were counted in the transaction (lasCuentas), and the zone is sent
-// with them like everywhere else.
+// with them like everywhere else. HU-35: the version of its photo is read
+// with it, after the commit, so it is the one saved last.
 async function responderZonaGuardada(res, status, message, zona, cuentas) {
   try {
     await zona.reload({ include: [CON_HORARIO] });
+    await withPhotoVersions([zona]);
   } catch (err) {
     console.error(`The zone ${zona.id} was saved, but reading it again failed:`, err);
   }
@@ -441,7 +447,10 @@ async function toggleZona(req, res, next) {
         return null;
       }
       const encontrada = await Zona.findByPk(id, { include: [CON_HORARIO], transaction });
-      return encontrada && { zona: encontrada, cuentas: await lasCuentas(encontrada, { transaction }) };
+      if (!encontrada) return null;
+      // HU-35: and the version of its photo, which the change does not touch
+      await withPhotoVersions([encontrada], { transaction });
+      return { zona: encontrada, cuentas: await lasCuentas(encontrada, { transaction }) };
     });
     if (!leida) {
       return res.status(404).json(ZONA_NO_ENCONTRADA);
@@ -477,6 +486,8 @@ async function getZonaPorId(req, res, next) {
     if (!zona) {
       return res.status(404).json({ code: ErrorCodes.ZONE_NOT_FOUND, message: 'Zone not found' });
     }
+    // HU-35: the version of its photo, read after the counts like in GET /zones
+    await withPhotoVersions([zona]);
 
     return res.status(200).json({ zone: zona });
   } catch (error) {
@@ -590,6 +601,9 @@ async function getTodasLasZonas(req, res, next) {
       for (const zona of leidas) zona.setDataValue('spotsInUse', enUso.get(zona.id));
       return leidas;
     });
+    // HU-35: the version of the photo of each zone, read after the counts
+    // like in GET /zones
+    await withPhotoVersions(zonas);
     return res.status(200).json({ zones: zonas });
   } catch (error) {
     next(error);

@@ -245,6 +245,84 @@ describe('The zones of the administrator (HU-19, HU-21, #373)', () => {
     });
 });
 
+describe('The version of the photo of each zone (HU-35)', () => {
+    beforeEach(() => {
+        // The session of the administrator (auth middleware)
+        jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'admin' } });
+        // Norte has the version 3 of its photo, and Centro has none
+        jest.spyOn(ZonePhoto, 'findAll').mockResolvedValue([ZonePhoto.build({ zoneId: NORTE, version: 3 })]);
+    });
+
+    // The two zones with their car spots, all free
+    function arrange() {
+        const zonas = [zone(CENTRO, 'Centro', 4), zone(NORTE, 'Norte', 4)];
+        jest.spyOn(Zona, 'findAll').mockResolvedValue(zonas);
+        carsOf(...zonas);
+        jest.spyOn(ParkingSpot, 'findAll').mockResolvedValue([]);
+        jest.spyOn(Reserva, 'findAll').mockResolvedValue([]);
+        return zonas;
+    }
+
+    test.each([
+        ['GET /api/zones', (req) => req.get('/api/zones')],
+        ['GET /api/zones/all', (req) => asAdmin(req.get('/api/zones/all'))],
+    ])('%s sends it, or null, for all the zones with one query after the counts', async (_case, send) => {
+        // Arrange
+        arrange();
+
+        // Act
+        const res = await send(request(app));
+
+        // Assert: out of the transaction of the counts, which it does not change
+        expect(res.status).toBe(200);
+        expect(Object.fromEntries(res.body.zones.map((z) => [z.name, z.photoVersion]))).toEqual({ Centro: null, Norte: 3 });
+        expect(ZonePhoto.findAll).toHaveBeenCalledTimes(1);
+        expect(ZonePhoto.findAll.mock.calls[0][0]).toMatchObject({ where: { zoneId: [CENTRO, NORTE] }, transaction: undefined });
+        expect(ZonePhoto.findAll.mock.invocationCallOrder[0]).toBeGreaterThan(ParkingSpot.findAll.mock.invocationCallOrder[0]);
+    });
+
+    test('GET /api/zones/:id sends it', async () => {
+        // Arrange
+        arrange();
+        jest.spyOn(Zona, 'findByPk').mockResolvedValue(zone(NORTE, 'Norte', 4));
+
+        // Act
+        const res = await request(app).get(`/api/zones/${NORTE}`);
+
+        // Assert
+        expect(res.body.zone.photoVersion).toBe(3);
+        expect(ZonePhoto.findAll.mock.calls[0][0].where.zoneId).toEqual([NORTE]);
+    });
+
+    test('a zone that does not exist answers 404 without asking for its photo', async () => {
+        // Arrange
+        jest.spyOn(Zona, 'findByPk').mockResolvedValue(null);
+
+        // Act
+        const res = await request(app).get(`/api/zones/${NORTE}`);
+
+        // Assert
+        expect(res.status).toBe(404);
+        expect(ZonePhoto.findAll).not.toHaveBeenCalled();
+    });
+
+    test('PATCH /api/zones/:id/toggle sends it, read with the counts before saving', async () => {
+        // Arrange
+        arrange();
+        const norte = zone(NORTE, 'Norte', 4);
+        jest.spyOn(norte, 'update').mockImplementation(async (values) => norte.set(values));
+        jest.spyOn(Zona, 'findByPk').mockResolvedValue(norte);
+
+        // Act
+        const res = await asAdmin(request(app).patch(`/api/zones/${NORTE}/toggle`).send({ isActive: false }));
+
+        // Assert
+        expect(res.body.zone).toMatchObject({ isActive: false, photoVersion: 3 });
+        expectOneMoment(Zona.findByPk, ZonePhoto.findAll, ZoneVehicleType.findAll);
+        expect(ZonePhoto.findAll.mock.invocationCallOrder[0]).toBeLessThan(norte.update.mock.invocationCallOrder[0]);
+    });
+});
+
 describe('The vehicle types of the zones (HU-31)', () => {
     beforeEach(() => {
         // The session of the administrator (auth middleware)
