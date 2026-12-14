@@ -428,11 +428,12 @@ zone depend on the hours asked and are not stored.
   [Spots by time range](#spots-by-time-range-373)), a spot is not free now
   when one of its reservations is in progress, starts in the next 40
   minutes (the 30 of the shortest stay and the 10 between two stays) or
-  ended less than 10 minutes ago. Those reservations are the `Active` ones, the `Pending` ones while
-  their 15 minutes to pay run (#347) and, in the 10 minutes after their
-  exit time, the `Finished` ones; a `Cancelled` or `Expired` one never
-  counts. So a reservation that starts in 39 minutes takes its spot now,
-  paid or not, and one that starts in 41 minutes does not.
+  ended less than 10 minutes ago. Those reservations are the `Active`
+  ones, the `Pending` ones while their 15 minutes to pay run (#347) and,
+  in the 10 minutes after their exit time, the `Finished` ones; a
+  `Cancelled` or `Expired` one never counts. So a reservation that starts
+  in 39 minutes takes its spot now, paid or not, and one that starts in 41
+  minutes does not.
 - `GET /zones` orders the zones by `availableSlots / totalSlots`, the
   largest first, and then by name.
 - The status of a spot only says whether it can be reserved: `Available`
