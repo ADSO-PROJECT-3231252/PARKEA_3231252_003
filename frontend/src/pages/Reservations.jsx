@@ -220,7 +220,7 @@ font-medium transition-colors ${inline ? 'w-full md:w-auto md:px-5' : 'w-full'}`
                 <button
                     type="button"
                     onClick={() => onFinish(reservation)}
-                    aria-label={`Terminar la estadía de la ${which}`}
+                    aria-label={`Terminar estadía de la ${which}`}
                     className={`${base} border-parkea-600 text-parkea-600 hover:bg-parkea-50`}
                 >
                     <Flag className="h-3.5 w-3.5" aria-hidden="true" />
@@ -232,7 +232,7 @@ font-medium transition-colors ${inline ? 'w-full md:w-auto md:px-5' : 'w-full'}`
                 <button
                     type="button"
                     onClick={() => onPay(reservation.id)}
-                    aria-label={`Pagar el saldo de la ${which}`}
+                    aria-label={`Pagar saldo de la ${which}`}
                     className={`${base} border-parkea-600 text-parkea-600 hover:bg-parkea-50`}
                 >
                     <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
@@ -245,7 +245,7 @@ font-medium transition-colors ${inline ? 'w-full md:w-auto md:px-5' : 'w-full'}`
                     type="button"
                     ref={trackExpiringAction}
                     onClick={() => onExtend(reservation, detailRef.current)}
-                    aria-label={`Ampliar la estadía de la ${which}`}
+                    aria-label={`Ampliar estadía de la ${which}`}
                     className={`${base} border-parkea-600 text-parkea-600 hover:bg-parkea-50`}
                 >
                     <ClockPlus className="h-3.5 w-3.5" aria-hidden="true" />

@@ -75,6 +75,7 @@ function FrameReference({ frameSerial }) {
 function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete }) {
     const typeLabel = vehicleTypeLabel(vehicle.vehicleType);
     const isSettingThis = settingDefaultId === vehicle.id;
+    const defaultActionLabel = isSettingThis ? 'Marcando…' : 'Marcar como predeterminado';
     const vehicleDescription = `${vehicle.brand} ${vehicle.model}, ${vehicleIdText(vehicle)}`;
 
     return (
@@ -100,11 +101,11 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
                         type="button"
                         onClick={() => onSetDefault(vehicle.id)}
                         aria-disabled={settingDefaultId !== null || undefined}
-                        aria-label={`Marcar ${vehicleDescription} como vehículo predeterminado`}
+                        aria-label={`${defaultActionLabel}: ${vehicleDescription}`}
                         className="flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3 py-1 text-label font-medium text-neutral-600 transition-colors hover:border-parkea-600 hover:text-parkea-600 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:border-neutral-300 aria-disabled:hover:text-neutral-600"
                     >
                         <Star className="h-3.5 w-3.5 text-neutral-400" aria-hidden="true" />
-                        {isSettingThis ? 'Marcando…' : 'Marcar como predeterminado'}
+                        {defaultActionLabel}
                     </button>
                 )}
             </div>
