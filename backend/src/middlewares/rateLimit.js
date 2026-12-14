@@ -139,6 +139,12 @@ async function conflictsLimiter(req, res, next) {
 // accounts, which counts the sign-ups that are running: at most 30 answers.
 const registerLimiter = [createdAccountsLimiter, conflictsLimiter];
 
+// HU-35: 30 photos of a zone every hour for each account (the route checks
+// the session first). Each one is up to 440 kB that the database writes, and
+// every try counts: the browser makes the photo, so a try that is refused
+// is not a mistake of the person.
+const zonePhotoLimiter = rateLimit({ ...common, keyGenerator: userKey, windowMs: ONE_HOUR, limit: 30 });
+
 // HU-33: 30 requests to register a parking lot every hour for each account
 // (the route checks the session first), from any network. Every try counts,
 // also a name that is taken or a word that is not allowed, which only the API
@@ -152,5 +158,6 @@ module.exports = {
     registerLimiter,
     changePasswordLimiter,
     resetPasswordLimiter,
+    zonePhotoLimiter,
     zoneRequestLimiter,
 };
