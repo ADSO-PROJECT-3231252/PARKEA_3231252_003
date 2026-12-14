@@ -53,6 +53,8 @@ function resultMessage(result, rate, zoneName) {
 // is the one for that moment, and the one the backend is asked to charge).
 // onClose({ stale }): the user kept the stay; stale = reload the screen.
 // onFinished(message): ended; message is the result to show on the screen.
+// fallbackFocusRef: where focus goes on close if "Terminar estadía"
+// has disappeared because the stay finished automatically.
 export default function FinishStayDialog({
     reservation,
     hourlyRate,
