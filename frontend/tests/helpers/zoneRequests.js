@@ -23,4 +23,3 @@ export const request = (fields = {}) => ({
 export const answer = ({ requests = [request()], total = requests.length, pendingCount = 1 } = {}) => ({
     data: { requests, total, page: 1, limit: 20, pendingCount },
 });
-
