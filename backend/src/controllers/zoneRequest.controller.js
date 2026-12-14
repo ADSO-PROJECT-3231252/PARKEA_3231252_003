@@ -1,4 +1,4 @@
-const { ZoneRequest, ZoneRequestVehicleType, ZoneRequestSchedule, Usuario, Rol, Zona, ZoneAdmin, AdminActionLog, sequelize } = require('../models');
+const { ZoneRequest, ZoneRequestVehicleType, ZoneRequestSchedule, ZoneRequestPhoto, ZonePhoto, Usuario, Rol, Zona, ZoneAdmin, AdminActionLog, sequelize } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
 const { validarZona, validarHorario, esNombreRepetido } = require('./zona.controller');
 const { vehicleTypesOf } = require('../utils/zoneVehicleTypes');
@@ -7,6 +7,7 @@ const { normalizeNit } = require('../utils/nitRules');
 const { hasOffensiveWord } = require('../utils/offensiveWords');
 const { crearZonaCompleta, filasHorario } = require('../services/zoneCreation');
 const { safeRollback } = require('../utils/transaction');
+const { photoOf } = require('../utils/photoUpload');
 const mailer = require('../utils/mailer');
 
 // HU-33: the requests to register a parking lot as a zone. A user (or a zone
@@ -18,10 +19,12 @@ const DESCRIPTION_MAX = 500;
 const REASON_MIN = 20;
 const REASON_MAX = 500;
 
-// Every request is sent with its vehicle types and its opening hours
+// Every request is sent with its vehicle types and its opening hours. HU-35:
+// and whether it carries a photo, read without the photo
 const CON_DETALLE = [
     { model: ZoneRequestVehicleType, as: 'vehicleTypes' },
     { model: ZoneRequestSchedule, as: 'schedules' },
+    { model: ZoneRequestPhoto, as: 'photo', attributes: ['requestId'] },
 ];
 
 const NOMBRE_REPETIDO = { code: ErrorCodes.ZONE_NAME_TAKEN, message: 'A zone with this name already exists' };
@@ -111,6 +114,12 @@ async function crearSolicitud(req, res, next) {
     if (error) {
         return res.status(error.status).json(error.body);
     }
+    // HU-35: an optional photo with its small version (app.js reads its body
+    // of up to 700 kB)
+    const foto = photoOf(body, { required: false });
+    if (foto.errors) {
+        return res.status(400).json({ code: ErrorCodes.VALIDATION_ERROR, errors: foto.errors });
+    }
 
     const userId = req.usuario.id;
     const datos = {
@@ -165,6 +174,9 @@ async function crearSolicitud(req, res, next) {
             filasHorario(solicitud.id, body).map(({ zoneId: requestId, ...fila }) => ({ requestId, ...fila })),
             { transaction: t }
         );
+        if (foto.value) {
+            await ZoneRequestPhoto.create({ requestId: solicitud.id, ...foto.value }, { transaction: t });
+        }
         await t.commit();
     } catch (err) {
         await safeRollback(t);
@@ -279,6 +291,20 @@ async function aprobarSolicitud(req, res, next) {
                 tipos: tipos.map((tipo) => ({ vehicleType: tipo.vehicleType, totalSlots: tipo.totalSlots, hourlyRate: tipo.hourlyRate })),
             }, { transaction: t });
             await ZoneAdmin.create({ zoneId: zona.id, userId: usuario.id, addedBy: adminId }, { transaction: t });
+            // HU-35: the photo of the request moves to the zone, as its first
+            // version, uploaded by the account that sent it
+            const foto = await ZoneRequestPhoto.findByPk(id, { transaction: t });
+            if (foto) {
+                await ZonePhoto.create({
+                    zoneId: zona.id,
+                    photo: foto.photo,
+                    thumbnail: foto.thumbnail,
+                    contentType: foto.contentType,
+                    version: 1,
+                    updatedBy: usuario.id,
+                }, { transaction: t });
+                await foto.destroy({ transaction: t });
+            }
 
             // A user becomes a zone administrator; a zone administrator only
             // gets one more zone. Vehicles, reservations and sessions stay.
@@ -338,6 +364,9 @@ async function rechazarSolicitud(req, res, next) {
             }
             ({ solicitud } = bloqueada);
             await solicitud.update({ status: 'Rejected', rejectionReason: reason, reviewedBy: adminId, reviewedAt: new Date() }, { transaction: t });
+            // HU-35: its photo is no longer needed, and it can be the reason
+            // (people or plates can be seen in it), so it is removed
+            await ZoneRequestPhoto.destroy({ where: { requestId: id }, transaction: t });
             await AdminActionLog.create({
                 adminId,
                 targetUserId: solicitud.userId,
