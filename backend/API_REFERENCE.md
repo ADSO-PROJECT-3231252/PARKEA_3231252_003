@@ -502,8 +502,8 @@ twice, also after removing its photo.
 - Only base64, without `data:image/jpeg;base64,`, line breaks or spaces.
 - The type is the one of the first bytes of the file (JPEG: `FF D8 FF`;
   WebP: `RIFF` at byte 0, `WEBP` at byte 8 and a `VP8 `, `VP8L` or `VP8X`
-  chunk after it), never a name or a type that the browser says. A PNG, an HTML page or any other
-  file is refused, also if its name says `.jpg`.
+  chunk after it), never a name or a type that the browser says. A PNG,
+  an HTML page or any other file is refused, also if its name says `.jpg`.
 - At most 400 KB (409 600 bytes) the photo and 40 KB (40 960 bytes) the
   small version. The database checks them too.
 - An error answers 400 `VALIDATION_ERROR`, with each field in `errors`:
