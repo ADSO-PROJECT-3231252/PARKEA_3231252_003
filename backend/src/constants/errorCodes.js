@@ -58,6 +58,8 @@ module.exports = {
     ZONE_NAME_TAKEN: 'ZONE_NAME_TAKEN',
     // HU-32: a zone administrator sent the name, the address or the location
     ZONE_FIELD_LOCKED: 'ZONE_FIELD_LOCKED',
+    // HU-35: the zone or the request has no photo
+    PHOTO_NOT_FOUND: 'PHOTO_NOT_FOUND',
     // HU-33: the requests to register a parking lot
     ZONE_REQUEST_PENDING: 'ZONE_REQUEST_PENDING',
     ZONE_REQUEST_NOT_FOUND: 'ZONE_REQUEST_NOT_FOUND',
