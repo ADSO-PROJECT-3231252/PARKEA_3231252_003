@@ -182,7 +182,7 @@ describe('The errors of the API in the dialog of "Aprobar" (#485)', () => {
         await user.click(within(dialog).getByRole('button', { name: 'Aprobar solicitud' }));
 
         // Assert
-        expect(await within(dialog).findByRole('alert')).toHaveTextContent('Otro administrador ya respondió esta solicitud. Actualiza la lista para ver cómo quedó.');
+        expect(await within(dialog).findByRole('alert')).toHaveTextContent(/^Otro administrador ya respondió esta solicitud\.$/);
         expect(within(dialog).getByRole('button', { name: 'Aprobar solicitud' })).toBeDisabled();
         await waitFor(() => expect(getZoneRequests).toHaveBeenCalledTimes(2));
     });

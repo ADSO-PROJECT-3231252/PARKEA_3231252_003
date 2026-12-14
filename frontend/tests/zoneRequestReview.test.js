@@ -61,7 +61,7 @@ describe('The calls of "Solicitudes" (#485)', () => {
 
 describe('The errors of approving and rejecting (#485)', () => {
     test.each([
-        ['ZONE_REQUEST_ALREADY_REVIEWED', 'Otro administrador ya respondió esta solicitud. Actualiza la lista para ver cómo quedó.'],
+        ['ZONE_REQUEST_ALREADY_REVIEWED', 'Otro administrador ya respondió esta solicitud.'],
         ['ZONE_REQUEST_NOT_FOUND', 'Esta solicitud ya no existe.'],
         ['ZONE_REQUEST_ACCOUNT_DEACTIVATED', 'La cuenta que envió esta solicitud está desactivada. Actívala en "Gestión de usuarios" para aprobarla, o recházala.'],
         ['ZONE_REQUEST_ACCOUNT_IS_ADMIN', 'La cuenta que envió esta solicitud ahora es administrador de PARKEA y no puede administrar una zona. Solo se puede rechazar.'],
