@@ -603,17 +603,22 @@ describe('The brand and the model whole in the list (#465)', () => {
     });
 });
 
-test('the extend button starts its accessible name with its visible label in both layouts (#499)', async () => {
+test.each([
+    ['Ampliar estadía', {}],
+    ['Terminar estadía', { openEnded: true, endTime: null }],
+    ['Pagar saldo', { status: 'Finished', openEnded: true, endTime: at(-5 * MINUTE), openStay: { pendingBalance: 2000 } }],
+])('the accessible name of "%s" starts with the visible label in both layouts (#499)', async (label, values) => {
     // Arrange
-    answer([{ ...paid, startTime: at(-30 * MINUTE) }]);
+    answer([{ ...paid, startTime: at(-30 * MINUTE), ...values }]);
 
     // Act
     renderList();
-    const actions = await screen.findAllByText('Ampliar estadía');
+    const actions = await screen.findAllByText(label, { selector: 'button' });
 
     // Assert
     expect(actions).toHaveLength(2);
-    for (const button of actions) {
-        expect(button).toHaveAccessibleName(`${button.textContent} de la reserva BBBBBBBB en Zona Pagada`);
+    for (const layout of ['tr', 'li']) {
+        const button = actions.find((action) => action.closest(layout));
+        expect(button).toHaveAccessibleName(`${label} de la reserva BBBBBBBB en Zona Pagada`);
     }
 });
