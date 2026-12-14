@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { Zona, ZonePhoto, Usuario, AdminActionLog, sequelize } = require('../models');
+const { Zona, ZonePhoto, ZoneRequest, ZoneRequestPhoto, Usuario, AdminActionLog, sequelize } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
 const { managesZone } = require('../services/zoneAdmins');
 const { photoOf } = require('../utils/photoUpload');
@@ -168,9 +168,35 @@ const verArchivoDeZona = (campo) => async (req, res, next) => {
     }
 };
 
+// GET /api/zone-requests/:id/photo and /photo/thumbnail — the account that
+// sent the request, with a user session. GET /api/admin/zone-requests/:id/photo
+// and /photo/thumbnail — the super admin. A request has its photo only while
+// it is Pending. It is private: it is never kept by the browser, and the web
+// asks for it with the token (axios) and shows it from a blob: address. The
+// request of someone else answers like one without a photo.
+const verArchivoDeSolicitud = (campo, { soloPropia }) => async (req, res, next) => {
+    try {
+        const foto = await ZoneRequestPhoto.findOne({
+            where: { requestId: req.params.id },
+            attributes: ['contentType', campo],
+            include: soloPropia ? [{ model: ZoneRequest, as: 'request', attributes: [], where: { userId: req.usuario.id } }] : [],
+        });
+        if (!foto) {
+            return res.status(404).json({ code: ErrorCodes.PHOTO_NOT_FOUND, message: 'This request has no photo' });
+        }
+        return enviarArchivo(res, foto[campo], foto.contentType, 'no-store');
+    } catch (error) {
+        return next(error);
+    }
+};
+
 module.exports = {
     subirFoto,
     quitarFoto,
     verFoto: verArchivoDeZona('photo'),
     verMiniatura: verArchivoDeZona('thumbnail'),
+    verFotoDeMiSolicitud: verArchivoDeSolicitud('photo', { soloPropia: true }),
+    verMiniaturaDeMiSolicitud: verArchivoDeSolicitud('thumbnail', { soloPropia: true }),
+    verFotoDeSolicitud: verArchivoDeSolicitud('photo', { soloPropia: false }),
+    verMiniaturaDeSolicitud: verArchivoDeSolicitud('thumbnail', { soloPropia: false }),
 };
