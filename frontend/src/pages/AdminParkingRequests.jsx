@@ -151,6 +151,11 @@ export default function AdminParkingRequests() {
     // is not lost with the buttons that change
     const rangeRef = useRef(null);
     const focusRangeAfterLoad = useRef(false);
+    // The heading takes the focus when what had it is gone: the button that
+    // opened a dialog of a request another admin answered meanwhile, or
+    // "Reintentar" when the list comes back empty
+    const headingRef = useRef(null);
+    const focusAfterRetry = useRef(false);
 
     useEffect(() => {
         // A response that arrives after a newer request started is dropped
@@ -185,6 +190,11 @@ export default function AdminParkingRequests() {
         if (!loading && focusRangeAfterLoad.current) {
             focusRangeAfterLoad.current = false;
             rangeRef.current?.focus();
+        }
+        // After "Reintentar": the range when there is a list, else the heading
+        if (!loading && focusAfterRetry.current) {
+            focusAfterRetry.current = false;
+            (rangeRef.current ?? headingRef.current)?.focus();
         }
     }, [loading]);
 
@@ -307,6 +317,7 @@ export default function AdminParkingRequests() {
     };
 
     const handleRetry = () => {
+        focusAfterRetry.current = true;
         startLoading();
         setReloadKey((k) => k + 1);
     };
@@ -320,7 +331,9 @@ export default function AdminParkingRequests() {
 
     return (
         <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
-            <h1 className="text-title font-display uppercase text-neutral-900">Solicitudes de parqueaderos</h1>
+            <h1 ref={headingRef} tabIndex={-1} className="text-title font-display uppercase text-neutral-900 focus:outline-none">
+                Solicitudes de parqueaderos
+            </h1>
             <p className="mt-1 text-body text-neutral-600">
                 {PENDING_LEAD}{' '}
                 {line.count && <strong className="font-semibold text-neutral-900">{line.count}</strong>}
@@ -492,6 +505,7 @@ export default function AdminParkingRequests() {
                 error={reviewError}
                 onConfirm={handleApprove}
                 onCancel={closeReview}
+                fallbackFocusRef={headingRef}
             />
 
             <ConfirmDialog
@@ -506,6 +520,7 @@ export default function AdminParkingRequests() {
                 error={reviewError}
                 onConfirm={handleReject}
                 onCancel={closeReview}
+                fallbackFocusRef={headingRef}
             >
                 <div className="flex flex-col gap-1.5">
                     <label htmlFor="reject-reason" className="text-label text-neutral-900">
