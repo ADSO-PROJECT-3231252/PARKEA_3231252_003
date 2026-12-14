@@ -382,4 +382,57 @@ describe('Creating a zone review (HU-36, #490)', () => {
             expect(createReview).not.toHaveBeenCalled();
         },
     );
+
+        test.each([
+        ['U+200B', '\u200B'],
+        ['U+00AD', '\u00AD'],
+        ['U+2060', '\u2060'],
+        ['U+200C', '\u200C'],
+        ['U+FEFF', '\uFEFF'],
+        ['U+200D', '\u200D'],
+        ['U+0000', '\u0000'],
+        ['U+2800', '\u2800'],
+    ])('rejects offensive comments containing %s', async (_name, char) => {
+        // Arrange
+        const insideWord = {
+            rating: 1,
+            comment: `mie${char}rda`,
+        };
+
+        const betweenWords = {
+            rating: 1,
+            comment: `Hola${char}mierda`,
+        };
+
+        // Act
+        const first = await publish(insideWord);
+        const second = await publish(betweenWords);
+
+        // Assert
+        expect(first.status).toBe(400);
+        expect(first.body.code).toBe('VALIDATION_ERROR');
+        expect(second.status).toBe(400);
+        expect(second.body.code).toBe('VALIDATION_ERROR');
+        expect(createReview).not.toHaveBeenCalled();
+    });
+
+    test('removes control characters before saving a comment', async () => {
+        // Arrange
+        const comment = 'Ho\u0000la';
+
+        // Act
+        const res = await publish({ rating: 5, comment });
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(res.body.review.comment).toBe('Hola');
+        expect(createReview).toHaveBeenCalledWith(
+            expect.objectContaining({
+                comment: 'Hola',
+            }),
+            expect.objectContaining({
+                transaction,
+            }),
+        );
+    });
 });

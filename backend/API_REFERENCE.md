@@ -645,6 +645,12 @@ Approving does, in one transaction: the zone with its vehicle types, spots, open
 | POST | `/my-parking/reviews/:reviewId/reply` | Zone admin | Reply once to a visible review of a managed zone |
 | PATCH | `/admin/reviews/:reviewId/hide` | Admin | Hide a review and record the moderation action in the change log |
 
+Creating, replying to or hiding a review locks the account and reads it
+again inside the transaction (#348). If the account was deactivated
+while the request waited, the API returns 403 `ACCOUNT_DEACTIVATED`.
+If the role changed, it returns 403 `FORBIDDEN_ROLE`. In both cases,
+nothing is saved.
+
 ### POST /reservations/:reservationId/review
 
 Requires a user session. A zone administrator with a user session can review
@@ -662,7 +668,7 @@ Request body:
 | Field | Required | Rules |
 |---|---|---|
 | `rating` | Yes | Integer between 1 and 5 |
-| `comment` | No | Up to 500 characters. Offensive words are rejected (#281) |
+| `comment` | No | Up to 500 characters after trimming. Comments containing only whitespace or invisible characters are stored as `null`. Offensive words are rejected, including those disguised with invisible characters (#281) |
 
 Only the owner of a `Finished` reservation can publish a review.
 A reservation can have only one review, even when two requests arrive
@@ -673,6 +679,9 @@ at the same time. A zone administrator cannot review their own zone.
 | 201 | — | Review created. Returns `review` with `id`, `reservationId`, `zoneId`, `rating` and `comment` |
 | 400 | `VALIDATION_ERROR` | Invalid rating or comment |
 | 401 | `NO_TOKEN` | Authentication is required |
+| 403 | `ACCOUNT_DEACTIVATED` | The account has been deactivated |
+| 403 | `FORBIDDEN_ROLE` | The account does not have a role allowed to publish reviews |
+| 403 | `WRONG_SESSION` | A user session is required |
 | 403 | `REVIEW_OWN_ZONE` | The author manages this zone |
 | 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist or belongs to another user |
 | 409 | `RESERVATION_NOT_FINISHED` | The reservation has not finished |
@@ -724,14 +733,20 @@ Request body:
 }
 ```
 
-The reply is required, accepts up to 500 characters and passes the
-offensive words filter (#281). Each review can receive only one reply.
+The reply is required and accepts up to 500 characters after trimming.
+Offensive words are rejected, including those disguised with invisible
+characters (#281). Each review can receive only one reply.
+
+A reply containing only whitespace or invisible characters returns
+400 `VALIDATION_ERROR` with `reply is required`. The rejected attempt
+does not consume the administrator's only opportunity to reply.
 
 | Status | Code | Description |
 |---|---|---|
 | 200 | — | Reply saved. Returns `review` with `id`, `ownerReply` and `repliedAt` |
 | 400 | `VALIDATION_ERROR` | Missing, invalid or offensive reply |
 | 401 | `NO_TOKEN` | Authentication is required |
+| 403 | `ACCOUNT_DEACTIVATED` | The account has been deactivated |
 | 403 | `FORBIDDEN_ROLE` | The account is not a zone administrator |
 | 403 | `WRONG_SESSION` | An administrator session is required |
 | 404 | `REVIEW_NOT_FOUND` | The review does not exist, is hidden or belongs to an unmanaged zone |
@@ -755,6 +770,7 @@ entry fails, the review remains visible.
 |---|---|---|
 | 200 | — | Review hidden. Returns `review` with `id`, `isHidden` and `hiddenAt` |
 | 401 | `NO_TOKEN` | Authentication is required |
+| 403 | `ACCOUNT_DEACTIVATED` | The account has been deactivated |
 | 403 | `FORBIDDEN_ROLE` | Only the super administrator can hide reviews |
 | 403 | `WRONG_SESSION` | An administrator session is required |
 | 404 | `REVIEW_NOT_FOUND` | The review does not exist |

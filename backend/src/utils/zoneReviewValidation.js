@@ -4,15 +4,20 @@ const { hasOffensiveWord } = require('./offensiveWords');
 
 const MAX_LENGTH = 500;
 
-// HU-36: whitespace, invisible characters and control characters alone
-// do not make a visible comment or reply. Keep compound emojis intact.
+// HU-36: remove control characters except tabs and line breaks.
+// Invisible characters alone do not make a visible comment or reply.
+// Keep compound emojis intact.
 function normalizeReviewText(value) {
     if (value == null) return null;
     if (typeof value !== 'string') return value;
 
-    const text = value.trim();
+    const text = value
+        .replace(/\p{Cc}/gu, (char) =>
+            ['\t', '\n', '\r'].includes(char) ? char : '',
+        )
+        .trim();
 
-    return /^[\s\p{Default_Ignorable_Code_Point}\p{Cc}]*$/u.test(text)
+    return /^[\s\p{Default_Ignorable_Code_Point}\p{Cc}\u2800]*$/u.test(text)
         ? null
         : text;
 }
@@ -42,7 +47,18 @@ function validateText(value, field, required) {
         };
     }
 
-    if (hasOffensiveWord(text)) {
+    // Check all three forms because invisible characters can split
+    // a forbidden word or separate it from another word.
+    const compact = text.replace(
+        /[\p{Default_Ignorable_Code_Point}\u2800]/gu,
+        '',
+    );
+
+    if (
+        hasOffensiveWord(value) ||
+        hasOffensiveWord(text) ||
+        hasOffensiveWord(compact)
+    ) {
         return {
             path: field,
             msg: `${field} contains a word that is not allowed`,

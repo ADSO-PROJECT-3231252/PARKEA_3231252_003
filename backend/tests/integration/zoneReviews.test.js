@@ -506,4 +506,108 @@ describe('Zone reviews with MySQL (HU-36, #490)', () => {
         expect(duplicate.status).toBe(409);
         expect(duplicate.body.code).toBe('REVIEW_ALREADY_EXISTS');
     });
+
+        test('rejects offensive words with invisible characters in comments and replies', async () => {
+        // Arrange
+        const account = await createUser();
+        const zone = await createZone(2);
+        const owner = await createZoneAdmin(zone);
+        const stay = await createStay(account, zone);
+
+        const characters = [
+            '\u200B',
+            '\u00AD',
+            '\u2060',
+            '\u200C',
+            '\uFEFF',
+            '\u200D',
+            '\u0000',
+            '\u2800',
+        ];
+
+        // Act and assert: invalid comments must not create a review.
+        for (const char of characters) {
+            for (const text of [`mie${char}rda`, `Hola${char}mierda`]) {
+                const rejected = await publish(account.token, stay.id, 5, text);
+
+                expect(rejected.status).toBe(400);
+                expect(rejected.body.code).toBe('VALIDATION_ERROR');
+            }
+        }
+
+        expect(await ZoneReview.count({
+            where: { reservationId: stay.id },
+        })).toBe(0);
+
+        const created = await publish(account.token, stay.id, 5, 'Ho\u0000la');
+
+        expect(created.status).toBe(201);
+
+        const reviewId = created.body.review.id;
+
+        // Invalid replies must leave the review unanswered.
+        for (const char of characters) {
+            for (const text of [`mie${char}rda`, `Hola${char}mierda`]) {
+                const rejected = await reply(owner.token, reviewId, text);
+
+                expect(rejected.status).toBe(400);
+                expect(rejected.body.code).toBe('VALIDATION_ERROR');
+            }
+        }
+
+        const before = await ZoneReview.findByPk(reviewId);
+
+        expect(before.comment).toBe('Hola');
+        expect(before.ownerReply).toBeNull();
+        expect(before.repliedAt).toBeNull();
+
+        const valid = await reply(owner.token, reviewId, 'Ho\u0000la');
+
+        expect(valid.status).toBe(200);
+
+        const saved = await ZoneReview.findByPk(reviewId);
+
+        expect(saved.ownerReply).toBe('Hola');
+        expect(saved.repliedAt).toBeInstanceOf(Date);
+    });
+
+    test('blank Braille does not consume the only administrator reply', async () => {
+        // Arrange
+        const account = await createUser();
+        const zone = await createZone(2);
+        const owner = await createZoneAdmin(zone);
+        const stay = await createStay(account, zone);
+        const created = await publish(account.token, stay.id, 5, '\u2800');
+
+        expect(created.status).toBe(201);
+
+        const reviewId = created.body.review.id;
+
+        // Act
+        const invisible = await reply(owner.token, reviewId, '\u2800');
+
+        // Assert
+        expect(invisible.status).toBe(400);
+        expect(invisible.body.code).toBe('VALIDATION_ERROR');
+        expect(invisible.body.errors).toContainEqual({
+            path: 'reply',
+            msg: 'reply is required',
+        });
+
+        const before = await ZoneReview.findByPk(reviewId);
+
+        expect(before.comment).toBeNull();
+        expect(before.ownerReply).toBeNull();
+        expect(before.repliedAt).toBeNull();
+
+        // A valid reply is still allowed after the rejected attempt.
+        const valid = await reply(owner.token, reviewId, 'Gracias');
+
+        expect(valid.status).toBe(200);
+
+        const after = await ZoneReview.findByPk(reviewId);
+
+        expect(after.ownerReply).toBe('Gracias');
+        expect(after.repliedAt).toBeInstanceOf(Date);
+    });
 });

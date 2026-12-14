@@ -401,4 +401,98 @@ describe('Zone administrator replies to reviews (HU-36, #490)', () => {
         );
         expect(updateReview).not.toHaveBeenCalled();
     });
+
+        test.each([
+        ['U+200B', '\u200B'],
+        ['U+00AD', '\u00AD'],
+        ['U+2060', '\u2060'],
+        ['U+200C', '\u200C'],
+        ['U+FEFF', '\uFEFF'],
+        ['U+200D', '\u200D'],
+        ['U+0000', '\u0000'],
+        ['U+2800', '\u2800'],
+    ])('rejects offensive replies containing %s', async (_name, char) => {
+        // Arrange
+        const insideWord = {
+            reply: `mie${char}rda`,
+        };
+
+        const betweenWords = {
+            reply: `Hola${char}mierda`,
+        };
+
+        // Act
+        const first = await reply(insideWord);
+        const second = await reply(betweenWords);
+
+        // Assert
+        expect(first.status).toBe(400);
+        expect(first.body.code).toBe('VALIDATION_ERROR');
+        expect(second.status).toBe(400);
+        expect(second.body.code).toBe('VALIDATION_ERROR');
+        expect(updateReview).not.toHaveBeenCalled();
+    });
+
+    test('removes control characters before saving a reply', async () => {
+        // Arrange
+        const text = 'Ho\u0000la';
+
+        // Act
+        const res = await reply({ reply: text });
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.review.ownerReply).toBe('Hola');
+        expect(updateReview).toHaveBeenCalledWith({
+            ownerReply: 'Hola',
+            repliedAt: expect.any(Date),
+        }, { transaction });
+    });
+
+    test('rejects a reply containing only a blank Braille character', async () => {
+        // Arrange
+        const body = { reply: '\u2800' };
+
+        // Act
+        const res = await reply(body);
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('VALIDATION_ERROR');
+        expect(updateReview).not.toHaveBeenCalled();
+    });
+
+    test('rejects an administrator whose role changed after authentication', async () => {
+        // Arrange
+        findUser.mockResolvedValueOnce({
+            id: ADMIN_ID,
+            isActive: true,
+            passwordVersion: 0,
+            termsVersion: TERMS_VERSION,
+            roleId: 2,
+            role: { name: 'zone_admin' },
+        });
+
+        findUser.mockResolvedValueOnce({
+            id: ADMIN_ID,
+            isActive: true,
+            roleId: 1,
+        });
+
+        // Act
+        const res = await reply({ reply: 'Thank you' });
+
+        // Assert
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('FORBIDDEN_ROLE');
+        expect(findUser).toHaveBeenNthCalledWith(
+            2,
+            ADMIN_ID,
+            expect.objectContaining({
+                transaction,
+                lock: transaction.LOCK.UPDATE,
+            }),
+        );
+        expect(updateReview).not.toHaveBeenCalled();
+    });
 });
