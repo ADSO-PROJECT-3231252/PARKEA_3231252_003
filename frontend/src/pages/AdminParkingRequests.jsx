@@ -69,7 +69,8 @@ function RequestCard({ request, open, onToggle, onApprove, onReject }) {
                     <p className="break-words text-caption text-neutral-600">
                         Enviada por <span className="font-medium text-neutral-800">{request.user?.fullName}</span>
                         {' · '}
-                        <span className="font-mono tabular-nums">{colombiaDateTime(request.created_at)}</span>
+                        {/* The same letter as "Aprobada el …" under it (#526) */}
+                        <span className="tabular-nums">{colombiaDateTime(request.created_at)}</span>
                     </p>
                     {reviewed && <p className="text-caption text-neutral-600">{reviewed}</p>}
                 </div>

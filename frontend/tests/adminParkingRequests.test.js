@@ -103,6 +103,10 @@ describe('The list of "Solicitudes" (#485)', () => {
         expect(within(card).getByRole('heading', { level: 2, name: 'Parqueadero La Pradera' })).toBeInTheDocument();
         expect(within(card).getByText('Calle 26 # 12-40, Dosquebradas')).toBeInTheDocument();
         expect(read(within(card).getByText(/^Enviada por/).textContent)).toBe('Enviada por Carlos Mejía · 12 de dic de 2026, 09:30 p. m.');
+        // #526: in the same letter as the date of review, not in mono
+        const date = within(card).getByText(/^12 de dic de 2026/);
+        expect(date).toHaveClass('tabular-nums');
+        expect(date).not.toHaveClass('font-mono');
     });
 
     test('the status is the badge of "Mi solicitud", with its icon', async () => {
