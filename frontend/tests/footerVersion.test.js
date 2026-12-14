@@ -59,6 +59,15 @@ describe('The release in the footer (#508)', () => {
         const copyright = screen.getByText(/^PARKEA ©/);
         expect(within(copyright).getByText('·')).toHaveAttribute('aria-hidden', 'true');
     });
+
+    test('below 360 px the sides of the footer are narrower, so a release such as v0.5.1 fits with a bigger text', () => {
+        // Act
+        renderFooter(null);
+
+        // Assert: jsdom does not lay out the page, so the rule is checked by its classes
+        const box = screen.getByText(/^PARKEA ©/).closest('p').parentElement;
+        expect(box).toHaveClass('px-4', 'max-[360px]:px-2', 'sm:px-6');
+    });
 });
 
 describe('releaseName (#508)', () => {
