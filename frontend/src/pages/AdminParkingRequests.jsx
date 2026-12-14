@@ -540,6 +540,8 @@ export default function AdminParkingRequests() {
                         id="reject-reason"
                         rows={4}
                         required
+                        // #526: the request already left with this reason
+                        readOnly={confirming || answerBlocked}
                         value={reason}
                         onChange={(e) => changeReason(e.target.value)}
                         aria-invalid={Boolean(reasonError) || undefined}

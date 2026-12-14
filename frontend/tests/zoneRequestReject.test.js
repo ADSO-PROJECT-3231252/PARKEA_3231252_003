@@ -162,6 +162,23 @@ describe('"Rechazar" (#485)', () => {
         expect(within(card).queryByRole('button', { name: 'Rechazar' })).not.toBeInTheDocument();
     });
 
+    test('while the rejection is being sent the reason cannot change (#526)', async () => {
+        // Arrange: the API has not answered yet
+        rejectZoneRequest.mockReturnValue(new Promise(() => {}));
+        const { user, dialog, field } = await openRejection();
+        await user.click(field);
+        await user.paste(REASON);
+
+        // Act
+        await confirm(user, dialog);
+        await user.type(field, ' Y algo más.');
+
+        // Assert
+        expect(rejectZoneRequest).toHaveBeenCalledWith(1, REASON);
+        expect(field).toHaveAttribute('readonly');
+        expect(field).toHaveValue(REASON);
+    });
+
     test('"Cancelar" rejects nothing, and the dialog opens again empty', async () => {
         // Arrange
         const { user, dialog, field } = await openRejection();
@@ -191,6 +208,7 @@ describe('The errors of the API in the dialog of "Rechazar" (#485)', () => {
         // Assert
         expect(await within(dialog).findByRole('alert')).toHaveTextContent(/^Otro administrador ya respondió esta solicitud\.$/);
         expect(within(dialog).getByRole('button', { name: 'Rechazar solicitud' })).toBeDisabled();
+        expect(field).toHaveAttribute('readonly');
         await waitFor(() => expect(getZoneRequests).toHaveBeenCalledTimes(2));
     });
 
