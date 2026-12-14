@@ -2,6 +2,7 @@ const router = require('express').Router();
 const { verificarToken, verificarRol, verificarTipoSesion } = require('../middlewares/auth.middleware');
 const { validarCambiarRol, validarCambiarEstado } = require('../middlewares/admin.validator');
 const adminController = require('../controllers/admin.controller');
+const { verFotoDeSolicitud, verMiniaturaDeSolicitud } = require('../controllers/zonePhoto.controller');
 const zoneRequestController = require('../controllers/zoneRequest.controller');
 
 // #481: with an administrator session
@@ -21,6 +22,9 @@ router.patch('/users/:id/status', validarCambiarEstado, adminController.cambiarE
 
 // HU-33: the requests to register a parking lot
 router.get('/zone-requests', zoneRequestController.listarSolicitudes);
+// HU-35: the photo of a Pending request
+router.get('/zone-requests/:id/photo', verFotoDeSolicitud);
+router.get('/zone-requests/:id/photo/thumbnail', verMiniaturaDeSolicitud);
 router.post('/zone-requests/:id/approve', zoneRequestController.aprobarSolicitud);
 router.post('/zone-requests/:id/reject', zoneRequestController.rechazarSolicitud);
 
