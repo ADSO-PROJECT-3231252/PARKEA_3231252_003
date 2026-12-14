@@ -176,6 +176,29 @@ describe('"Cambiar rol" with the three roles (#485)', () => {
         expect(changeUserRole.mock.calls.map(([, role]) => role)).toEqual(['user', 'user', 'admin']);
     });
 
+    test('after that error, closing the dialog and opening another action works as usual (#526)', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        changeUserRole.mockRejectedValueOnce({ response: { status: 400, data: { code: 'ZONE_ADMIN_ONLY_TO_USER' } } });
+        changeUserRole.mockResolvedValue({ data: {} });
+        renderScreen();
+        let dialog = await openRoleDialog(user, 'Laura Gómez');
+        await user.click(within(dialog).getByRole('button', { name: 'Confirmar cambio' }));
+        await within(dialog).findByRole('alert');
+        await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+
+        // Act
+        dialog = await openRoleDialog(user, 'Ana Ruiz');
+
+        // Assert
+        const confirmButton = within(dialog).getByRole('button', { name: 'Confirmar cambio' });
+        expect(confirmButton).toBeEnabled();
+        expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+        await user.click(confirmButton);
+        expect(changeUserRole).toHaveBeenLastCalledWith('user-1', 'user');
+        expect(await screen.findByText('Se actualizó el rol de Ana Ruiz a Usuario.')).toBeInTheDocument();
+    });
+
     test('an old list: the account became a zone administrator, so the message stays in the dialog and the list is read again', async () => {
         // Arrange: the table still says "Usuario"
         const user = userEvent.setup();
@@ -194,6 +217,11 @@ describe('"Cambiar rol" with the three roles (#485)', () => {
             'Esta cuenta ahora es administrador de zona, así que solo puede pasar a Usuario. Ya actualizamos la lista con su rol actual.',
         );
         expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+        // #526: the same change would fail again, so it cannot be sent twice
+        const confirmButton = within(dialog).getByRole('button', { name: 'Confirmar cambio' });
+        expect(confirmButton).toBeDisabled();
+        await user.click(confirmButton);
+        expect(changeUserRole).toHaveBeenCalledTimes(1);
         await waitFor(() => expect(getUsers).toHaveBeenCalledTimes(2));
         await waitFor(() => expect(getUserLogs).toHaveBeenCalledTimes(2));
         expect(within(await rowOf('Laura Gómez')).getByText('Administrador de zona', { selector: 'span' })).toBeInTheDocument();

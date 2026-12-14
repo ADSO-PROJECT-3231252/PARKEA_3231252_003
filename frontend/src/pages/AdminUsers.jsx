@@ -174,6 +174,9 @@ export default function AdminUsers() {
     const [pendingAction, setPendingAction] = useState(null);
     const [confirming, setConfirming] = useState(false);
     const [actionError, setActionError] = useState('');
+    // #485: after ZONE_ADMIN_ONLY_TO_USER the same change would fail again, so
+    // "Confirmar cambio" is turned off until another action is opened
+    const [actionBlocked, setActionBlocked] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
 
     useEffect(() => {
@@ -326,18 +329,20 @@ export default function AdminUsers() {
 
     const openAction = (type, u) => {
         setActionError('');
+        setActionBlocked(false);
         setPendingAction({ type, user: u });
     };
 
     const closeAction = useCallback(() => {
         setPendingAction(null);
         setActionError('');
+        setActionBlocked(false);
     }, []);
 
     const closeLogDetails = useCallback(() => setSelectedLog(null), []);
 
     const handleConfirmAction = async () => {
-        if (!pendingAction) return;
+        if (!pendingAction || actionBlocked) return;
         const { type, user: target } = pendingAction;
         setConfirming(true);
         setActionError('');
@@ -366,6 +371,7 @@ export default function AdminUsers() {
             // meanwhile). There is no button to read it again, so the screen
             // does it, and the message stays in the dialog.
             if (code === 'ZONE_ADMIN_ONLY_TO_USER') {
+                setActionBlocked(true);
                 setReloadKey((k) => k + 1);
                 setLogsReloadKey((k) => k + 1);
             }
@@ -837,6 +843,7 @@ export default function AdminUsers() {
                 confirmLabel="Confirmar cambio"
                 cancelLabel="Cancelar"
                 confirming={confirming}
+                confirmDisabled={actionBlocked}
                 error={actionError}
                 onConfirm={handleConfirmAction}
                 onCancel={closeAction}
