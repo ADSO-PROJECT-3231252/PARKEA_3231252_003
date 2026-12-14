@@ -4,7 +4,7 @@ const { Op } = require('sequelize');
 
 // The database is replaced by spies on the models (tests/setup.js: the tests
 // never reach MySQL)
-const { Usuario, Zona, ZoneSchedule, ZoneVehicleType, ParkingSpot, Reserva, sequelize } = require('../src/models');
+const { Usuario, Zona, ZoneSchedule, ZoneVehicleType, ZonePhoto, ParkingSpot, Reserva, sequelize } = require('../src/models');
 const app = require('../src/app');
 const { TERMS_VERSION } = require('../src/constants/terms');
 
@@ -47,6 +47,8 @@ const carsOf = (...zones) => vehicleTypes(...zones.map((z) => [z.id, 'car', carS
 
 beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
+    // HU-35: the zones have no photo (services/zonePhotos.js)
+    jest.spyOn(ZonePhoto, 'findAll').mockResolvedValue([]);
     // A managed transaction: it runs the function with its transaction
     jest.spyOn(sequelize, 'transaction').mockImplementation(async (work) => work(TRANSACTION));
 });
