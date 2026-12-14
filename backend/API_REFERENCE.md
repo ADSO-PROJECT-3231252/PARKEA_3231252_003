@@ -29,10 +29,11 @@ answers 404 `ZONE_NOT_FOUND`, like a zone that does not exist. A zone admin
 gets 403 `FORBIDDEN_ROLE` on every `/admin/*` route and on `POST /zones`. The
 vehicles, reservations and payments belong to users: an administrator gets
 403 `FORBIDDEN_ROLE` there (#316). The role is read from the database on
-every request, not from the token. Creating a reservation and paying it read
-the account again after locking it (#348): if an administrator deactivated it
-or changed its role while the request waited, it answers 403
-`ACCOUNT_DEACTIVATED` or `FORBIDDEN_ROLE` and saves nothing.
+every request, not from the token. Creating or paying a reservation (#348)
+and creating, replying to or hiding a zone review (#490) read the account
+again after locking it. If an administrator deactivated the account while
+the request waited, the API returns 403 `ACCOUNT_DEACTIVATED`. If the role
+changed, it returns 403 `FORBIDDEN_ROLE`. In both cases, nothing is saved.
 
 An account that has not accepted the current version of the terms and the
 personal data policy (#376, Ley 1581 de 2012) answers 403
@@ -205,7 +206,7 @@ Volkswagen when "VW" is typed. Two of the brands of the answer:
 
 | Field | Type | Description |
 |---|---|---|
-| `averageRating` | Number or null | Average rating of visible reviews. Returns `null` when there are no visible reviews |
+| `averageRating` | Number or null | Average rating of visible reviews, with up to four decimal places. The frontend handles display rounding. Returns `null` when there are no visible reviews |
 | `reviewCount` | Number | Number of visible reviews. Returns `0` when there are none |
 
 Both values are calculated in a single grouped query for all requested zones.
@@ -646,6 +647,31 @@ entry fails, the review remains visible.
 | PATCH | `/reservations/:id/cancel` | User (owner) | Cancel a reservation (HU-16). A `Pending` one (not paid) while its 15 minutes to pay last, even after its start time (#316); once they end it answers 400 `RESERVATION_EXPIRED` and changes nothing, like the payment, even if the job has not marked it `Expired` yet (#347). An `Expired` one answers the same. An `Active` one (paid) only before its start time, otherwise 409 `RESERVATION_ALREADY_STARTED` (#316). A `Cancelled` or `Finished` one answers 409 `RESERVATION_NOT_CANCELLABLE`. What was paid is marked Refunded, extensions included |
 | PATCH | `/reservations/:id/finish` | User (owner) | Finish an open stay when the user leaves (HU-27). Charges every started hour, subtracts what was paid and creates a pending balance if something is still owed. Optional `expectedHours` (the hours shown to the user): if another hour started meanwhile it answers 409 `STAY_AMOUNT_CHANGED` with the new amount |
 | PATCH | `/reservations/:id/extend` | User (owner) | Extend a paid stay that has not ended (HU-28). `{ fromEndTime, newEndTime, paymentMethod, cardLastFour }` pays the added time now; `{ fromEndTime, openEnded: true }` turns it into an open stay, paid when it ends. Never more than 24 hours from the entry, nor past the closing time of the zone (HU-29). If the exit time changed in another tab it answers 409 `RESERVATION_CHANGED`. A stay never changes spot: if another reservation holds it in the added time, it answers 409 `SPOT_RESERVED_LATER` with `freeUntil` (#373) |
+
+### Reservation review status (HU-36)
+
+Both `GET /reservations` and `GET /reservations/:id` include the boolean
+field `hasReview` in each reservation.
+
+| Field | Type | Description |
+|---|---|---|
+| `hasReview` | Boolean | `true` when the reservation already has a review, including a hidden one. Otherwise `false` |
+
+The frontend shows "Calificar" only when the reservation has status
+`Finished` and `hasReview` is `false` (#491).
+
+Hiding a review does not allow the user to publish another one for the
+same reservation. The API only reads the review identifier and does not
+include the review itself in these responses.
+
+Example:
+
+```json
+{
+    "status": "Finished",
+    "hasReview": false
+}
+```
 
 ### Reservations and vehicle types (HU-31)
 

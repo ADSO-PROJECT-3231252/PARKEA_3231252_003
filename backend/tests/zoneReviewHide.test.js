@@ -256,4 +256,39 @@ describe('Hiding zone reviews (HU-36, #490)', () => {
         expect(updateReview).not.toHaveBeenCalled();
         expect(createLog).not.toHaveBeenCalled();
     });
+
+        test('rejects an administrator whose role changed after authentication', async () => {
+        // Arrange
+        findUser.mockResolvedValueOnce({
+            id: ADMIN_ID,
+            isActive: true,
+            passwordVersion: 0,
+            termsVersion: TERMS_VERSION,
+            roleId: 1,
+            role: { name: 'admin' },
+        });
+
+        findUser.mockResolvedValueOnce({
+            id: ADMIN_ID,
+            isActive: true,
+            roleId: 2,
+        });
+
+        // Act
+        const res = await hide();
+
+        // Assert
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('FORBIDDEN_ROLE');
+        expect(findUser).toHaveBeenNthCalledWith(
+            2,
+            ADMIN_ID,
+            expect.objectContaining({
+                transaction,
+                lock: transaction.LOCK.UPDATE,
+            }),
+        );
+        expect(updateReview).not.toHaveBeenCalled();
+        expect(createLog).not.toHaveBeenCalled();
+    });
 });

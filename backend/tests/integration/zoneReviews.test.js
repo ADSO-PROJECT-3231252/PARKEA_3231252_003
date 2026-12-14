@@ -335,4 +335,175 @@ describe('Zone reviews with MySQL (HU-36, #490)', () => {
         expect(saved.hiddenBy).toBeNull();
         expect(saved.hiddenAt).toBeNull();
     });
+
+        test('stores an invisible comment as null in MySQL', async () => {
+        // Arrange
+        const account = await createUser();
+        const zone = await createZone(2);
+        const stay = await createStay(account, zone);
+
+        // Act
+        const res = await publish(
+            account.token,
+            stay.id,
+            5,
+            ' \u200B\u200D\u0000 ',
+        );
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(res.body.review.comment).toBeNull();
+
+        const saved = await ZoneReview.findByPk(res.body.review.id);
+
+        expect(saved.comment).toBeNull();
+    });
+
+    test('an invisible reply does not consume the only administrator reply', async () => {
+        // Arrange
+        const account = await createUser();
+        const zone = await createZone(2);
+        const owner = await createZoneAdmin(zone);
+        const stay = await createStay(account, zone);
+        const created = await publish(account.token, stay.id, 5);
+
+        expect(created.status).toBe(201);
+
+        const reviewId = created.body.review.id;
+
+        // Act
+        const invisible = await reply(owner.token, reviewId, '\u200B');
+
+        // Assert
+        expect(invisible.status).toBe(400);
+        expect(invisible.body.code).toBe('VALIDATION_ERROR');
+
+        const before = await ZoneReview.findByPk(reviewId);
+
+        expect(before.ownerReply).toBeNull();
+        expect(before.repliedAt).toBeNull();
+
+        // A valid reply is still allowed after the rejected attempt.
+        const valid = await reply(owner.token, reviewId, 'Gracias');
+
+        expect(valid.status).toBe(200);
+
+        const after = await ZoneReview.findByPk(reviewId);
+
+        expect(after.ownerReply).toBe('Gracias');
+        expect(after.repliedAt).toBeInstanceOf(Date);
+    });
+
+    test('preserves compound emojis in comments and replies', async () => {
+        // Arrange
+        const account = await createUser();
+        const zone = await createZone(2);
+        const owner = await createZoneAdmin(zone);
+        const stay = await createStay(account, zone);
+        const comment = 'Excellent service 👨‍👩‍👧‍👦';
+        const answer = 'Thank you 👩‍💻';
+
+        // Act
+        const created = await publish(account.token, stay.id, 5, comment);
+
+        expect(created.status).toBe(201);
+
+        const reviewId = created.body.review.id;
+        const answered = await reply(owner.token, reviewId, answer);
+
+        // Assert
+        expect(answered.status).toBe(200);
+
+        const saved = await ZoneReview.findByPk(reviewId);
+
+        expect(saved.comment).toBe(comment);
+        expect(saved.ownerReply).toBe(answer);
+    });
+
+    test('returns an average rating with four decimal places in both zone endpoints', async () => {
+        // Arrange
+        const zone = await createZone(2);
+        const ratings = [5, 4, 4];
+
+        for (const [index, rating] of ratings.entries()) {
+            const account = await createUser();
+            const stay = await createStay(account, zone, 'Finished', index * 180);
+            const created = await publish(account.token, stay.id, rating);
+
+            expect(created.status).toBe(201);
+        }
+
+        // Act
+        const list = await request(app).get('/api/zones');
+        const detail = await zoneDetails(zone.id);
+
+        // Assert
+        expect(list.status).toBe(200);
+        expect(detail.status).toBe(200);
+
+        const listedZone = list.body.zones.find((item) => item.id === zone.id);
+
+        expect(listedZone).toBeDefined();
+        expect(listedZone.averageRating).toBe(4.3333);
+        expect(listedZone.reviewCount).toBe(3);
+
+        expect(detail.body.zone.averageRating).toBe(4.3333);
+        expect(detail.body.zone.reviewCount).toBe(3);
+    });
+
+        test('keeps hasReview true in history and detail after moderation', async () => {
+        // Arrange
+        const account = await createUser();
+        const zone = await createZone(2);
+        const stay = await createStay(account, zone);
+        const admin = await adminToken();
+
+        const checkReviewState = async (expected) => {
+            const detail = await request(app)
+                .get(`/api/reservations/${stay.id}`)
+                .set(bearer(account.token));
+
+            const history = await request(app)
+                .get('/api/reservations')
+                .set(bearer(account.token));
+
+            expect(detail.status).toBe(200);
+            expect(history.status).toBe(200);
+
+            const listed = history.body.reservations.find(
+                (item) => item.id === stay.id,
+            );
+
+            expect(listed).toBeDefined();
+            expect(detail.body.reservation.hasReview).toBe(expected);
+            expect(listed.hasReview).toBe(expected);
+            expect(detail.body.reservation).not.toHaveProperty('review');
+            expect(listed).not.toHaveProperty('review');
+            expect(history.body.pagination.total).toBe(1);
+        };
+
+        // A finished reservation can still receive its first review.
+        await checkReviewState(false);
+
+        // Act: publish the review.
+        const created = await publish(account.token, stay.id, 5);
+
+        expect(created.status).toBe(201);
+
+        // Assert: a visible review prevents another submission.
+        await checkReviewState(true);
+
+        // Act: hide the existing review.
+        const hidden = await hide(admin, created.body.review.id);
+
+        expect(hidden.status).toBe(200);
+
+        // Assert: moderation does not allow another review.
+        await checkReviewState(true);
+
+        const duplicate = await publish(account.token, stay.id, 4);
+
+        expect(duplicate.status).toBe(409);
+        expect(duplicate.body.code).toBe('REVIEW_ALREADY_EXISTS');
+    });
 });

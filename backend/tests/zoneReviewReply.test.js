@@ -284,4 +284,121 @@ describe('Zone administrator replies to reviews (HU-36, #490)', () => {
         expect(res.body.code).toBe('VALIDATION_ERROR');
         expect(updateReview).not.toHaveBeenCalled();
     });
+
+        test('trims the administrator reply before saving it', async () => {
+        // Arrange
+        const body = { reply: '   Thank you   ' };
+
+        // Act
+        const res = await reply(body);
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.review.ownerReply).toBe('Thank you');
+        expect(updateReview).toHaveBeenCalledWith({
+            ownerReply: 'Thank you',
+            repliedAt: expect.any(Date),
+        }, { transaction });
+    });
+
+    test.each([
+        ['zero-width space', '\u200B'],
+        ['zero-width joiner', '\u200D'],
+        ['control characters', '\u0000'],
+        ['mixed invisible characters', ' \u200B\u200D\u0000 '],
+    ])('rejects a reply containing only %s', async (name, value) => {
+        // Arrange
+        const body = { reply: value };
+
+        // Act
+        const res = await reply(body);
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('VALIDATION_ERROR');
+        expect(updateReview).not.toHaveBeenCalled();
+    });
+
+    test('checks the 500 character limit after trimming the reply', async () => {
+        // Arrange
+        const text = 'a'.repeat(500);
+
+        // Act
+        const res = await reply({ reply: `   ${text}   ` });
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.review.ownerReply).toBe(text);
+    });
+
+    test('accepts a reply with 500 emojis', async () => {
+        // Arrange
+        const text = '😀'.repeat(500);
+
+        // Act
+        const res = await reply({ reply: text });
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.review.ownerReply).toBe(text);
+    });
+
+    test('rejects a reply with 501 emojis', async () => {
+        // Arrange
+        const text = '😀'.repeat(501);
+
+        // Act
+        const res = await reply({ reply: text });
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('VALIDATION_ERROR');
+        expect(updateReview).not.toHaveBeenCalled();
+    });
+
+    test('preserves compound emojis in administrator replies', async () => {
+        // Arrange
+        const text = 'Thank you 👨‍👩‍👧‍👦';
+
+        // Act
+        const res = await reply({ reply: text });
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.review.ownerReply).toBe(text);
+    });
+
+    test('rejects an administrator deactivated after authentication', async () => {
+        // Arrange
+        findUser.mockResolvedValueOnce({
+            id: ADMIN_ID,
+            isActive: true,
+            passwordVersion: 0,
+            termsVersion: TERMS_VERSION,
+            roleId: 2,
+            role: { name: 'zone_admin' },
+        });
+
+        findUser.mockResolvedValueOnce({
+            id: ADMIN_ID,
+            isActive: false,
+            roleId: 2,
+        });
+
+        // Act
+        const res = await reply({ reply: 'Thank you' });
+
+        // Assert
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('ACCOUNT_DEACTIVATED');
+        expect(findUser).toHaveBeenNthCalledWith(
+            2,
+            ADMIN_ID,
+            expect.objectContaining({
+                transaction,
+                lock: transaction.LOCK.UPDATE,
+            }),
+        );
+        expect(updateReview).not.toHaveBeenCalled();
+    });
 });

@@ -4,30 +4,45 @@ const { hasOffensiveWord } = require('./offensiveWords');
 
 const MAX_LENGTH = 500;
 
+// HU-36: whitespace, invisible characters and control characters alone
+// do not make a visible comment or reply. Keep compound emojis intact.
+function normalizeReviewText(value) {
+    if (value == null) return null;
+    if (typeof value !== 'string') return value;
+
+    const text = value.trim();
+
+    return /^[\s\p{Default_Ignorable_Code_Point}\p{Cc}]*$/u.test(text)
+        ? null
+        : text;
+}
+
 // HU-36: comments and administrator replies share the same
 // length limit and offensive word filter.
 function validateText(value, field, required) {
-    if (value == null || (typeof value === 'string' && value.trim() === '')) {
+    const text = normalizeReviewText(value);
+
+    if (text === null) {
         return required
             ? { path: field, msg: `${field} is required` }
             : null;
     }
 
-    if (typeof value !== 'string') {
+    if (typeof text !== 'string') {
         return {
             path: field,
             msg: `${field} must be a string`,
         };
     }
 
-    if ([...value.trim()].length > MAX_LENGTH) {
+    if ([...text].length > MAX_LENGTH) {
         return {
             path: field,
             msg: `${field} must be at most ${MAX_LENGTH} characters`,
         };
     }
 
-    if (hasOffensiveWord(value)) {
+    if (hasOffensiveWord(text)) {
         return {
             path: field,
             msg: `${field} contains a word that is not allowed`,
@@ -64,6 +79,7 @@ function validateReply(body) {
 }
 
 module.exports = {
+    normalizeReviewText,
     validateReview,
     validateReply,
 };

@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { Reserva, Zona, Vehiculo, Pago, Usuario, ZoneSchedule, ParkingSpot } = require('../models');
+const { Reserva, Zona, Vehiculo, Pago, Usuario, ZoneSchedule, ParkingSpot, ZoneReview } = require('../models');
 const { sequelize } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
 const { provisionalEndTime, openStayCharge, paidBeforeBalance, firstPaymentAmount, extensionCharge } = require('../utils/stayPricing');
@@ -16,6 +16,16 @@ const { acceptedType } = require('../services/zoneVehicleTypes');
 // its number ("Cupo 3 · Moto"). Read with the reservation; a spot never
 // changes its type.
 const CON_TIPO_DE_CUPO = { model: ParkingSpot, as: 'parkingSpot', attributes: ['vehicleType'] };
+
+// HU-36: only the review id is needed to know whether the reservation
+// has already been reviewed. Hidden reviews still count because the
+// user cannot publish another review for the same reservation.
+const CON_RESENA = {
+    model: ZoneReview,
+    as: 'review',
+    attributes: ['id'],
+    required: false,
+};
 const tipoDeCupo = (reserva) => reserva.parkingSpot?.vehicleType ?? null;
 
 const MAX_PENDING_RESERVATIONS = 2;
@@ -354,6 +364,7 @@ async function obtenerConfirmacion(req, res, next) {
                 { model: Vehiculo, as: 'vehicle', paranoid: false },
                 { model: Pago, as: 'payments', attributes: ['amount', 'paymentStatus', 'type'] },
                 CON_TIPO_DE_CUPO,
+                CON_RESENA,
             ],
         });
 
@@ -377,6 +388,7 @@ async function obtenerConfirmacion(req, res, next) {
             reservation: {
                 id: reserva.id,
                 status: reserva.status,
+                hasReview: Boolean(reserva.review),
                 spotNumber: reserva.spotNumber,
                 spotVehicleType: tipoDeCupo(reserva),
                 startTime: reserva.startTime,
@@ -775,6 +787,7 @@ async function misReservas(req, res, next) {
                 { model: Vehiculo, as: 'vehicle', paranoid: false, attributes: ['id', 'plate', 'vehicleType', 'frameSerial', 'brand', 'model', 'color'] },
                 { model: Pago, as: 'payments', attributes: ['amount', 'paymentStatus', 'type'] },
                 CON_TIPO_DE_CUPO,
+                CON_RESENA,
             ],
         });
 
@@ -817,6 +830,7 @@ async function misReservas(req, res, next) {
             return {
                 id: r.id,
                 status: r.status,
+                hasReview: Boolean(r.review),
                 spotNumber: r.spotNumber,
                 spotVehicleType: tipoDeCupo(r),
                 startTime: r.startTime,

@@ -4,7 +4,7 @@ const { ZoneReview, Reserva, Usuario, Zona, AdminActionLog, sequelize } = requir
 const ErrorCodes = require('../constants/errorCodes');
 const { managesZone } = require('../services/zoneAdmins');
 const { shortName } = require('../utils/shortName');
-const { validateReview, validateReply } = require('../utils/zoneReviewValidation');
+const { normalizeReviewText, validateReview, validateReply } = require('../utils/zoneReviewValidation');
 
 const DUPLICATE_REVIEW = {
     code: ErrorCodes.REVIEW_ALREADY_EXISTS,
@@ -116,7 +116,7 @@ async function createReview(req, res, next) {
                 userId,
                 zoneId: reservation.zoneId,
                 rating,
-                comment: comment?.trim() || null,
+                comment: normalizeReviewText(comment),
             }, {
                 transaction: t,
             });
@@ -226,7 +226,7 @@ async function replyToReview(req, res, next) {
 
     const { reviewId } = req.params;
     const userId = req.usuario.id;
-    const reply = req.body.reply.trim();
+    const reply = normalizeReviewText(req.body.reply);
 
     try {
         const result = await sequelize.transaction(async (t) => {

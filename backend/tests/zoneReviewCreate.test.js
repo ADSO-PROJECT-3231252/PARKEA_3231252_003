@@ -3,6 +3,7 @@ const request = require('supertest');
 const { Usuario, Reserva, ZoneReview, ZoneAdmin, sequelize } = require('../src/models');
 const app = require('../src/app');
 const { TERMS_VERSION } = require('../src/constants/terms');
+const { createReviewLimiter } = require('../src/middlewares/rateLimit');
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const ZONE_ID = '22222222-2222-4222-8222-222222222222';
@@ -62,7 +63,8 @@ beforeEach(() => {
     );
 });
 
-afterEach(() => {
+afterEach(async () => {
+    await createReviewLimiter.resetKey(`user:${USER_ID}`);
     jest.restoreAllMocks();
 });
 
@@ -243,4 +245,141 @@ describe('Creating a zone review (HU-36, #490)', () => {
         expect(res.body.code).toBe('VALIDATION_ERROR');
         expect(createReview).not.toHaveBeenCalled();
     });
+
+        test('trims the comment before saving it', async () => {
+        // Arrange
+        const body = {
+            rating: 5,
+            comment: '   Excellent service   ',
+        };
+
+        // Act
+        const res = await publish(body);
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(res.body.review.comment).toBe('Excellent service');
+        expect(createReview).toHaveBeenCalledWith(
+            expect.objectContaining({
+                comment: 'Excellent service',
+            }),
+            { transaction },
+        );
+    });
+
+    test.each([
+        ['spaces', '     '],
+        ['invisible characters', '\u200B'],
+        ['control characters', '\u0000'],
+        ['mixed invisible characters', ' \u200B\u200D\u0000 '],
+    ])('stores a comment containing only %s as null', async (name, comment) => {
+        // Arrange
+        const body = { rating: 5, comment };
+
+        // Act
+        const res = await publish(body);
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(res.body.review.comment).toBeNull();
+        expect(createReview).toHaveBeenCalledWith(
+            expect.objectContaining({
+                comment: null,
+            }),
+            { transaction },
+        );
+    });
+
+    test('checks the 500 character limit after trimming the comment', async () => {
+        // Arrange
+        const comment = 'a'.repeat(500);
+
+        // Act
+        const res = await publish({
+            rating: 5,
+            comment: `   ${comment}   `,
+        });
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(res.body.review.comment).toBe(comment);
+    });
+
+    test('accepts a comment with 500 emojis', async () => {
+        // Arrange
+        const comment = '😀'.repeat(500);
+
+        // Act
+        const res = await publish({ rating: 5, comment });
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(res.body.review.comment).toBe(comment);
+    });
+
+    test('rejects a comment with 501 emojis', async () => {
+        // Arrange
+        const comment = '😀'.repeat(501);
+
+        // Act
+        const res = await publish({ rating: 5, comment });
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('VALIDATION_ERROR');
+        expect(createReview).not.toHaveBeenCalled();
+    });
+
+    test('preserves compound emojis in a comment', async () => {
+        // Arrange
+        const comment = 'Excellent service 👨‍👩‍👧‍👦';
+
+        // Act
+        const res = await publish({ rating: 5, comment });
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(res.body.review.comment).toBe(comment);
+    });
+
+    test.each([
+        ['deactivated', false, 1, 'ACCOUNT_DEACTIVATED'],
+        ['with a changed role', true, 2, 'FORBIDDEN_ROLE'],
+    ])(
+        'rejects an account %s after authentication',
+        async (description, isActive, roleId, expectedCode) => {
+            // Arrange: the account is valid during authentication.
+            Usuario.findByPk.mockResolvedValueOnce({
+                id: USER_ID,
+                isActive: true,
+                passwordVersion: 0,
+                termsVersion: TERMS_VERSION,
+                roleId: 1,
+                role: { name: 'user' },
+            });
+
+            // The locked read finds the updated account.
+            Usuario.findByPk.mockResolvedValueOnce({
+                id: USER_ID,
+                isActive,
+                roleId,
+            });
+
+            // Act
+            const res = await publish({ rating: 5 });
+
+            // Assert
+            expect(res.status).toBe(403);
+            expect(res.body.code).toBe(expectedCode);
+            expect(Usuario.findByPk).toHaveBeenNthCalledWith(
+                2,
+                USER_ID,
+                expect.objectContaining({
+                    transaction,
+                    lock: transaction.LOCK.UPDATE,
+                }),
+            );
+            expect(createReview).not.toHaveBeenCalled();
+        },
+    );
 });
