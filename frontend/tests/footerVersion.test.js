@@ -1,0 +1,90 @@
+import fs from 'fs';
+import path from 'path';
+import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import Footer from '../src/components/Footer';
+import { AuthProvider } from '../src/context/AuthContext';
+import { releaseName } from '../src/utils/appVersion';
+
+// #508: the footer shows the release of the site, so after a deploy anyone can
+// tell which one is live. The files are read here on their own, apart from the
+// import of the footer, so the test fails as soon as the footer and
+// package.json say different things.
+
+// A file of the frontend folder, found from this test (like a11yInit.test.js)
+const readJson = (file) => JSON.parse(fs.readFileSync(path.join(path.dirname(expect.getState().testPath), '..', file), 'utf8'));
+const { version } = readJson('package.json');
+// The name of the release written out here, apart from releaseName: "0.5.0" is
+// "v0.5" and "0.5.1" is "v0.5.1"
+const [major, minor, patch] = version.split('.');
+const RELEASE = patch === '0' ? `v${major}.${minor}` : `v${version}`;
+
+const USER = { id: 'user-1', fullName: 'Laura Gómez', email: 'laura@example.com', role: 'user', session: 'user', termsAccepted: true };
+const ADMIN = { id: 'admin-1', fullName: 'Administrador PARKEA', email: 'admin@example.com', role: 'admin', session: 'admin', termsAccepted: true };
+
+function renderFooter(user) {
+    if (user) {
+        localStorage.setItem('token', 'a-token');
+        localStorage.setItem('user', JSON.stringify(user));
+    }
+    render(
+        <MemoryRouter>
+            <AuthProvider>
+                <Footer />
+            </AuthProvider>
+        </MemoryRouter>,
+    );
+}
+
+afterEach(() => localStorage.clear());
+
+describe('The release in the footer (#508)', () => {
+    test.each([['a visitor', null], ['a user', USER], ['an administrator', ADMIN]])(
+        '%s sees the release of package.json on the line of the copyright',
+        (_who, user) => {
+            // Act
+            renderFooter(user);
+
+            // Assert
+            const copyright = screen.getByText(/^PARKEA ©/);
+            expect(copyright.textContent).toBe(`PARKEA © ${new Date().getFullYear()}·${RELEASE}`);
+        },
+    );
+
+    test('the dot before the release is not read by screen readers', () => {
+        // Act
+        renderFooter(null);
+
+        // Assert
+        const copyright = screen.getByText(/^PARKEA ©/);
+        expect(within(copyright).getByText('·')).toHaveAttribute('aria-hidden', 'true');
+    });
+});
+
+describe('releaseName (#508)', () => {
+    test.each([
+        ['0.5.0', 'v0.5'],
+        ['0.5.1', 'v0.5.1'],
+        ['0.5.10', 'v0.5.10'],
+        ['0.10.0', 'v0.10'],
+        ['1.0.0', 'v1.0'],
+        ['1.0.5', 'v1.0.5'],
+        ['1.20.0', 'v1.20'],
+    ])('names the version %s as %s, like the tag of its release', (fullVersion, name) => {
+        expect(releaseName(fullVersion)).toBe(name);
+    });
+});
+
+describe('The version of the frontend (#508)', () => {
+    test('has the form of a release, such as 0.5.0', () => {
+        expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+    });
+
+    test('is the same in package-lock.json', () => {
+        // Arrange
+        const lock = readJson('package-lock.json');
+
+        // Assert
+        expect([lock.version, lock.packages[''].version]).toEqual([version, version]);
+    });
+});
