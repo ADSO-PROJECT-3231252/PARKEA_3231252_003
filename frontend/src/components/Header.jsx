@@ -133,7 +133,9 @@ export default function Header() {
         }`;
 
     return (
-        <header className="sticky top-0 z-50 border-b border-neutral-200 bg-white">
+        // #485: the menu of the super admin has five items, and only it needs
+        // the rules of data-admin-header in index.css
+        <header className="sticky top-0 z-50 border-b border-neutral-200 bg-white" data-admin-header={view === 'admin' || undefined}>
             {/* #431: at least 64 px, and taller when a bigger text needs two lines */}
             <div className="mx-auto flex min-h-16 w-[92%] max-w-[1800px] items-center gap-3 px-4 sm:gap-4 sm:px-6">
                 <NavLink
@@ -166,7 +168,10 @@ export default function Header() {
                     phone up to 1023 px when the text is bigger (see index.css) */}
                 {user && (
                     <nav
-                        className="hidden min-h-16 flex-1 items-center gap-3 self-stretch md:flex lg:gap-6"
+                        className={`hidden min-h-16 flex-1 items-center self-stretch md:flex lg:gap-6 ${
+                            // #485: at 768 px the five items of the super admin fit only 12 px apart
+                            view === 'admin' ? 'gap-3' : 'gap-4'
+                        }`}
                         aria-label="Navegación principal"
                         data-header-nav
                     >
