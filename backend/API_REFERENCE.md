@@ -267,12 +267,14 @@ it is already the next one. `date` says which day it is (`"2026-12-14"`).
   still shows with `isAccepting: false`, because it keeps its stays, but
   the totals are only of the types it accepts, as in `GET /zones/all` and
   the dashboard. `availableSlots` is the one of `GET /zones` (free for the
-  shortest stay, 30 minutes from now, #373), and `occupiedSlots` is
-  `totalSlots` minus `availableSlots`, the rule of the occupancy of the
-  dashboard of the super admin, so both panels give the same number. A
-  spot held by a `Pending` reservation, by a stay that starts in the next
-  30 minutes, or by one that ended less than 10 minutes ago (the 10 minutes
-  kept between two stays) counts as occupied.
+  shortest stay, 30 minutes from now, see [Free spots](#free-spots-373)),
+  and `occupiedSlots` is `totalSlots` minus `availableSlots`, the rule of
+  the occupancy of the dashboard of the super admin, so both panels give
+  the same number. A spot counts as occupied when one of its reservations
+  is in progress, starts in the next 40 minutes (the 30 of the shortest
+  stay and the 10 kept between two stays) or ended less than 10 minutes
+  ago: an `Active` one, a `Pending` one while its 15 minutes to pay run, or
+  a `Finished` one in the 10 minutes after its exit time.
 - `reservationsToday`: the paid reservations of the zone whose stay is
   today. `inProgress` are `Active` and in the spot now, `upcoming` are
   `Active` and start later today, and `finished` ended today before now
@@ -422,6 +424,15 @@ zone depend on the hours asked and are not stored.
   shortest stay, 30 minutes from now, of each type and, for the zone, of
   all the types it accepts (HU-31). A zone with 0 now can still have room
   for later hours.
+- With the 10 minutes kept between two stays (see
+  [Spots by time range](#spots-by-time-range-373)), a spot is not free now
+  when one of its reservations is in progress, starts in the next 40
+  minutes (the 30 of the shortest stay and the 10 between two stays) or
+  ended less than 10 minutes ago. Those reservations are the `Active` ones, the `Pending` ones while
+  their 15 minutes to pay run (#347) and, in the 10 minutes after their
+  exit time, the `Finished` ones; a `Cancelled` or `Expired` one never
+  counts. So a reservation that starts in 39 minutes takes its spot now,
+  paid or not, and one that starts in 41 minutes does not.
 - `GET /zones` orders the zones by `availableSlots / totalSlots`, the
   largest first, and then by name.
 - The status of a spot only says whether it can be reserved: `Available`
@@ -631,7 +642,7 @@ Approving does, in one transaction: the zone with its vehicle types, spots, open
 |---|---|---|---|
 | GET | `/admin/dashboard?range=today\|week\|month` | Admin | Summary metrics: active reservations, revenue, active zones and registered users, which is the total number of accounts and not the new ones (HU-22). The active reservations are the `Active` and `Finished` ones whose time crosses the range, so a stay used 3 days ago counts in `week` and `month` like its payment does in the revenue; `Pending`, `Cancelled` and `Expired` never count (#377). Ranges, see below |
 | GET | `/admin/dashboard/reservations-by-zone?range=today\|week\|month` | Admin | Reservation count per active zone (HU-22) |
-| GET | `/admin/dashboard/occupancy` | Admin | Occupied vs. total slots per active zone, now (HU-22): the occupied ones are the ones not free for the next 30 minutes, that is, `totalSlots` minus `availableSlots` (#373). HU-31: of the types the zone accepts, and each type in `vehicleTypes`, as `{ vehicleType, totalSlots, occupiedSlots }` |
+| GET | `/admin/dashboard/occupancy` | Admin | Occupied vs. total slots per active zone, now (HU-22): the occupied ones are the ones not free now, that is, `totalSlots` minus `availableSlots` (#373): a spot with a reservation in progress, one that starts in the next 40 minutes or one that ended less than 10 minutes ago (see [Free spots](#free-spots-373)). HU-31: of the types the zone accepts, and each type in `vehicleTypes`, as `{ vehicleType, totalSlots, occupiedSlots }` |
 | GET | `/admin/dashboard/payments-status?range=today\|week\|month` | Admin | Payment count by status (HU-22), as `{ Pending, Paid, Cancelled, Refunded }`. No payment is ever saved as `Cancelled`, so it is always 0 and the admin panel shows only the other three (#377) |
 | GET | `/admin/dashboard/recent-payments` | Admin | Last 5 payments (HU-22) |
 | GET | `/admin/dashboard/alerts` | Admin | Operational alerts, e.g. zones at full capacity: a type that an active zone accepts with no spot free now, one alert for each type (HU-22, #373, HU-31). Each alert brings `type` (`zone_full`), `severity`, `zoneId`, `zoneName` and `vehicleType`, and no text: the frontend writes the sentence (#313) |
