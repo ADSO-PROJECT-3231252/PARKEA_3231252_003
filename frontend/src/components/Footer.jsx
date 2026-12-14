@@ -29,10 +29,13 @@ export default function Footer() {
             <div className="mx-auto flex w-[92%] max-w-[1800px] flex-col items-center gap-3 px-4 max-[360px]:px-2 py-4 text-center text-caption text-neutral-600 sm:px-6 lg:flex-row lg:justify-between lg:text-left">
                 {/* On phones the items stack centered and the separators are hidden. */}
                 <p className="flex flex-col items-center gap-1 md:flex-row md:flex-wrap md:justify-center md:gap-x-2">
-                    {/* #508: the release of the site, on the line of the copyright also on phones */}
+                    {/* #508: the release of the site, on the line of the copyright also on
+                        phones. The dot is only seen and "versión" only heard, so a screen
+                        reader says "PARKEA © 2026 versión v0.5" and not "2026v0.5". */}
                     <span>
                         PARKEA © {year}
                         <span className="mx-2" aria-hidden="true">·</span>
+                        <span className="sr-only"> versión </span>
                         {APP_RELEASE}
                     </span>
                     <Separator />

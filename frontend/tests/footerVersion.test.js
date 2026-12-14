@@ -19,6 +19,15 @@ const { version } = readJson('package.json');
 const [major, minor, patch] = version.split('.');
 const RELEASE = patch === '0' ? `v${major}.${minor}` : `v${version}`;
 
+// The text of an element without the parts that match a selector: without
+// .sr-only it is what the eye sees, and without aria-hidden what a screen
+// reader hears
+function textWithout(element, selector) {
+    const copy = element.cloneNode(true);
+    copy.querySelectorAll(selector).forEach((part) => part.remove());
+    return copy.textContent.replace(/\s+/g, ' ').trim();
+}
+
 const USER = { id: 'user-1', fullName: 'Laura Gómez', email: 'laura@example.com', role: 'user', session: 'user', termsAccepted: true };
 const ADMIN = { id: 'admin-1', fullName: 'Administrador PARKEA', email: 'admin@example.com', role: 'admin', session: 'admin', termsAccepted: true };
 
@@ -40,14 +49,16 @@ afterEach(() => localStorage.clear());
 
 describe('The release in the footer (#508)', () => {
     test.each([['a visitor', null], ['a user', USER], ['an administrator', ADMIN]])(
-        '%s sees the release of package.json on the line of the copyright',
+        '%s sees and hears the release of package.json on the line of the copyright',
         (_who, user) => {
             // Act
             renderFooter(user);
 
             // Assert
             const copyright = screen.getByText(/^PARKEA ©/);
-            expect(copyright.textContent).toBe(`PARKEA © ${new Date().getFullYear()}·${RELEASE}`);
+            const year = new Date().getFullYear();
+            expect(textWithout(copyright, '.sr-only')).toBe(`PARKEA © ${year}·${RELEASE}`);
+            expect(textWithout(copyright, '[aria-hidden="true"]')).toBe(`PARKEA © ${year} versión ${RELEASE}`);
         },
     );
 
@@ -58,6 +69,16 @@ describe('The release in the footer (#508)', () => {
         // Assert
         const copyright = screen.getByText(/^PARKEA ©/);
         expect(within(copyright).getByText('·')).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    test('the word "versión" before the release is only for screen readers, with a space on each side', () => {
+        // Act
+        renderFooter(null);
+
+        // Assert
+        const word = within(screen.getByText(/^PARKEA ©/)).getByText('versión');
+        expect(word).toHaveClass('sr-only');
+        expect(word.textContent).toBe(' versión ');
     });
 
     test('below 360 px the sides of the footer are narrower, so a release such as v0.5.1 fits with a bigger text', () => {

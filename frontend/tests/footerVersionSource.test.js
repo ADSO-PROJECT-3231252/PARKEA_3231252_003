@@ -19,5 +19,5 @@ test('the footer follows the version written in package.json (#508)', () => {
     );
 
     // Assert
-    expect(screen.getByText(/^PARKEA ©/).textContent).toBe(`PARKEA © ${new Date().getFullYear()}·v9.8`);
+    expect(screen.getByText(/^PARKEA ©/).textContent).toBe(`PARKEA © ${new Date().getFullYear()}· versión v9.8`);
 });
