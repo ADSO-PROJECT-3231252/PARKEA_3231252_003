@@ -32,6 +32,7 @@ Notes:
 - The live site runs the code of the branch that was last deployed. For Sprint 4 that is `integration/sprint-4`.
 - App changes follow the normal flow: personal branch, PR to `frontend` or `backend`, review, merge. To publish them, merge `frontend` and `backend` into the branch you deploy from, then deploy.
 - Changes for the hosted version follow the same flow. The encrypted database connection of `backend/src/config/config.js` is in `backend` too (#380): it is only used when `NODE_ENV` is `production`. A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint.
+- The version of each release (#508): before the integration of a sprint, write it in both `package.json` and their `package-lock.json`, with a pull request to `backend` and another to `frontend`. In each folder run, for example for Sprint 5, `npm version 0.5.0 --no-git-tag-version`: it changes both files and makes no commit or tag. The footer of the site shows it with the name of the release, the same as its tag on `main` (`0.5.0` is `v0.5`, and a later fix `0.5.1` is `v0.5.1`), so after a deploy anyone can tell which release is live. A fix released later, such as `v0.5.1`, first changes the version the same way (`npm version 0.5.1 --no-git-tag-version`) in both folders, also when the fix changes only one of them, so the footer and the tag say the same.
 
 ## Prerequisites
 
@@ -183,7 +184,7 @@ If the backend also changed, deploy the backend first.
    az webapp deploy --resource-group parkea-rg --name parkea-web-sena --src-path ../parkea-frontend.zip --type zip
    ```
 
-5. Open the web app URL and reload with Ctrl + F5.
+5. Open the web app URL and reload with Ctrl + F5. The footer must show the release you deployed, for example `v0.5` (#508).
 
 6. Check the security headers: press F12, open the **Network** tab, reload, click the first row (the page) and look at **Response Headers**. `Content-Security-Policy`, `X-Content-Type-Options` and `X-Frame-Options` must be there. The **Console** tab must not show messages that say `Content Security Policy`.
 
