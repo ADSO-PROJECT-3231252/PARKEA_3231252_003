@@ -122,7 +122,9 @@ export default function AdminParkingRequests() {
     const [page, setPage] = useState(1);
     const [requests, setRequests] = useState([]);
     const [total, setTotal] = useState(0);
-    const [pendingCount, setPendingCount] = useState(0);
+    // null until the API says how many there are (#526: a list that could not
+    // be read said "Pendientes (0)" and "No hay pendientes por responder")
+    const [pendingCount, setPendingCount] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
     // Bumped by "Reintentar" (and, later, after approving or rejecting)
@@ -172,7 +174,7 @@ export default function AdminParkingRequests() {
                 }
                 setRequests(data.requests ?? []);
                 setTotal(data.total ?? 0);
-                setPendingCount(data.pendingCount ?? 0);
+                setPendingCount(data.pendingCount ?? null);
                 setError(false);
                 setLoading(false);
             })
@@ -261,7 +263,7 @@ export default function AdminParkingRequests() {
         } else {
             setRequests((current) => current.map((r) => (r.id === answered.id ? { ...answered, status, reviewedAt: new Date().toISOString() } : r)));
         }
-        setPendingCount((n) => Math.max(0, n - 1));
+        setPendingCount((n) => (n === null ? null : Math.max(0, n - 1)));
         setReloadKey((k) => k + 1);
     };
 
@@ -335,10 +337,10 @@ export default function AdminParkingRequests() {
                 Solicitudes de parqueaderos
             </h1>
             <p className="mt-1 text-body text-neutral-600">
-                {PENDING_LEAD}{' '}
-                {line.count && <strong className="font-semibold text-neutral-900">{line.count}</strong>}
+                {PENDING_LEAD}
                 {line.count && ' '}
-                {line.rest}
+                {line.count && <strong className="font-semibold text-neutral-900">{line.count}</strong>}
+                {line.rest && ` ${line.rest}`}
             </p>
 
             {/* The live region is always on the page, so a screen reader reads

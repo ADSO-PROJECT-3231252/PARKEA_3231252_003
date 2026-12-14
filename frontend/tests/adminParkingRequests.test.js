@@ -160,6 +160,35 @@ describe('Loading, errors and empty lists (#485)', () => {
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
+    test('a first list that cannot be read does not say there are no pending requests (#526)', async () => {
+        // Arrange
+        getZoneRequests.mockRejectedValueOnce({ response: { status: 500, data: { code: 'INTERNAL_ERROR' } } });
+
+        // Act
+        renderScreen();
+
+        // Assert: the count is not known, so no zero
+        await screen.findByRole('alert');
+        expect(within(filter()).getAllByRole('button')[0]).toHaveTextContent(/^Pendientes$/);
+        expect(screen.queryByText(/\(0\)/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/No hay pendientes/)).not.toBeInTheDocument();
+        expect(read(screen.getByText(/^Revisa las solicitudes/).textContent)).toBe('Revisa las solicitudes para registrar un parqueadero.');
+    });
+
+    test('after "Reintentar" the zero of the API is shown (#526)', async () => {
+        // Arrange
+        getZoneRequests.mockRejectedValueOnce({ response: { status: 500, data: { code: 'INTERNAL_ERROR' } } });
+        getZoneRequests.mockResolvedValue(answer({ requests: [], pendingCount: 0 }));
+        const user = renderScreen();
+
+        // Act
+        await user.click(await screen.findByRole('button', { name: 'Reintentar' }));
+
+        // Assert
+        expect(await screen.findByRole('button', { name: 'Pendientes (0)' })).toBeInTheDocument();
+        expect(read(screen.getByText(/^Revisa las solicitudes/).textContent)).toBe('Revisa las solicitudes para registrar un parqueadero. No hay pendientes por responder.');
+    });
+
     test('when the API does not answer, it says so (#385)', async () => {
         // Arrange: no response at all
         getZoneRequests.mockRejectedValueOnce(new Error('Network Error'));

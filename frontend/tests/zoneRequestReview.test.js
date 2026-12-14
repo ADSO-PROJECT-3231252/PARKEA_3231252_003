@@ -82,12 +82,15 @@ describe('The filter and the count (#485)', () => {
     test('only "Pendientes" carries the count', () => {
         expect(REQUEST_FILTERS.map((f) => filterLabel(f, 3))).toEqual(['Pendientes (3)', 'Aprobadas', 'Rechazadas', 'Todas']);
         expect(filterLabel(REQUEST_FILTERS[0], 0)).toBe('Pendientes (0)');
+        // #526: while the count is not known, no number
+        expect(filterLabel(REQUEST_FILTERS[0], null)).toBe('Pendientes');
     });
 
     test.each([
         [3, '3 pendientes', 'por responder.'],
         [1, '1 pendiente', 'por responder.'],
         [0, null, 'No hay pendientes por responder.'],
+        [null, null, null],
     ])('the line under the title with %i', (n, count, rest) => {
         expect(pendingLine(n)).toEqual({ count, rest });
     });

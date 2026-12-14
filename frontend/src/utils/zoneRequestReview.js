@@ -20,9 +20,10 @@ export const REQUEST_FILTERS = [
 export const DEFAULT_REQUEST_FILTER = 'Pending';
 
 // "Pendientes (3)": the count comes from the API (pendingCount), whatever
-// filter is chosen
+// filter is chosen. While it is not known (null: the list is loading or could
+// not be read) it says only "Pendientes", never a zero that is not true.
 export const filterLabel = ({ status, label }, pendingCount) =>
-    status === 'Pending' ? `${label} (${pendingCount})` : label;
+    status === 'Pending' && pendingCount !== null ? `${label} (${pendingCount})` : label;
 
 // The line under the title. `count` goes in bold, so the line comes in parts:
 // "… parqueadero. **3 pendientes** por responder." / "**1 pendiente** …" /
@@ -30,6 +31,7 @@ export const filterLabel = ({ status, label }, pendingCount) =>
 export const PENDING_LEAD = 'Revisa las solicitudes para registrar un parqueadero.';
 
 export function pendingLine(pendingCount) {
+    if (pendingCount === null) return { count: null, rest: null };
     if (pendingCount === 0) return { count: null, rest: 'No hay pendientes por responder.' };
     return { count: `${pendingCount} ${pendingCount === 1 ? 'pendiente' : 'pendientes'}`, rest: 'por responder.' };
 }
