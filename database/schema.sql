@@ -1,14 +1,15 @@
 -- PARKEA (SIGMUI) — Official database schema
 -- Written from a database built with the Sequelize migrations in
--- backend/src/migrations (47 migrations, up to
--- 20261211200100-add-contact-phone-to-zones), with SHOW CREATE
+-- backend/src/migrations (48 migrations, up to
+-- 20261213014617-create-zone-reviews), with SHOW CREATE
 -- TABLE, so it has the same tables, columns, defaults, indexes, foreign keys
 -- and CHECK constraints. The 41st migration (#429) only rewrites saved data;
 -- the 42nd (#391) adds the dates of reservations, payments and zones; the
 -- 43rd to 45th (#480) add the role of the zone administrator, the table of
 -- the administrators of each zone and the new actions of the change log;
 -- the 46th and 47th (#483) add the three tables of the parking requests and
--- the phone of a zone.
+-- the phone of a zone. The 48th (#490) adds zone reviews, administrator
+-- replies and review moderation.
 -- The application's database is created with those migrations and
 -- seeders (see README); this file is the readable reference of the same
 -- design, and the comments explain each table.
@@ -495,3 +496,38 @@ CREATE TABLE `zone_request_schedules` (
     CONSTRAINT `zone_request_schedules_times_in_day` CHECK (((`opens_at` >= '00:00:00') and (`closes_at` <= '23:59:00'))),
     CONSTRAINT `zone_request_schedules_whole_minutes` CHECK (((second(`opens_at`) = 0) and (second(`closes_at`) = 0)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 17. Table: zone_reviews
+-- Relations: reservations (1) - (0..1) zone_reviews,
+-- users (1) - (N) zone_reviews, zones (1) - (N) zone_reviews
+-- HU-36: one review per finished reservation, with a rating from 1 to 5
+-- and an optional comment. A zone administrator can reply once.
+-- The super administrator can hide a review. Hidden reviews remain in
+-- the database but are excluded from public lists and rating statistics.
+CREATE TABLE `zone_reviews` (
+    `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `reservation_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `zone_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `rating` tinyint NOT NULL,
+    `comment` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+    `owner_reply` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+    `replied_at` datetime DEFAULT NULL,
+    `is_hidden` tinyint(1) NOT NULL DEFAULT '0',
+    `hidden_by` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+    `hidden_at` datetime DEFAULT NULL,
+    `created_at` datetime NOT NULL DEFAULT (utc_timestamp()),
+    `updated_at` datetime NOT NULL DEFAULT (utc_timestamp()),
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `zone_reviews_reservation_unique` (`reservation_id`),
+    KEY `user_id` (`user_id`),
+    KEY `hidden_by` (`hidden_by`),
+    KEY `zone_reviews_zone_visible_created` (`zone_id`,`is_hidden`,`created_at`),
+    CONSTRAINT `zone_reviews_ibfk_1` FOREIGN KEY (`reservation_id`) REFERENCES `reservations` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `zone_reviews_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `zone_reviews_ibfk_3` FOREIGN KEY (`zone_id`) REFERENCES `zones` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `zone_reviews_ibfk_4` FOREIGN KEY (`hidden_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `zone_reviews_hidden_fields` CHECK ((((`is_hidden` = 0) and (`hidden_at` is null)) or ((`is_hidden` = 1) and (`hidden_at` is not null)))),
+    CONSTRAINT `zone_reviews_rating_range` CHECK ((`rating` between 1 and 5)),
+    CONSTRAINT `zone_reviews_reply_fields` CHECK ((((`owner_reply` is null) and (`replied_at` is null)) or ((`owner_reply` is not null) and (`replied_at` is not null))))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
