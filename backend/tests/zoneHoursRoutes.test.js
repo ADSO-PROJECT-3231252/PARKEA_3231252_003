@@ -4,7 +4,7 @@ const availability = require('../src/services/availability');
 
 // The database is replaced by spies on the models (tests/setup.js: the tests
 // never reach MySQL)
-const { Usuario, Zona, ZoneSchedule, ZoneVehicleType, ParkingSpot, Reserva, sequelize } = require('../src/models');
+const { Usuario, Zona, ZoneSchedule, ZoneVehicleType, ZonePhoto, ParkingSpot, Reserva, sequelize } = require('../src/models');
 const app = require('../src/app');
 const { TERMS_VERSION } = require('../src/constants/terms');
 
@@ -46,6 +46,8 @@ beforeEach(() => {
     deleteHours = jest.spyOn(ZoneSchedule, 'destroy').mockResolvedValue(0);
     jest.spyOn(ParkingSpot, 'bulkCreate').mockResolvedValue([]);
     jest.spyOn(Zona, 'findOne').mockResolvedValue(null);
+    // HU-35: the zones have no photo (services/zonePhotos.js)
+    jest.spyOn(ZonePhoto, 'findAll').mockResolvedValue([]);
     // HU-31: the vehicle types of the zone and their spots, saved with it
     // (tests/zoneVehicleTypesSave.test.js) and counted when it is sent
     // (tests/zoneAvailability.test.js)

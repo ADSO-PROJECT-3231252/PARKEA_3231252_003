@@ -13,6 +13,8 @@ module.exports = (sequelize, DataTypes) => {
             ZoneRequest.belongsTo(models.Zona, { foreignKey: 'zoneId', as: 'zone' });
             ZoneRequest.hasMany(models.ZoneRequestVehicleType, { foreignKey: 'requestId', as: 'vehicleTypes' });
             ZoneRequest.hasMany(models.ZoneRequestSchedule, { foreignKey: 'requestId', as: 'schedules' });
+            // HU-35: the photo it carries, only while it is Pending
+            ZoneRequest.hasOne(models.ZoneRequestPhoto, { foreignKey: 'requestId', as: 'photo' });
         }
 
         // Like a zone (Zona.toJSON): the custom hours as "schedule", sorted by
@@ -30,6 +32,12 @@ module.exports = (sequelize, DataTypes) => {
                 values.vehicleTypes = values.vehicleTypes
                     .map((t) => ({ vehicleType: t.vehicleType, totalSlots: t.totalSlots, hourlyRate: Number(t.hourlyRate) }))
                     .sort((a, b) => VEHICLE_TYPES.indexOf(a.vehicleType) - VEHICLE_TYPES.indexOf(b.vehicleType));
+            }
+            // HU-35: whether it carries a photo. The photo itself goes only by
+            // its own routes, as a file.
+            if (values.photo !== undefined) {
+                values.hasPhoto = values.photo !== null;
+                delete values.photo;
             }
             return values;
         }

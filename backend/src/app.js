@@ -5,6 +5,7 @@ const helmet = require('helmet');
 const ErrorCodes = require('./constants/errorCodes');
 const { sequelize } = require('./models');
 const { logServerError } = require('./utils/logServerError');
+const { PHOTO_BODY_LIMIT } = require('./utils/photoUpload');
 
 const app = express();
 
@@ -32,6 +33,14 @@ function readBody(parser) {
         });
     };
 }
+
+// HU-35 (#489): the two routes that take a photo and its small version in
+// base64 read a body of up to 700 kB (utils/photoUpload.js). They go first,
+// and the parser below does not read a body again, so every other route
+// keeps the 100 kB.
+const conFoto = readBody(express.json({ limit: PHOTO_BODY_LIMIT }));
+app.put('/api/zones/:id/photo', conFoto);
+app.post('/api/zone-requests', conFoto);
 
 app.use(readBody(express.json()));
 app.use(readBody(express.urlencoded({ extended: true })));
@@ -74,7 +83,8 @@ function bodyErrorAnswer(err) {
     if (!err.isBodyError || err.status >= 500) return null;
 
     switch (err.type) {
-        // Larger than 100 kB, or a form with more than 1000 fields
+        // Larger than 100 kB (700 kB with a photo), or a form with more
+        // than 1000 fields
         case 'entity.too.large':
         case 'parameters.too.many':
             return [413, { code: ErrorCodes.PAYLOAD_TOO_LARGE, message: 'The request body is too large' }];

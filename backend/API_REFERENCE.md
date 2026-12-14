@@ -48,8 +48,10 @@ frontend can translate messages without comparing English text.
 Validation errors answer 400 `VALIDATION_ERROR` with an `errors` list
 instead of a `message`.
 
-Request bodies are JSON of up to 100 kB. A body that is not valid JSON
-answers 400 `INVALID_JSON`, a larger one 413 `PAYLOAD_TOO_LARGE`, and an
+Request bodies are JSON of up to 100 kB, or 700 kB in the two routes that
+take a photo (see [Photo of a zone](#photo-of-a-zone-hu-35)). A body that is
+not valid JSON answers 400 `INVALID_JSON`, a larger one 413
+`PAYLOAD_TOO_LARGE`, and an
 unsupported `Content-Encoding` or charset 415 `UNSUPPORTED_MEDIA_TYPE`.
 A route that does not exist answers 404 `ROUTE_NOT_FOUND`.
 
@@ -190,13 +192,14 @@ Volkswagen when "VW" is typed. Two of the brands of the answer:
 
 | Method | Route | Access | Description |
 |---|---|---|---|
-| GET | `/zones` | Public | List active zones only (HU-09), the ones with the largest share of free spots first. Every zone has `open24h` and its `schedule` (HU-29, see below), its `vehicleTypes` (HU-31, see below), and `totalSlots` and `availableSlots`: all its spots and the ones free now, of the types it accepts (#373, see below) |
+| GET | `/zones` | Public | List active zones only (HU-09), the ones with the largest share of free spots first. Every zone has `open24h` and its `schedule` (HU-29, see below), its `vehicleTypes` (HU-31, see below), and `totalSlots` and `availableSlots`: all its spots and the ones free now, of the types it accepts (#373, see below), and `photoVersion` (HU-35, see below) |
 | GET | `/zones/all` | Admin, zone admin | List every zone, active and inactive (HU-19); a zone admin gets only their zones, or an empty list (HU-32). Each one also has `activeReservations` (its `Pending` and `Active` reservations) and `spotsInUse` (#373: the spots with a `Pending` or `Active` reservation from now on), and its `vehicleTypes` as the administrator sees them: the ones turned off too, with the counts of each type (HU-31, see below). This is where the edit screen gets them |
 | GET | `/zones/:id` | Public | Single zone detail, with the types it accepts and its `contactPhone` (HU-33, `null` without one; `GET /zones` sends it too). Not filtered by active status, so admins can reach a deactivated zone to edit/reactivate it |
 | GET | `/zones/:id/availability` | Public | How many spots of one vehicle type of the zone are free for some hours (#375, HU-31): `?vehicleType=&startTime=&endTime=`, or `?vehicleType=&startTime=&openEnded=true` for an open stay. Same checks and rules as `POST /reservations` (see below) |
 | POST | `/zones` | Admin | Create a zone with its vehicle types, auto-generates the parking spots of each type (HU-20, HU-31). Requires valid coordinates inside Colombia (`COORDINATES_OUTSIDE_COLOMBIA` otherwise), its `vehicleTypes` (see below) and its opening hours (HU-29): `open24h: true`, or `open24h: false` with a `schedule`. `contactPhone` is optional (HU-33): the phone of the parking lot, a mobile of 10 digits starting with 3, or `null`; another value answers 400 `VALIDATION_ERROR` with the field. The name must not belong to another zone, without telling capitals or accents apart: 409 `ZONE_NAME_TAKEN`, also when two admins save the same name at the same time (#304, unique index `zones_name_unique`) |
 | PUT | `/zones/:id` | Admin, zone admin | Edit a zone and its vehicle types (a zone admin: see below); adjusts the spots of each type whose capacity changes (HU-21, HU-31). Same rules as creation, opening hours included. New hours apply to new reservations and extensions; existing reservations keep their times (HU-29). `contactPhone` (HU-33) changes only when it comes in the body (`null` removes it), also from a zone admin. Lowering the spots of a type disables only spots of that type with no `Pending` or `Active` reservation from now on, the highest numbers first; below the spots of the type in use it answers 400 `CAPACITY_BELOW_IN_USE` with `vehicleType` and `spotsInUse` (#373). A type left out of the list is turned off (see below) |
 | PATCH | `/zones/:id/toggle` | Admin, zone admin | Activate/deactivate a zone (HU-19). The body says the state wanted, `{ "isActive": true }` or `false` (#304): repeating it changes nothing, so two admins who deactivate it at the same time both leave it inactive. Without a real boolean it answers 400 `VALIDATION_ERROR` |
+| GET, PUT, DELETE | `/zones/:id/photo` | See below | The photo of the zone and its small version (HU-35, see [Photo of a zone](#photo-of-a-zone-hu-35)) |
 
 ### Zone administrators (HU-32)
 
@@ -478,11 +481,118 @@ reservation. It needs no session.
 - It only informs. It holds nothing, so the reservation still decides when
   it is sent (409 `NO_SPOTS_AVAILABLE` if the room was taken meanwhile).
 
+### Photo of a zone (HU-35)
+
+Each zone can have one photo, which is optional. It is kept in the database
+(`zone_photos`), not on the disk of the App Service, which a deploy can
+empty. The photo goes with a small version for the lists: the card of the
+zone list, the window of the map and "Reservar cupo" show the small version.
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| GET | `/zones/:id/photo?v=` | Public | The photo, as a JPEG or WebP file |
+| GET | `/zones/:id/photo/thumbnail?v=` | Public | Its small version, as a JPEG or WebP file |
+| PUT | `/zones/:id/photo` | Zone admin | Add or change the photo of one of their zones |
+| DELETE | `/zones/:id/photo` | Admin, zone admin | Remove it |
+
+**The version.** `GET /zones`, `GET /zones/:id` and `GET /zones/all`, and the
+answers of `POST /zones`, `PUT /zones/:id` and `PATCH /zones/:id/toggle`,
+send `photoVersion` with each zone: the version of its photo, or `null`
+without one. With it the web builds the address of the photo, for example
+`/api/zones/<id>/photo/thumbnail?v=3`, without asking for the photo first.
+Each upload and each removal adds one, so the same zone never uses a version
+twice, also after removing its photo.
+
+**Uploading it.** The body has the two files in base64:
+
+```json
+{ "photo": "<the photo in base64>", "thumbnail": "<the small version in base64>" }
+```
+
+- The browser makes them before sending them: the photo of at most 1280 px
+  and its small version, both JPEG or both WebP.
+- Only base64, without `data:image/jpeg;base64,`, line breaks or spaces.
+- The type is the one of the first bytes of the file (JPEG: `FF D8 FF`;
+  WebP: `RIFF` at byte 0, `WEBP` at byte 8 and a `VP8 `, `VP8L` or `VP8X`
+  chunk after it), never a name or a type that the browser says. A PNG,
+  an HTML page or any other file is refused, also if its name says `.jpg`.
+- At most 400 KB (409 600 bytes) the photo and 40 KB (40 960 bytes) the
+  small version. The database checks them too.
+- An error answers 400 `VALIDATION_ERROR`, with each field in `errors`:
+  `photo is required`, `photo must be the file in base64`, `photo must be a
+  JPEG or WebP image` and `photo must be at most 400 KB`, the same ones for
+  `thumbnail` (40 KB), and `thumbnail must be the same type as photo`.
+- This route and `POST /zone-requests` read a body of up to 700 kB, the two
+  files at their limit in base64 and the rest of a request. A larger one
+  answers 413 `PAYLOAD_TOO_LARGE`. The other routes keep the 100 kB.
+- Only the zone admin of the zone, with an administrator session: the super
+  admin and a user get 403 `FORBIDDEN_ROLE`, a user session 403
+  `WRONG_SESSION`, and a zone of someone else 404 `ZONE_NOT_FOUND`.
+- Each account can upload 30 every hour, counting the ones refused; then
+  429 `TOO_MANY_REQUESTS`.
+- The account is locked first and read again (#348): if it was deactivated,
+  its role changed or it left the zone while the upload waited, it answers
+  403 `ACCOUNT_DEACTIVATED`, 403 `FORBIDDEN_ROLE` or 404 `ZONE_NOT_FOUND`,
+  and nothing is saved. Then the zone is locked, so two changes of its photo
+  at the same moment wait for each other, and each one gets its own version.
+- It answers 200 `{ "message": "Photo saved successfully", "zoneId": "…",
+  "photoVersion": 4 }`. `zone_photos.updated_by` keeps the account.
+
+**Removing it.** The zone admin of the zone or the super admin, with an
+administrator session, and with the same locks. It answers 200 `{ "message":
+"Photo removed successfully", "zoneId": "…", "photoVersion": null }`. The row
+stays without the photo and with the next version. A zone without a photo
+answers 404 `PHOTO_NOT_FOUND`. A removal by the super admin goes to the
+change log (AC-01) as `zone_photo_removed`, with `targetZoneId`, without an
+account (`targetUserId` and `targetUser` are `null`) and with `details` like
+`Photo removed: zone "Centro"`. The one of a zone admin is not logged:
+`updated_by` keeps it.
+
+**Seeing it.** Public, also the photo of a zone that is turned off, like
+`GET /zones/:id`. The answer has the file with its `Content-Type`
+(`image/jpeg` or `image/webp`), `X-Content-Type-Options: nosniff`, an `ETag`
+and `Cross-Origin-Resource-Policy: cross-origin`: the web runs on another
+address, and its `<img>` must be able to load it (the other answers of the
+API keep `same-origin`). With `?v=` equal to the current version it answers
+`Cache-Control: public, max-age=31536000, immutable`: a new photo has a new
+address, so the browser never shows an old one (AC-05). Without `v`, with
+another version or with `v` sent twice, it sends the current photo with
+`Cache-Control: no-cache`, so the browser asks again each time (304 while the
+`ETag` is the same). A zone without a photo, or one that does not exist,
+answers 404 `PHOTO_NOT_FOUND` (`This zone has no photo`). For the web to show
+it, the `img-src` of its CSP (`frontend/public/server.cjs`) must allow the
+address of the API.
+
+**The photo of a request.** `POST /zone-requests` can carry `photo` and
+`thumbnail`, which are optional, with the same rules: both or neither
+(missing or `null`). They are checked after the other fields of the request.
+Instead of the photo, each request has `hasPhoto` (`true` or `false`) in
+`POST /zone-requests`, `GET /zone-requests/mine` and
+`GET /admin/zone-requests`.
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| GET | `/zone-requests/:id/photo` and `/zone-requests/:id/photo/thumbnail` | User (a zone admin too) | The photo of one of my requests |
+| GET | `/admin/zone-requests/:id/photo` and `/admin/zone-requests/:id/photo/thumbnail` | Admin | The photo of a request |
+
+- They are private: they need the token and answer `Cache-Control:
+  no-store`, so the browser never keeps them. The web asks for them with
+  axios (`responseType: 'blob'`) and shows them with
+  `URL.createObjectURL`, so its CSP needs `blob:` in `img-src`.
+- The request of someone else answers 404 `PHOTO_NOT_FOUND` (`This request
+  has no photo`), like a request without one.
+- A request keeps its photo only while it is `Pending`. Approving moves it to
+  the new zone, as its version 1 with the account of the request in
+  `updated_by`, in the same transaction as the zone: if a step fails, nothing
+  changes and the request keeps it. Rejecting removes it: it is no longer
+  needed, and it can be the reason (people or plates can be seen in it). So
+  an answered request has `hasPhoto: false`.
+
 ## Parking requests (HU-33)
 
 | Method | Route | Access | Description |
 |---|---|---|---|
-| POST | `/zone-requests` | User (a zone admin too) | Ask to register a parking lot. 201 with the `request` |
+| POST | `/zone-requests` | User (a zone admin too) | Ask to register a parking lot. 201 with the `request`. It can carry a photo (HU-35, see [Photo of a zone](#photo-of-a-zone-hu-35)) |
 | GET | `/zone-requests/mine` | User (a zone admin too) | My requests, newest first, each with its `status` and its `rejectionReason` |
 | GET | `/admin/zone-requests?status=&page=&limit=` | Admin | The requests, newest first (at most 100 per page), each with `user` (`{ id, fullName, email, phone }`), and `total` and `pendingCount`. `status` is `Pending`, `Approved` or `Rejected`; another value is left out |
 | POST | `/admin/zone-requests/:id/approve` | Admin | Approve it: creates the zone |
@@ -495,6 +605,7 @@ The body of a request is the one of `POST /zones` (`name`, `address`, `latitude`
 | `contactPhone` | Optional: the phone of the parking lot, a mobile of 10 digits starting with 3, or `null` or empty |
 | `nit` | Optional: the NIT or RUT with its check digit (DIAN), with or without dots, spaces and the hyphen before the check digit. Kept as `900123456-8` |
 | `description` | Required, at most 500 characters |
+| `photo`, `thumbnail` | Optional, together: the photo of the parking lot and its small version (HU-35, see [Photo of a zone](#photo-of-a-zone-hu-35)) |
 
 A request comes like a zone: `vehicleTypes` in the order car, motorcycle, bicycle, tricycle, truck, each with its `totalSlots` and its `hourlyRate`, and `schedule` by day (empty when it opens 24 hours).
 
@@ -713,6 +824,7 @@ Every range ends at the moment of the request and starts at midnight
   over either limit (#299).
 - Every role/status change made through the admin endpoints is recorded
   in an internal audit log (`GET /admin/users/logs`), and so is every zone
-  a zone admin leaves (HU-32).
+  a zone admin leaves (HU-32) and every photo of a zone the super admin
+  removes (HU-35).
 - The primary administrator account can never be deactivated or have its
   role revoked, by anyone, including itself.
