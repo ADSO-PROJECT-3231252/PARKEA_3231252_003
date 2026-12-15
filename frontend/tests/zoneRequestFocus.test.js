@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import AdminParkingRequests from '../src/pages/AdminParkingRequests';
@@ -62,6 +62,54 @@ describe('The focus when the request of a dialog is gone (#485)', () => {
         await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancelar' }));
 
         // Assert
+        expect(heading()).toHaveFocus();
+    });
+
+    // #526: the dialog closes before the list is read again
+    function laterList() {
+        let resolve;
+        getZoneRequests.mockReturnValue(new Promise((done) => {
+            resolve = done;
+        }));
+        return () => act(async () => resolve(answer({ requests: [], pendingCount: 0 })));
+    }
+
+    test('"Aprobar": closed before the list comes back, the focus goes to the heading and stays there', async () => {
+        // Arrange
+        approveZoneRequest.mockRejectedValue(answered);
+        const { user, dialog } = await openDialog('Aprobar');
+        const resolveList = laterList();
+        await user.click(within(dialog).getByRole('button', { name: 'Aprobar solicitud' }));
+        await within(dialog).findByRole('alert');
+
+        // Act: Escape while the list is still being read, then the list arrives
+        await user.keyboard('{Escape}');
+        expect(screen.getByRole('button', { name: 'Aprobar' })).toBeInTheDocument();
+        expect(heading()).toHaveFocus();
+        await resolveList();
+
+        // Assert
+        expect(screen.queryByRole('button', { name: 'Aprobar' })).not.toBeInTheDocument();
+        expect(heading()).toHaveFocus();
+    });
+
+    test('"Rechazar": the same, closing with "Cancelar" before the list comes back', async () => {
+        // Arrange
+        rejectZoneRequest.mockRejectedValue(answered);
+        const { user, dialog } = await openDialog('Rechazar');
+        const resolveList = laterList();
+        await user.click(within(dialog).getByRole('textbox', { name: 'Motivo del rechazo' }));
+        await user.paste('La dirección no coincide con el mapa.');
+        await user.click(within(dialog).getByRole('button', { name: 'Rechazar solicitud' }));
+        await within(dialog).findByRole('alert');
+
+        // Act
+        await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+        expect(heading()).toHaveFocus();
+        await resolveList();
+
+        // Assert
+        expect(screen.queryByRole('button', { name: 'Rechazar' })).not.toBeInTheDocument();
         expect(heading()).toHaveFocus();
     });
 

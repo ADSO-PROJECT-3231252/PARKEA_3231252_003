@@ -159,6 +159,10 @@ export default function AdminParkingRequests() {
     // "Reintentar" when the list comes back empty
     const headingRef = useRef(null);
     const focusAfterRetry = useRef(false);
+    // The request of the open dialog was answered by another admin or is gone
+    // (LIST_IS_OLD): its card will leave the list, maybe after the dialog
+    // closes, so the focus goes to the heading and not back to its button
+    const requestGoneRef = useRef(false);
 
     useEffect(() => {
         // A response that arrives after a newer request started is dropped
@@ -230,12 +234,14 @@ export default function AdminParkingRequests() {
     };
 
     const openApprove = (request) => {
+        requestGoneRef.current = false;
         setReviewError('');
         setAnswerBlocked(false);
         setReview({ type: 'approve', request });
     };
 
     const openReject = (request) => {
+        requestGoneRef.current = false;
         setReviewError('');
         setAnswerBlocked(false);
         setReason('');
@@ -253,6 +259,15 @@ export default function AdminParkingRequests() {
         setReview(null);
         setReviewError('');
     };
+
+    // Runs after ConfirmDialog gives the focus back to the button that opened
+    // it, so the heading wins when that button is about to leave (#526)
+    useEffect(() => {
+        if (review === null && requestGoneRef.current) {
+            requestGoneRef.current = false;
+            headingRef.current?.focus();
+        }
+    }, [review]);
 
     // After an answer: in "Pendientes" the card leaves the list; in the other
     // filters it stays with its new status. Then the page is read again, so it
@@ -282,7 +297,10 @@ export default function AdminParkingRequests() {
             const code = err.response?.data?.code;
             setReviewError(approveErrorText(code));
             if (APPROVE_DEAD_ENDS.includes(code)) setAnswerBlocked(true);
-            if (LIST_IS_OLD.includes(code)) setReloadKey((k) => k + 1);
+            if (LIST_IS_OLD.includes(code)) {
+                requestGoneRef.current = true;
+                setReloadKey((k) => k + 1);
+            }
         } finally {
             setConfirming(false);
         }
@@ -312,7 +330,10 @@ export default function AdminParkingRequests() {
             } else {
                 setReviewError(translateError(code));
                 if (REJECT_DEAD_ENDS.includes(code)) setAnswerBlocked(true);
-                if (LIST_IS_OLD.includes(code)) setReloadKey((k) => k + 1);
+                if (LIST_IS_OLD.includes(code)) {
+                requestGoneRef.current = true;
+                setReloadKey((k) => k + 1);
+            }
             }
         } finally {
             setConfirming(false);
