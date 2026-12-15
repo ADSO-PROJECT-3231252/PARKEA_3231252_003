@@ -238,14 +238,12 @@ export default function AdminParkingRequests() {
     };
 
     const openApprove = (request) => {
-        requestGoneRef.current = false;
         setReviewError('');
         setAnswerBlocked(false);
         setReview({ type: 'approve', request });
     };
 
     const openReject = (request) => {
-        requestGoneRef.current = false;
         setReviewError('');
         setAnswerBlocked(false);
         setReason('');
