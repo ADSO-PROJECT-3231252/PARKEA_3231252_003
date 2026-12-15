@@ -186,7 +186,7 @@ describe('The server of the website (#302)', () => {
 });
 
 describe('The Content-Security-Policy (#302)', () => {
-    test('scripts and styles only come from the build, and the fonts, map and API are allowed', () => {
+    test('scripts and styles only come from the build, and the fonts, map, API and photos of the zones are allowed', () => {
         // Act
         const policy = contentSecurityPolicy('https://parkea-api.example.net/api');
 
@@ -196,7 +196,8 @@ describe('The Content-Security-Policy (#302)', () => {
             "script-src 'self'",
             "style-src 'self' https://fonts.googleapis.com",
             "font-src 'self' https://fonts.gstatic.com",
-            "img-src 'self' data: https://tile.openstreetmap.org",
+            // HU-35 (#489): the photos of the zones come from the API
+            "img-src 'self' data: https://tile.openstreetmap.org https://parkea-api.example.net",
             "connect-src 'self' https://parkea-api.example.net",
             "object-src 'none'",
             "base-uri 'self'",
@@ -208,7 +209,8 @@ describe('The Content-Security-Policy (#302)', () => {
     test.each([
         [undefined, 'it is not set'],
         ['not a url', 'it is not an address'],
-    ])('without a valid API_URL (%s: %s) the pages may call any https:// address', (apiUrl) => {
+    ])('without a valid API_URL (%s: %s) the pages may call any https:// address, and show its photos', (apiUrl) => {
         expect(contentSecurityPolicy(apiUrl)).toContain("connect-src 'self' https:;");
+        expect(contentSecurityPolicy(apiUrl)).toContain("img-src 'self' data: https://tile.openstreetmap.org https:;");
     });
 });
