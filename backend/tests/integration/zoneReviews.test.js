@@ -336,7 +336,7 @@ describe('Zone reviews with MySQL (HU-36, #490)', () => {
         expect(saved.hiddenAt).toBeNull();
     });
 
-        test('stores an invisible comment as null in MySQL', async () => {
+    test('stores an invisible comment as null in MySQL', async () => {
         // Arrange
         const account = await createUser();
         const zone = await createZone(2);
@@ -451,7 +451,7 @@ describe('Zone reviews with MySQL (HU-36, #490)', () => {
         expect(detail.body.zone.reviewCount).toBe(3);
     });
 
-        test('keeps hasReview true in history and detail after moderation', async () => {
+    test('keeps hasReview true in history and detail after moderation', async () => {
         // Arrange
         const account = await createUser();
         const zone = await createZone(2);
@@ -507,7 +507,7 @@ describe('Zone reviews with MySQL (HU-36, #490)', () => {
         expect(duplicate.body.code).toBe('REVIEW_ALREADY_EXISTS');
     });
 
-        test('rejects offensive words with invisible characters in comments and replies', async () => {
+    test('rejects offensive words with invisible characters in comments and replies', async () => {
         // Arrange
         const account = await createUser();
         const zone = await createZone(2);
@@ -609,5 +609,81 @@ describe('Zone reviews with MySQL (HU-36, #490)', () => {
 
         expect(after.ownerReply).toBe('Gracias');
         expect(after.repliedAt).toBeInstanceOf(Date);
+    });
+
+    test.each([
+        ['multiple invisible characters', 'Hola\u200Bmie\u200Brda'],
+        ['Hangul filler', 'Hola\u3164mierda'],
+        ['combining grapheme joiner', 'Hola\u034Fmierda'],
+        ['variation selector', 'Hola\uFE0Fmierda'],
+    ])('rejects hidden offensive words with %s in MySQL', async (_name, text) => {
+        // Arrange
+        const account = await createUser();
+        const zone = await createZone(2);
+        const owner = await createZoneAdmin(zone);
+        const stay = await createStay(account, zone);
+
+        // Act
+        const rejected = await publish(account.token, stay.id, 5, text);
+
+        // Assert
+        expect(rejected.status).toBe(400);
+        expect(rejected.body.code).toBe('VALIDATION_ERROR');
+
+        expect(await ZoneReview.count({
+            where: { reservationId: stay.id },
+        })).toBe(0);
+
+        // A valid comment can still be published.
+        const created = await publish(account.token, stay.id, 5, 'Excelente');
+
+        expect(created.status).toBe(201);
+
+        const reviewId = created.body.review.id;
+        const invalidReply = await reply(owner.token, reviewId, text);
+
+        expect(invalidReply.status).toBe(400);
+        expect(invalidReply.body.code).toBe('VALIDATION_ERROR');
+
+        const before = await ZoneReview.findByPk(reviewId);
+
+        expect(before.ownerReply).toBeNull();
+        expect(before.repliedAt).toBeNull();
+
+        // A rejected reply does not consume the only administrator reply.
+        const validReply = await reply(owner.token, reviewId, 'Gracias');
+
+        expect(validReply.status).toBe(200);
+
+        const after = await ZoneReview.findByPk(reviewId);
+
+        expect(after.ownerReply).toBe('Gracias');
+        expect(after.repliedAt).toBeInstanceOf(Date);
+    });
+
+    test('preserves compound emojis, flags and skin tones in MySQL', async () => {
+        // Arrange
+        const account = await createUser();
+        const zone = await createZone(2);
+        const owner = await createZoneAdmin(zone);
+        const stay = await createStay(account, zone);
+        const comment = 'Muy bien 👨‍👩‍👧‍👦 🇨🇴 👍🏽';
+        const answer = 'Gracias 👩‍💻 🇨🇴 👍🏽';
+
+        // Act
+        const created = await publish(account.token, stay.id, 5, comment);
+
+        expect(created.status).toBe(201);
+
+        const reviewId = created.body.review.id;
+        const answered = await reply(owner.token, reviewId, answer);
+
+        // Assert
+        expect(answered.status).toBe(200);
+
+        const saved = await ZoneReview.findByPk(reviewId);
+
+        expect(saved.comment).toBe(comment);
+        expect(saved.ownerReply).toBe(answer);
     });
 });

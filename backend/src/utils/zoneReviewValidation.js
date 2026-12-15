@@ -3,6 +3,7 @@
 const { hasOffensiveWord } = require('./offensiveWords');
 
 const MAX_LENGTH = 500;
+const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\u2800]/gu;
 
 // HU-36: remove control characters except tabs and line breaks.
 // Invisible characters alone do not make a visible comment or reply.
@@ -20,6 +21,25 @@ function normalizeReviewText(value) {
     return /^[\s\p{Default_Ignorable_Code_Point}\p{Cc}\u2800]*$/u.test(text)
         ? null
         : text;
+}
+
+// HU-36: an invisible character can be inside a word or between two words,
+// so the text is cut at each one and every run of pieces is checked joined.
+// What is saved does not change, so compound emojis stay whole.
+function hasHiddenOffensiveWord(text) {
+    const pieces = text.split(INVISIBLE);
+
+    for (let start = 0; start < pieces.length; start += 1) {
+        let joined = '';
+
+        for (let end = start; end < pieces.length; end += 1) {
+            joined += pieces[end];
+
+            if (hasOffensiveWord(joined)) return true;
+        }
+    }
+
+    return false;
 }
 
 // HU-36: comments and administrator replies share the same
@@ -47,18 +67,7 @@ function validateText(value, field, required) {
         };
     }
 
-    // Check all three forms because invisible characters can split
-    // a forbidden word or separate it from another word.
-    const compact = text.replace(
-        /[\p{Default_Ignorable_Code_Point}\u2800]/gu,
-        '',
-    );
-
-    if (
-        hasOffensiveWord(value) ||
-        hasOffensiveWord(text) ||
-        hasOffensiveWord(compact)
-    ) {
+    if (hasOffensiveWord(value) || hasHiddenOffensiveWord(text)) {
         return {
             path: field,
             msg: `${field} contains a word that is not allowed`,

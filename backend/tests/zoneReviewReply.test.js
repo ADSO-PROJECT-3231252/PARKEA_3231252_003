@@ -285,7 +285,7 @@ describe('Zone administrator replies to reviews (HU-36, #490)', () => {
         expect(updateReview).not.toHaveBeenCalled();
     });
 
-        test('trims the administrator reply before saving it', async () => {
+    test('trims the administrator reply before saving it', async () => {
         // Arrange
         const body = { reply: '   Thank you   ' };
 
@@ -402,7 +402,7 @@ describe('Zone administrator replies to reviews (HU-36, #490)', () => {
         expect(updateReview).not.toHaveBeenCalled();
     });
 
-        test.each([
+    test.each([
         ['U+200B', '\u200B'],
         ['U+00AD', '\u00AD'],
         ['U+2060', '\u2060'],
@@ -494,5 +494,35 @@ describe('Zone administrator replies to reviews (HU-36, #490)', () => {
             }),
         );
         expect(updateReview).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        ['multiple invisible characters', 'Hola\u200Bmie\u200Brda'],
+        ['Hangul filler', 'Hola\u3164mierda'],
+        ['combining grapheme joiner', 'Hola\u034Fmierda'],
+        ['variation selector', 'Hola\uFE0Fmierda'],
+    ])('rejects offensive replies hidden with %s', async (_name, text) => {
+        // Arrange
+        const body = { reply: text };
+
+        // Act
+        const res = await reply(body);
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('VALIDATION_ERROR');
+        expect(updateReview).not.toHaveBeenCalled();
+    });
+
+    test('preserves compound emojis and flags in replies', async () => {
+        // Arrange
+        const text = 'Muy bien 👨‍👩‍👧‍👦 🇨🇴 👍🏽';
+
+        // Act
+        const res = await reply({ reply: text });
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.review.ownerReply).toBe(text);
     });
 });

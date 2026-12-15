@@ -246,7 +246,7 @@ describe('Creating a zone review (HU-36, #490)', () => {
         expect(createReview).not.toHaveBeenCalled();
     });
 
-        test('trims the comment before saving it', async () => {
+    test('trims the comment before saving it', async () => {
         // Arrange
         const body = {
             rating: 5,
@@ -383,7 +383,7 @@ describe('Creating a zone review (HU-36, #490)', () => {
         },
     );
 
-        test.each([
+    test.each([
         ['U+200B', '\u200B'],
         ['U+00AD', '\u00AD'],
         ['U+2060', '\u2060'],
@@ -434,5 +434,38 @@ describe('Creating a zone review (HU-36, #490)', () => {
                 transaction,
             }),
         );
+    });
+
+    test.each([
+        ['multiple invisible characters', 'Hola\u200Bmie\u200Brda'],
+        ['Hangul filler', 'Hola\u3164mierda'],
+        ['combining grapheme joiner', 'Hola\u034Fmierda'],
+        ['variation selector', 'Hola\uFE0Fmierda'],
+    ])('rejects offensive comments hidden with %s', async (_name, comment) => {
+        // Arrange
+        const body = {
+            rating: 5,
+            comment,
+        };
+
+        // Act
+        const res = await publish(body);
+
+        // Assert
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('VALIDATION_ERROR');
+        expect(createReview).not.toHaveBeenCalled();
+    });
+
+    test('preserves compound emojis and flags in comments', async () => {
+        // Arrange
+        const comment = 'Muy bien 👨‍👩‍👧‍👦 🇨🇴 👍🏽';
+
+        // Act
+        const res = await publish({ rating: 5, comment });
+
+        // Assert
+        expect(res.status).toBe(201);
+        expect(res.body.review.comment).toBe(comment);
     });
 });
