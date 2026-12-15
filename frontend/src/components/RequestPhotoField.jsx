@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import PhotoPicker from './PhotoPicker';
 import PhotoThumbnail from './PhotoThumbnail';
@@ -7,6 +8,13 @@ import PhotoThumbnail from './PhotoThumbnail';
 // the request is approved, the photo moves to the zone.
 export default function RequestPhotoField({ value, onChange, onPreparing, error, pickerRef, disabled = false }) {
     const errorId = 'request-photo-api-error';
+    // While a new photo is prepared, the one chosen cannot be taken out: it
+    // would come back when the new one is ready
+    const [preparing, setPreparing] = useState(false);
+    const handlePreparing = (isPreparing) => {
+        setPreparing(isPreparing);
+        onPreparing?.(isPreparing);
+    };
     return (
         <fieldset className="min-w-0" aria-describedby={error ? errorId : undefined}>
             <legend className="text-label text-neutral-900">
@@ -30,7 +38,7 @@ export default function RequestPhotoField({ value, onChange, onPreparing, error,
                 id="request-photo"
                 label={value ? 'Cambiar foto' : 'Elegir foto'}
                 onPicked={onChange}
-                onPreparing={onPreparing}
+                onPreparing={handlePreparing}
                 disabled={disabled}
                 className="mt-3"
             >
@@ -38,11 +46,14 @@ export default function RequestPhotoField({ value, onChange, onPreparing, error,
                     <button
                         type="button"
                         onClick={() => {
+                            // #412: aria-disabled while a new photo is prepared, so the click still arrives here
+                            if (preparing) return;
                             onChange(null);
                             pickerRef?.current?.focus();
                         }}
                         disabled={disabled}
-                        className="flex w-fit items-center justify-center gap-2 rounded-md border border-danger bg-white px-4 py-2 text-label text-danger transition-colors hover:bg-danger-soft disabled:opacity-60"
+                        aria-disabled={preparing || undefined}
+                        className="flex w-fit items-center justify-center gap-2 rounded-md border border-danger bg-white px-4 py-2 text-label text-danger transition-colors hover:bg-danger-soft disabled:opacity-60 aria-disabled:cursor-wait aria-disabled:opacity-60"
                     >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                         Quitar foto

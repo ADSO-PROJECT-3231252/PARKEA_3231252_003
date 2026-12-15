@@ -222,6 +222,30 @@ describe('The photo of a request (HU-35 AC-01, AC-02)', () => {
         expect(screen.getByRole('button', { name: 'Enviar solicitud' })).toBeInTheDocument();
     });
 
+    test('while a new photo is prepared, "Quitar foto" does nothing, so the photo never goes and comes back', async () => {
+        // Arrange: a photo is chosen, and the next one is ready only when the test says so
+        const user = renderScreen();
+        await screen.findByRole('heading', { name: 'Datos del parqueadero' });
+        await user.upload(within(photoField()).getByLabelText('Elegir foto'), FILE);
+        await within(photoField()).findByRole('img', { name: 'Foto elegida del parqueadero' });
+        let ready;
+        preparePhoto.mockReturnValue(new Promise((resolve) => {
+            ready = resolve;
+        }));
+        await user.upload(within(photoField()).getByLabelText('Cambiar foto'), FILE);
+
+        // Act
+        const remove = within(photoField()).getByRole('button', { name: 'Quitar foto' });
+        await user.click(remove);
+
+        // Assert: the photo chosen is still there, and then the new one takes its place
+        expect(remove).toHaveAttribute('aria-disabled', 'true');
+        expect(within(photoField()).getByRole('img', { name: 'Foto elegida del parqueadero' })).toBeInTheDocument();
+        ready({ ...PREPARED, preview: 'data:image/webp;base64,OTRA' });
+        await waitFor(() => expect(within(photoField()).getByRole('img', { name: 'Foto elegida del parqueadero' })).toHaveAttribute('src', 'data:image/webp;base64,OTRA'));
+        expect(within(photoField()).getByRole('button', { name: 'Quitar foto' })).not.toHaveAttribute('aria-disabled');
+    });
+
     test('an error of a field of the request still goes to its field, also with a photo', async () => {
         // Arrange
         const user = renderScreen();
