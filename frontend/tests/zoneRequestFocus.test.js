@@ -188,4 +188,21 @@ describe('The focus after a change of page or of filter (#526)', () => {
         await screen.findByText('Mostrando 1 a 1 de 1 solicitudes');
         expect(screen.getByRole('button', { name: 'Todas' })).toHaveFocus();
     });
+
+    test('a change of filter forgets the focus that "Reintentar" asked for', async () => {
+        // Arrange: the first list fails, and the second one is still being read when the filter changes
+        getZoneRequests.mockRejectedValueOnce({ response: { status: 500, data: { code: 'INTERNAL_ERROR' } } });
+        getZoneRequests.mockReturnValueOnce(new Promise(() => {}));
+        getZoneRequests.mockResolvedValue(answer());
+        const user = userEvent.setup();
+        render(<MemoryRouter><AdminParkingRequests /></MemoryRouter>);
+        await user.click(await screen.findByRole('button', { name: 'Reintentar' }));
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'Todas' }));
+
+        // Assert: the button pressed keeps the focus, the range does not take it
+        await screen.findByText('Mostrando 1 a 1 de 1 solicitudes');
+        expect(screen.getByRole('button', { name: 'Todas' })).toHaveFocus();
+    });
 });
