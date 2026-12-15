@@ -71,11 +71,13 @@ function holdLinksUntil(count) {
 
 // An account that signed up more than 24 hours ago and never opened its
 // link: its only link expired without being used, so a new sign-up with its
-// email takes its place (HU-30)
-async function expiredAccount() {
+// email takes its place (HU-30). `ids` can choose the id of the account and
+// of its link.
+async function expiredAccount(ids = {}) {
     const rol = await Rol.findOne({ where: { name: 'user' } });
     const person = newPerson();
     const usuario = await Usuario.create({
+        id: ids.userId,
         fullName: 'Cuenta Vieja',
         email: person.email,
         password: 'not-used',
@@ -86,11 +88,29 @@ async function expiredAccount() {
         termsAcceptedAt: new Date(),
     });
     const oldLink = await EmailVerificationToken.create({
+        id: ids.linkId,
         userId: usuario.id,
         tokenHash: unique().repeat(8),
         expiresAt: inMinutes(-60),
     });
     return { usuario, oldLink, person };
+}
+
+// `count` expired accounts whose ids come one after the other in the user_id
+// index of email_verification_tokens. The old link of every other account
+// sorts before any new link and the rest sort after, so every new link goes
+// into the gap between two neighbors. With an update by user_id, two
+// neighbors each locked the gap where the other one then inserted its link:
+// the deadlock of #502 for accounts that already had links, in every run.
+function neighborAccounts(count) {
+    const prefix = unique();
+    const number = (i, length) => String(i).padStart(length, '0');
+    return Promise.all(Array.from({ length: count }, (_, i) => expiredAccount({
+        userId: `${prefix}-0000-4000-8000-${number(i, 12)}`,
+        linkId: i % 2 === 0
+            ? `00000000-0000-4000-8000-${prefix}${number(i, 4)}`
+            : `ffffffff-ffff-4fff-bfff-${prefix}${number(i, 4)}`,
+    })));
 }
 
 const unusedLinksOf = (userId) => EmailVerificationToken.count({ where: { userId, usedAt: null } });
@@ -176,5 +196,31 @@ describe('Sign-ups at the same time (#502)', () => {
         await account.oldLink.reload();
         expect(account.oldLink.usedAt).toBeInstanceOf(Date);
         expect(await unusedLinksOf(account.usuario.id)).toBe(1);
+    });
+
+    // Accounts that already have links: they are expired by their id, so no
+    // gap of the index is locked (#502)
+    test.each([
+        ['"Reenviar correo"', 200, (account, network) => request(app).post('/api/auth/resend-verification')
+            .set('X-Forwarded-For', network).send({ email: account.person.email })],
+        ['sign-ups that take the place of an expired account', 201,
+            (account, network) => signUp(account.person, network)],
+    ])('10 %s at the same time, of accounts next to each other in the index', async (_, status, send) => {
+        // Arrange
+        const accounts = await neighborAccounts(10);
+        const network = fromNewNetwork();
+        const links = holdLinksUntil(10);
+
+        // Act
+        const answers = await Promise.all(accounts.map((account) => send(account, network)));
+
+        // Assert
+        expect(links.waiting()).toBe(10);
+        expect(answers.map((res) => res.status)).toEqual(Array(10).fill(status));
+        for (const { usuario, oldLink } of accounts) {
+            await oldLink.reload();
+            expect(oldLink.usedAt).toBeInstanceOf(Date);
+            expect(await unusedLinksOf(usuario.id)).toBe(1);
+        }
     });
 });
