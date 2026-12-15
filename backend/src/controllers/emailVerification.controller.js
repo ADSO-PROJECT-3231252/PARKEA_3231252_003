@@ -8,11 +8,29 @@ const TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours (AC-01)
 
 // Creates a new verification link for the account. The links it had before
 // stop working, so only the newest one can be used (AC-05).
-async function crearEnlaceVerificacion(userId, transaction) {
-    await EmailVerificationToken.update(
-        { usedAt: new Date() },
-        { where: { userId, usedAt: null }, transaction }
-    );
+// #502: an update by user_id would lock the gaps of that index next to the
+// links of the account (or where they would go, if it has none), and two
+// requests at the same time that each lock a gap where the other one then
+// inserts its new link end in a deadlock (500). Every caller locks the
+// account before any read that locks nothing, and so does every request
+// that uses or deletes its links: the links are found with a read that
+// locks nothing, which already sees all of them, and expired by their id,
+// which locks only those rows. A new account has no links yet, so isNew
+// skips the query.
+async function crearEnlaceVerificacion(userId, transaction, { isNew = false } = {}) {
+    if (!isNew) {
+        const unused = await EmailVerificationToken.findAll({
+            attributes: ['id'],
+            where: { userId, usedAt: null },
+            transaction,
+        });
+        if (unused.length > 0) {
+            await EmailVerificationToken.update(
+                { usedAt: new Date() },
+                { where: { id: unused.map((link) => link.id) }, transaction }
+            );
+        }
+    }
 
     const { token, tokenHash } = createSecureToken();
     await EmailVerificationToken.create({

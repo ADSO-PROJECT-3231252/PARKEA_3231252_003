@@ -29,10 +29,11 @@ answers 404 `ZONE_NOT_FOUND`, like a zone that does not exist. A zone admin
 gets 403 `FORBIDDEN_ROLE` on every `/admin/*` route and on `POST /zones`. The
 vehicles, reservations and payments belong to users: an administrator gets
 403 `FORBIDDEN_ROLE` there (#316). The role is read from the database on
-every request, not from the token. Creating a reservation and paying it read
-the account again after locking it (#348): if an administrator deactivated it
-or changed its role while the request waited, it answers 403
-`ACCOUNT_DEACTIVATED` or `FORBIDDEN_ROLE` and saves nothing.
+every request, not from the token. Creating or paying a reservation (#348)
+and creating, replying to or hiding a zone review (#490) read the account
+again after locking it. If an administrator deactivated the account while
+the request waited, the API returns 403 `ACCOUNT_DEACTIVATED`. If the role
+changed, it returns 403 `FORBIDDEN_ROLE`. In both cases, nothing is saved.
 
 An account that has not accepted the current version of the terms and the
 personal data policy (#376, Ley 1581 de 2012) answers 403
@@ -92,6 +93,7 @@ counted only per network, so everyone on that network shares their count
 | `/auth/register` | 30 every hour per network, and 20 every 15 minutes per network | The 30: only the accounts that are created. The 20: only the sign-ups rejected because the email or the document is already registered (409); not form errors, not an old version of the terms (#376), not created accounts, not server errors (#383) |
 | `/auth/reset-password` | 10 every 15 minutes per network | Only failed tries (a link that is not valid, used or expired, a password that is not valid). Not the ones that work, not server errors |
 | `/users/me/password` | 5 every 15 minutes per account, from any network | Only failed changes (a wrong current password, a new password that is not valid or is the same). Not the ones that work, not server errors |
+| `/reservations/:reservationId/review` | 30 every hour per account, from any network | Every attempt to publish a review after authentication and session checks, including invalid ratings, offensive comments and duplicate reviews (#490) |
 
 ## Vehicles
 
@@ -200,6 +202,27 @@ Volkswagen when "VW" is typed. Two of the brands of the answer:
 | PUT | `/zones/:id` | Admin, zone admin | Edit a zone and its vehicle types (a zone admin: see below); adjusts the spots of each type whose capacity changes (HU-21, HU-31). Same rules as creation, opening hours included. New hours apply to new reservations and extensions; existing reservations keep their times (HU-29). `contactPhone` (HU-33) changes only when it comes in the body (`null` removes it), also from a zone admin. Lowering the spots of a type disables only spots of that type with no `Pending` or `Active` reservation from now on, the highest numbers first; below the spots of the type in use it answers 400 `CAPACITY_BELOW_IN_USE` with `vehicleType` and `spotsInUse` (#373). A type left out of the list is turned off (see below) |
 | PATCH | `/zones/:id/toggle` | Admin, zone admin | Activate/deactivate a zone (HU-19). The body says the state wanted, `{ "isActive": true }` or `false` (#304): repeating it changes nothing, so two admins who deactivate it at the same time both leave it inactive. Without a real boolean it answers 400 `VALIDATION_ERROR` |
 | GET, PUT, DELETE | `/zones/:id/photo` | See below | The photo of the zone and its small version (HU-35, see [Photo of a zone](#photo-of-a-zone-hu-35)) |
+
+### Zone review statistics (HU-36)
+
+`GET /zones` and `GET /zones/:id` include the following fields for each zone:
+
+| Field | Type | Description |
+|---|---|---|
+| `averageRating` | Number or null | Average rating of visible reviews, with up to four decimal places. The frontend handles display rounding. Returns `null` when there are no visible reviews |
+| `reviewCount` | Number | Number of visible reviews. Returns `0` when there are none |
+
+Both values are calculated in a single grouped query for all requested zones.
+Hidden reviews are excluded from both calculations.
+
+Example:
+
+```json
+{
+    "averageRating": 4.5,
+    "reviewCount": 12
+}
+```
 
 ### Zone administrators (HU-32)
 
@@ -613,6 +636,146 @@ The rules of `POST /zones` are checked first, in the same order, and an error of
 
 Approving does, in one transaction: the zone with its vehicle types, spots, opening hours and phone; the account as its administrator (`zone_admins`, with the super admin in `added_by`); the role `user` becomes `zone_admin` (a zone admin keeps it and gets one more zone); the request `Approved` with its `zoneId`; and `request_approved` in the change log. The vehicles, reservations and sessions of the person are not touched. If one step fails, nothing changes. Rejecting saves the reason and logs `request_rejected`. Both lock the two accounts (in the order of their id, like `PATCH /admin/users/:id/role`) and then the request, so two answers at the same moment give one, and the other answers 409 `ZONE_REQUEST_ALREADY_REVIEWED`. Other answers: 404 `ZONE_REQUEST_NOT_FOUND`, 409 `ZONE_REQUEST_ACCOUNT_DEACTIVATED` (the account of the request is deactivated: it cannot be approved), 409 `ZONE_REQUEST_ACCOUNT_IS_ADMIN` (the account was made super admin after sending it: it cannot be approved, because only a user or a zone admin is in `zone_admins`, but it can be rejected), and 409 `ZONE_NAME_TAKEN` if a zone took the name after the request. After the answer, an email tells the person: the approval with a link to the administrator login, the rejection with the reason and a link to `/parking-request`. An email that fails only goes to the server log.
 
+## Zone reviews (HU-36)
+
+| Method | Route | Access | Description |
+|---|---|---|---|
+| POST | `/reservations/:reservationId/review` | User (owner) | Publish one review per finished reservation |
+| GET | `/zones/:id/reviews` | Public | List visible reviews and administrator replies, newest first |
+| POST | `/my-parking/reviews/:reviewId/reply` | Zone admin | Reply once to a visible review of a managed zone |
+| PATCH | `/admin/reviews/:reviewId/hide` | Admin | Hide a review and record the moderation action in the change log |
+
+Creating, replying to or hiding a review locks the account and reads it
+again inside the transaction (#348). If the account was deactivated
+while the request waited, the API returns 403 `ACCOUNT_DEACTIVATED`.
+If the role changed, it returns 403 `FORBIDDEN_ROLE`. In both cases,
+nothing is saved.
+
+### POST /reservations/:reservationId/review
+
+Requires a user session. A zone administrator with a user session can review
+reservations outside the zones they manage.
+
+Request body:
+
+```json
+{
+    "rating": 5,
+    "comment": "Excellent service"
+}
+```
+
+| Field | Required | Rules |
+|---|---|---|
+| `rating` | Yes | Integer between 1 and 5 |
+| `comment` | No | Up to 500 characters after trimming. Comments containing only whitespace or invisible characters are stored as `null`. Offensive words are rejected, including those disguised with invisible characters (#281) |
+
+Only the owner of a `Finished` reservation can publish a review.
+A reservation can have only one review, even when two requests arrive
+at the same time. A zone administrator cannot review their own zone.
+
+| Status | Code | Description |
+|---|---|---|
+| 201 | — | Review created. Returns `review` with `id`, `reservationId`, `zoneId`, `rating` and `comment` |
+| 400 | `VALIDATION_ERROR` | Invalid rating or comment |
+| 401 | `NO_TOKEN` | Authentication is required |
+| 403 | `ACCOUNT_DEACTIVATED` | The account has been deactivated |
+| 403 | `FORBIDDEN_ROLE` | The account does not have a role allowed to publish reviews |
+| 403 | `WRONG_SESSION` | A user session is required |
+| 403 | `REVIEW_OWN_ZONE` | The author manages this zone |
+| 404 | `RESERVATION_NOT_FOUND` | The reservation does not exist or belongs to another user |
+| 409 | `RESERVATION_NOT_FINISHED` | The reservation has not finished |
+| 409 | `REVIEW_ALREADY_EXISTS` | The reservation already has a review |
+| 429 | `TOO_MANY_REQUESTS` | The account has reached 30 attempts in one hour. The response includes `Retry-After` |
+
+### GET /zones/:id/reviews
+
+Public endpoint. Returns visible reviews in descending creation order.
+The author's name is shortened using the same rule as the zone
+administrator panel (`utils/shortName.js`, AC-04).
+Private account information is excluded.
+
+Example response:
+
+```json
+{
+    "reviews": [
+        {
+            "id": "33333333-3333-4333-8333-333333333333",
+            "rating": 5,
+            "comment": "Excellent service",
+            "author": "Laura M.",
+            "ownerReply": "Thank you for your review",
+            "repliedAt": "2026-12-13T15:00:00.000Z",
+            "createdAt": "2026-12-13T14:00:00.000Z"
+        }
+    ]
+}
+```
+
+A review without a reply has `ownerReply` and `repliedAt` set to `null`.
+
+| Status | Code | Description |
+|---|---|---|
+| 200 | — | Visible reviews, or an empty `reviews` array |
+| 404 | `ZONE_NOT_FOUND` | The zone does not exist |
+
+### POST /my-parking/reviews/:reviewId/reply
+
+Requires a zone administrator with an administrator session.
+Only an administrator of the reviewed zone can reply.
+
+Request body:
+
+```json
+{
+    "reply": "Thank you for your review"
+}
+```
+
+The reply is required and accepts up to 500 characters after trimming.
+Offensive words are rejected, including those disguised with invisible
+characters (#281). Each review can receive only one reply.
+
+A reply containing only whitespace or invisible characters returns
+400 `VALIDATION_ERROR` with `reply is required`. The rejected attempt
+does not consume the administrator's only opportunity to reply.
+
+| Status | Code | Description |
+|---|---|---|
+| 200 | — | Reply saved. Returns `review` with `id`, `ownerReply` and `repliedAt` |
+| 400 | `VALIDATION_ERROR` | Missing, invalid or offensive reply |
+| 401 | `NO_TOKEN` | Authentication is required |
+| 403 | `ACCOUNT_DEACTIVATED` | The account has been deactivated |
+| 403 | `FORBIDDEN_ROLE` | The account is not a zone administrator |
+| 403 | `WRONG_SESSION` | An administrator session is required |
+| 404 | `REVIEW_NOT_FOUND` | The review does not exist, is hidden or belongs to an unmanaged zone |
+| 409 | `REVIEW_ALREADY_ANSWERED` | The review already has a reply |
+
+### PATCH /admin/reviews/:reviewId/hide
+
+Requires a super administrator with an administrator session.
+No request body is required.
+
+The review remains in the database with `isHidden`, `hiddenBy` and
+`hiddenAt` updated. Both the public list and the rating statistics exclude
+the hidden review.
+
+The action is recorded as `review_hidden` in `admin_action_logs`, with
+the administrator, the author, the zone and the review identifier.
+The review update and the audit entry share one transaction. If the audit
+entry fails, the review remains visible.
+
+| Status | Code | Description |
+|---|---|---|
+| 200 | — | Review hidden. Returns `review` with `id`, `isHidden` and `hiddenAt` |
+| 401 | `NO_TOKEN` | Authentication is required |
+| 403 | `ACCOUNT_DEACTIVATED` | The account has been deactivated |
+| 403 | `FORBIDDEN_ROLE` | Only the super administrator can hide reviews |
+| 403 | `WRONG_SESSION` | An administrator session is required |
+| 404 | `REVIEW_NOT_FOUND` | The review does not exist |
+| 409 | `REVIEW_ALREADY_HIDDEN` | The review is already hidden |
+
 ## Reservations
 
 | Method | Route | Access | Description |
@@ -623,6 +786,31 @@ Approving does, in one transaction: the zone with its vehicle types, spots, open
 | PATCH | `/reservations/:id/cancel` | User (owner) | Cancel a reservation (HU-16). A `Pending` one (not paid) while its 15 minutes to pay last, even after its start time (#316); once they end it answers 400 `RESERVATION_EXPIRED` and changes nothing, like the payment, even if the job has not marked it `Expired` yet (#347). An `Expired` one answers the same. An `Active` one (paid) only before its start time, otherwise 409 `RESERVATION_ALREADY_STARTED` (#316). A `Cancelled` or `Finished` one answers 409 `RESERVATION_NOT_CANCELLABLE`. What was paid is marked Refunded, extensions included |
 | PATCH | `/reservations/:id/finish` | User (owner) | Finish an open stay when the user leaves (HU-27). Charges every started hour, subtracts what was paid and creates a pending balance if something is still owed. Optional `expectedHours` (the hours shown to the user): if another hour started meanwhile it answers 409 `STAY_AMOUNT_CHANGED` with the new amount |
 | PATCH | `/reservations/:id/extend` | User (owner) | Extend a paid stay that has not ended (HU-28). `{ fromEndTime, newEndTime, paymentMethod, cardLastFour }` pays the added time now; `{ fromEndTime, openEnded: true }` turns it into an open stay, paid when it ends. Never more than 24 hours from the entry, nor past the closing time of the zone (HU-29). If the exit time changed in another tab it answers 409 `RESERVATION_CHANGED`. A stay never changes spot: if another reservation holds it in the added time, it answers 409 `SPOT_RESERVED_LATER` with `freeUntil` (#373) |
+
+### Reservation review status (HU-36)
+
+Both `GET /reservations` and `GET /reservations/:id` include the boolean
+field `hasReview` in each reservation.
+
+| Field | Type | Description |
+|---|---|---|
+| `hasReview` | Boolean | `true` when the reservation already has a review, including a hidden one. Otherwise `false` |
+
+The frontend shows "Calificar" only when the reservation has status
+`Finished` and `hasReview` is `false` (#491).
+
+Hiding a review does not allow the user to publish another one for the
+same reservation. The API only reads the review identifier and does not
+include the review itself in these responses.
+
+Example:
+
+```json
+{
+    "status": "Finished",
+    "hasReview": false
+}
+```
 
 ### Reservations and vehicle types (HU-31)
 

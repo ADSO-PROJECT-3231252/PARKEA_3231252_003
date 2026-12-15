@@ -12,6 +12,7 @@ const { vehicleTypesErrors, vehicleTypesOf } = require('../utils/zoneVehicleType
 const { zoneIdsOf, managesZone } = require('../services/zoneAdmins');
 const { crearZonaCompleta, filasHorario } = require('../services/zoneCreation');
 const { contactPhoneOf } = require('../utils/contactPhone');
+const { withReviewStats } = require('../services/zoneReviews');
 
 // HU-29: every zone is sent with its opening hours (Zona.toJSON)
 const CON_HORARIO = { model: ZoneSchedule, as: 'schedules' };
@@ -31,10 +32,19 @@ async function getZonas(req, res, next) {
     // #373: availableSlots is calculated from the reservations, for all the
     // zones in one query, and they are ordered by it (then by name). HU-31:
     // each zone with the vehicle types it accepts.
-    const zonas = await enUnMomento(async (transaction) => withVehicleTypes(
-      await Zona.findAll({ where: { isActive: true }, include: [CON_HORARIO], transaction }),
-      { transaction },
-    ));
+    const zonas = await enUnMomento(async (transaction) => {
+      const activas = await Zona.findAll({
+        where: { isActive: true },
+        include: [CON_HORARIO],
+        transaction,
+      });
+
+      await withVehicleTypes(activas, { transaction });
+      await withReviewStats(activas, { transaction });
+
+      return activas;
+    });
+
     zonas.sort((a, b) => shareFree(b) - shareFree(a) || a.name.localeCompare(b.name, 'es'));
     // HU-35: the version of the photo of each zone. It changes no count, so
     // it is read after them.
@@ -480,7 +490,10 @@ async function getZonaPorId(req, res, next) {
     // each vehicle type the zone accepts
     const zona = await enUnMomento(async (transaction) => {
       const leida = await Zona.findByPk(id, { include: [CON_HORARIO], transaction });
-      if (leida) await withVehicleTypes([leida], { transaction });
+      if (leida) {
+        await withVehicleTypes([leida], { transaction });
+        await withReviewStats([leida], { transaction });
+      }
       return leida;
     });
     if (!zona) {

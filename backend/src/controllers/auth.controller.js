@@ -136,7 +136,9 @@ async function register(req, res, next) {
                 ? await emailAccount.update(datos, { transaction })
                 : await Usuario.create(datos, { transaction });
 
-            const token = await crearEnlaceVerificacion(usuario.id, transaction);
+            // #502: an account that takes the place of an expired one still
+            // expires its old links; a new account has none
+            const token = await crearEnlaceVerificacion(usuario.id, transaction, { isNew: !emailAccount });
             return { usuario, token };
         });
 
