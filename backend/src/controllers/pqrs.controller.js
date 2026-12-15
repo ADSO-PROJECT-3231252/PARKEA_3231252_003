@@ -3,6 +3,7 @@ const codes = require('../constants/errorCodes');
 const mailer = require('../utils/mailer');
 
 const order = [['createdAt', 'DESC'], ['id', 'DESC']];
+const zone = { model: Zona, as: 'zone', attributes: ['id', 'name'] };
 const missing = { code: codes.PQRS_NOT_FOUND, message: 'PQRS not found' };
 const closed = { code: codes.PQRS_ALREADY_ANSWERED, message: 'PQRS already answered' };
 
@@ -16,19 +17,35 @@ async function create(req, res) {
 }
 
 async function mine(req, res) {
-    const pqrs = await Pqrs.findAll({ where: { userId: req.usuario.id }, order });
+    const pqrs = await Pqrs.findAll({
+        where: { userId: req.usuario.id }, attributes: { exclude: ['answeredBy'] }, include: [zone], order,
+    });
     return res.json({ pqrs });
 }
 
 async function inbox(req, res) {
     const where = req.query.status ? { status: req.query.status } : {};
-    return res.json({ pqrs: await Pqrs.findAll({ where, order }) });
+    const pqrs = await Pqrs.findAll({
+        where, order, include: [{ model: Usuario, as: 'user', attributes: ['fullName', 'email'] }, zone],
+    });
+    return res.json({ pqrs });
 }
 
 // Serialize decisions for the same request. A failed mail submission rolls
 // the answer back so the administrator can retry it.
 async function decide(req, res, answer) {
     const result = await sequelize.transaction(async (transaction) => {
+        // Authentication read the role before this transaction. Lock the account
+        // first so deactivation or a role change cannot race the decision.
+        const admin = await Usuario.findByPk(req.usuario.id, {
+            attributes: ['isActive', 'roleId'], transaction, lock: transaction.LOCK.UPDATE,
+        });
+        if (!admin?.isActive) {
+            return { status: 403, body: { code: codes.ACCOUNT_DEACTIVATED, message: 'This account has been deactivated' } };
+        }
+        if (admin.roleId !== req.usuario.roleId) {
+            return { status: 403, body: { code: codes.FORBIDDEN_ROLE, message: 'Administrator role required' } };
+        }
         const pqrs = await Pqrs.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
         if (!pqrs) return { status: 404, body: missing };
         if (pqrs.status === 'Answered') return { status: 409, body: closed };

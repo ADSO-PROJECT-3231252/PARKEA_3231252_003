@@ -9,12 +9,20 @@ module.exports = (sequelize, D) => {
         message: { type: D.STRING(2000), allowNull: false },
         zoneId: D.UUID,
         status: { type: D.ENUM(...STATUSES), defaultValue: 'New', allowNull: false },
-        answer: D.TEXT('medium'),
+        answer: D.STRING(2000),
         answeredBy: D.UUID,
         answeredAt: D.DATE,
-    }, { tableName: 'pqrs', underscored: true });
+    }, {
+        tableName: 'pqrs',
+        underscored: true,
+        indexes: [
+            { name: 'pqrs_user_created', fields: ['user_id', 'created_at'] },
+            { name: 'pqrs_status_created', fields: ['status', 'created_at'] },
+        ],
+    });
     Pqrs.associate = ({ Usuario, Zona }) => {
-        Pqrs.belongsTo(Usuario, { foreignKey: 'userId', as: 'user' });
+        Pqrs.belongsTo(Usuario, { foreignKey: 'userId', as: 'user', onDelete: 'RESTRICT' });
+        Pqrs.belongsTo(Usuario, { foreignKey: 'answeredBy', as: 'responder', onDelete: 'SET NULL' });
         Pqrs.belongsTo(Zona, { foreignKey: 'zoneId', as: 'zone' });
     };
     return Pqrs;

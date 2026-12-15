@@ -230,11 +230,17 @@ describe('Verification email (HU-30)', () => {
 });
 
 test('sends the PQRS answer in text and safely escaped in the PARKEA email (#492)', async () => {
+    // Arrange
     const { enviarRespuestaPqrs } = loadMailer({});
-    await enviarRespuestaPqrs('ana@correo.test', 'Ana Rojas', 'Entrada', 'Usa <entrada B>');
+    const answer = 'Usa <entrada B>\r\n\r\nGracias.\nPARKEA';
+
+    // Act
+    await enviarRespuestaPqrs('ana@correo.test', 'Ana Rojas', 'Entrada', answer);
+
+    // Assert
     const [email] = sendMail.mock.calls[0];
     expect(email.to).toBe('ana@correo.test');
-    expect(email.text).toContain('Usa <entrada B>');
-    expect(email.html).toContain('Usa &lt;entrada B&gt;');
+    expect(email.text).toContain(answer);
+    expect(email.html).toContain('Usa &lt;entrada B&gt;<br><br>Gracias.<br>PARKEA');
     expect(email.attachments[0].cid).toBe('parkea-logo');
 });

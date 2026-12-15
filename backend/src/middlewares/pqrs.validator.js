@@ -8,17 +8,21 @@ function check(req, res, next) {
     return next();
 }
 
-const text = (field) => body(field).isString().bail().trim().notEmpty().bail();
+// Keep paragraph breaks and tabs; discard other control characters before counting.
+const text = (field, max) => body(field).isString().bail()
+    .customSanitizer(value => value.replace(/\p{Cc}/gu, ch => /[\t\n\r]/.test(ch) ? ch : '').trim())
+    .custom(value => /[^\s\p{Default_Ignorable_Code_Point}\p{Cc}\u2800]/u.test(value)).bail()
+    .custom(value => [...value].length <= max);
 const id = param('id').isString().bail().isUUID();
 module.exports = {
     submission: [
         body('type').isString().bail().isIn(TYPES),
-        text('subject').isLength({ max: 100 }),
-        text('message').isLength({ max: 2000 }),
+        text('subject', 100),
+        text('message', 2000),
         body('zoneId').optional({ values: 'null' }).isString().bail().isUUID(),
         check,
     ],
     filter: [query('status').optional().isString().bail().isIn(STATUSES), check],
     review: [id, check],
-    answer: [id, text('answer'), check],
+    answer: [id, text('answer', 2000), check],
 };

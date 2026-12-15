@@ -1,0 +1,39 @@
+const { Sequelize } = require('sequelize');
+const { testDatabaseUrl, sequelizeCli } = require('./globalSetup');
+
+const file = '20261215100000-create-pqrs.js';
+const url = new URL(testDatabaseUrl());
+url.pathname = url.pathname.replace(/_test$/, '_migration_pqrs_test');
+const db = new Sequelize(url.href, { logging: false });
+const cli = (command, args) => sequelizeCli(command, url.href, args);
+
+afterAll(async () => {
+    await db.close();
+    cli('db:drop');
+});
+
+test('the PQRS migration creates the columns, indexes and foreign keys and can be undone and reapplied', async () => {
+    // Arrange
+    cli('db:drop');
+    cli('db:create');
+    cli('db:migrate', ['--to', file]);
+
+    // Act
+    const ddl = async () => (await db.query('SHOW CREATE TABLE pqrs'))[0][0]['Create Table'];
+    const first = await ddl();
+    cli('db:migrate:undo', ['--name', file]);
+    const [tables] = await db.query("SHOW TABLES LIKE 'pqrs'");
+    cli('db:migrate', ['--to', file]);
+
+    // Assert
+    expect(tables).toHaveLength(0);
+    expect(await ddl()).toBe(first);
+    expect(first).toContain('KEY `pqrs_user_created` (`user_id`,`created_at`)');
+    expect(first).toContain('KEY `pqrs_status_created` (`status`,`created_at`)');
+    expect(first).toMatch(/FOREIGN KEY \(`answered_by`\) REFERENCES `users` \(`id`\) ON DELETE SET NULL/i);
+    const [rules] = await db.query(`SELECT DELETE_RULE AS rule FROM information_schema.REFERENTIAL_CONSTRAINTS
+        WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'pqrs' AND REFERENCED_TABLE_NAME = 'users'`);
+    expect(rules.map(row => row.rule).sort()).toEqual(['RESTRICT', 'SET NULL']);
+    expect(first).toContain('`answer` varchar(2000)');
+    expect(first).toContain('CONSTRAINT `pqrs_status_fields` CHECK');
+}, 120000);
