@@ -119,6 +119,9 @@ describe('Signing up creates the account as not verified (HU-30, AC-01)', () => 
         const lifetime = new Date(stored.expiresAt).getTime() - Date.now();
         expect(lifetime).toBeGreaterThan(24 * HOUR - 60 * 1000);
         expect(lifetime).toBeLessThanOrEqual(24 * HOUR);
+        // #502: a new account has no links to expire, and looking for them
+        // could end two sign-ups at the same time in a deadlock
+        expect(expireTokens).not.toHaveBeenCalled();
     });
 
     test('if the email provider fails, the account is still created (the user can ask again)', async () => {
@@ -247,6 +250,8 @@ describe('Signing up creates the account as not verified (HU-30, AC-01)', () => 
         expect(res.status).toBe(201);
         expect(other.destroy).toHaveBeenCalled();
         expect(createUser.mock.calls[0][0].documentNumber).toBe('1001');
+        // #502: the account is new, so it has no links to expire
+        expect(expireTokens).not.toHaveBeenCalled();
     });
 
     test('if an administrator already acted on that account, it only loses the document', async () => {
