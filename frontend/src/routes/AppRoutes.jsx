@@ -64,6 +64,7 @@ const Terms = lazyPage(() => import('../pages/Terms'));
 const MyParking = lazyPage(() => import('../pages/MyParking'));
 const MyParkingZone = lazyPage(() => import('../pages/MyParkingZone'));
 const ParkingRequest = lazyPage(() => import('../pages/ParkingRequest'));
+const AdminParkingRequests = lazyPage(() => import('../pages/AdminParkingRequests'));
 
 // Shown while the file of a page is being downloaded
 function PageFallback() {
@@ -123,6 +124,8 @@ export default function AppRoutes() {
                     <Route path="/admin/zones/new" element={<ProtectedRoute view="admin"><CreateZone /></ProtectedRoute>} />
                     <Route path="/admin/zones/:id/edit" element={<ProtectedRoute view="admin"><EditZone /></ProtectedRoute>} />
                     <Route path="/admin/users" element={<ProtectedRoute view="admin"><AdminUsers /></ProtectedRoute>} />
+                    {/* #485 (HU-32 AC-09): only the super admin answers the requests */}
+                    <Route path="/admin/parking-requests" element={<ProtectedRoute view="admin"><AdminParkingRequests /></ProtectedRoute>} />
 
                     {/* #482: a zone administrator in an administrator session */}
                     <Route path={MY_PARKING_PATH} element={<ProtectedRoute view="zoneAdmin"><MyParking /></ProtectedRoute>} />

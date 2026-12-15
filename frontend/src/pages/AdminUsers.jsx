@@ -21,7 +21,7 @@ import { useAuth } from '../hooks/useAuth';
 import { getUsers, getUserLogs, changeUserRole, changeUserStatus } from '../services/adminService';
 import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import { getInitials, formatDate, formatTime } from '../utils/format';
-import { PAGE_SIZE_OPTIONS, ROLE_LABELS, describeLog, getPageWindow } from '../utils/adminUsersHelpers';
+import { PAGE_SIZE_OPTIONS, ROLE_LABELS, describeLog, getPageWindow, nextRoleOf } from '../utils/adminUsersHelpers';
 import MetricCard from '../components/MetricCard';
 import ConfirmDialog from '../components/ConfirmDialog';
 import LogDetailsModal from '../components/LogDetailsModal';
@@ -42,14 +42,18 @@ const STICKY_ACTIONS = 'sm:sticky sm:right-0 sm:z-10 sm:shadow-[inset_8px_0_8px_
 const percent = (part, total) => (total > 0 ? `${((part / total) * 100).toFixed(1)}% del total` : '—');
 
 // AC-17: role and status are always written out, not color alone.
+// HU-32: a zone administrator has a badge of its own.
+const ROLE_BADGE_COLORS = {
+    admin: 'bg-parkea-50 text-parkea-700',
+    zone_admin: 'bg-info-soft text-info',
+    user: 'bg-neutral-100 text-neutral-700',
+};
+
 function RoleBadge({ role }) {
-    return role === 'admin' ? (
-        <span className="inline-block rounded-md bg-parkea-50 px-2.5 py-0.5 text-caption font-medium text-parkea-700">
-            Administrador
-        </span>
-    ) : (
-        <span className="inline-block rounded-md bg-neutral-100 px-2.5 py-0.5 text-caption font-medium text-neutral-700">
-            Usuario
+    const known = Object.hasOwn(ROLE_BADGE_COLORS, role) ? role : 'user';
+    return (
+        <span className={`inline-block rounded-md px-2.5 py-0.5 text-caption font-medium ${ROLE_BADGE_COLORS[known]}`}>
+            {ROLE_LABELS[known]}
         </span>
     );
 }
@@ -170,6 +174,9 @@ export default function AdminUsers() {
     const [pendingAction, setPendingAction] = useState(null);
     const [confirming, setConfirming] = useState(false);
     const [actionError, setActionError] = useState('');
+    // #485: after ZONE_ADMIN_ONLY_TO_USER the same change would fail again, so
+    // "Confirmar cambio" is turned off until another action is opened
+    const [actionBlocked, setActionBlocked] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
 
     useEffect(() => {
@@ -322,26 +329,32 @@ export default function AdminUsers() {
 
     const openAction = (type, u) => {
         setActionError('');
+        setActionBlocked(false);
         setPendingAction({ type, user: u });
     };
 
     const closeAction = useCallback(() => {
         setPendingAction(null);
         setActionError('');
+        setActionBlocked(false);
     }, []);
 
     const closeLogDetails = useCallback(() => setSelectedLog(null), []);
 
     const handleConfirmAction = async () => {
-        if (!pendingAction) return;
+        if (!pendingAction || actionBlocked) return;
         const { type, user: target } = pendingAction;
         setConfirming(true);
         setActionError('');
         try {
             if (type === 'role') {
-                const nextRole = target.role === 'admin' ? 'user' : 'admin';
+                const nextRole = nextRoleOf(target.role);
                 await changeUserRole(target.id, nextRole);
-                setSuccessMessage(`Se actualizó el rol de ${target.fullName} a ${ROLE_LABELS[nextRole]}.`);
+                setSuccessMessage(
+                    target.role === 'zone_admin'
+                        ? `Se actualizó el rol de ${target.fullName} a Usuario. Ya no administra ninguna zona.`
+                        : `Se actualizó el rol de ${target.fullName} a ${ROLE_LABELS[nextRole]}.`,
+                );
             } else {
                 await changeUserStatus(target.id, !target.isActive);
                 setSuccessMessage(`${target.fullName} fue ${target.isActive ? 'desactivado' : 'activado'} correctamente.`);
@@ -352,7 +365,16 @@ export default function AdminUsers() {
             setReloadKey((k) => k + 1);
             setLogsReloadKey((k) => k + 1);
         } catch (err) {
-            setActionError(translateError(err.response?.data?.code));
+            const code = err.response?.data?.code;
+            setActionError(translateError(code));
+            // #485: the list was old (the account became a zone administrator
+            // meanwhile). There is no button to read it again, so the screen
+            // does it, and the message stays in the dialog.
+            if (code === 'ZONE_ADMIN_ONLY_TO_USER') {
+                setActionBlocked(true);
+                setReloadKey((k) => k + 1);
+                setLogsReloadKey((k) => k + 1);
+            }
         } finally {
             setConfirming(false);
         }
@@ -363,9 +385,12 @@ export default function AdminUsers() {
     let dialogMessage = '';
     if (pendingAction?.type === 'role') {
         const { fullName, role: currentRole } = pendingAction.user;
-        const nextRole = currentRole === 'admin' ? 'user' : 'admin';
+        const nextRole = nextRoleOf(currentRole);
         dialogTitle = 'Cambiar rol';
-        dialogMessage = `Vas a cambiar el rol de ${fullName} de ${ROLE_LABELS[currentRole]} a ${ROLE_LABELS[nextRole]}.`;
+        dialogMessage =
+            currentRole === 'zone_admin'
+                ? `Vas a cambiar el rol de ${fullName} de Administrador de zona a Usuario. Dejará de administrar todas sus zonas, que siguen igual (una zona que se quede sin administradores pasa a la plataforma). Conserva su cuenta, sus vehículos, sus reservas y su saldo como usuario.`
+                : `Vas a cambiar el rol de ${fullName} de ${ROLE_LABELS[currentRole]} a ${ROLE_LABELS[nextRole]}.`;
     } else if (pendingAction?.type === 'status') {
         const { fullName, isActive } = pendingAction.user;
         dialogTitle = isActive ? 'Desactivar cuenta' : 'Activar cuenta';
@@ -488,8 +513,9 @@ export default function AdminUsers() {
                         className="w-full rounded-md border border-neutral-200 px-3 py-2 text-body text-neutral-900 focus:outline-none focus:ring-2 focus:ring-parkea-600"
                     >
                         <option value="">Todos los roles</option>
-                        <option value="admin">Administrador</option>
-                        <option value="user">Usuario</option>
+                        {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                            <option key={value} value={value}>{label}</option>
+                        ))}
                     </select>
                 </div>
                 <div className="min-w-[180px]">
@@ -817,6 +843,7 @@ export default function AdminUsers() {
                 confirmLabel="Confirmar cambio"
                 cancelLabel="Cancelar"
                 confirming={confirming}
+                confirmDisabled={actionBlocked}
                 error={actionError}
                 onConfirm={handleConfirmAction}
                 onCancel={closeAction}

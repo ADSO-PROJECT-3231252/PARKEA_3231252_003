@@ -40,6 +40,9 @@ const errorMessages = {
     MIN_ONE_ADMIN_REQUIRED: 'El sistema debe conservar al menos un administrador activo',
     // #348: an account with something open cannot change its role or be deactivated
     USER_HAS_OPEN_RESERVATIONS: 'Este usuario tiene reservas pendientes o activas, o un saldo por pagar. Espera a que se resuelvan para cambiar su rol o desactivarlo',
+    // #485 (HU-32): only when the list was old and the account became a zone
+    // administrator meanwhile; the screen reads the list again
+    ZONE_ADMIN_ONLY_TO_USER: 'Esta cuenta ahora es administrador de zona, así que solo puede pasar a Usuario. Ya actualizamos la lista con su rol actual.',
     INVALID_ROLE: 'Rol inválido',
     INVALID_RANGE: 'El rango de fechas no es válido',
 
@@ -75,6 +78,13 @@ const errorMessages = {
 
     // Parking requests (HU-33)
     ZONE_REQUEST_PENDING: 'Ya tienes una solicitud pendiente. Espera la respuesta antes de enviar otra',
+    // #485: the answers of approving or rejecting one, in "Solicitudes". The
+    // screen reads the list again by itself after the first two, so they do
+    // not ask to update it (#526)
+    ZONE_REQUEST_ALREADY_REVIEWED: 'Otro administrador ya respondió esta solicitud.',
+    ZONE_REQUEST_NOT_FOUND: 'Esta solicitud ya no existe.',
+    ZONE_REQUEST_ACCOUNT_DEACTIVATED: 'La cuenta que envió esta solicitud está desactivada. Actívala en "Gestión de usuarios" para aprobarla, o recházala.',
+    ZONE_REQUEST_ACCOUNT_IS_ADMIN: 'La cuenta que envió esta solicitud ahora es administrador de PARKEA y no puede administrar una zona. Solo se puede rechazar.',
 
     // Reservations
     INVALID_DATE: 'La fecha u hora no es válida',
