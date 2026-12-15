@@ -8,11 +8,17 @@ const TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours (AC-01)
 
 // Creates a new verification link for the account. The links it had before
 // stop working, so only the newest one can be used (AC-05).
-async function crearEnlaceVerificacion(userId, transaction) {
-    await EmailVerificationToken.update(
-        { usedAt: new Date() },
-        { where: { userId, usedAt: null }, transaction }
-    );
+// #502: a new account has no links yet, so isNew skips that step. Looking
+// for the links of an account that has none makes MySQL lock the gap of the
+// user_id index where they would go, and two sign-ups at the same time that
+// lock the same gap and then insert into it end in a deadlock (500).
+async function crearEnlaceVerificacion(userId, transaction, { isNew = false } = {}) {
+    if (!isNew) {
+        await EmailVerificationToken.update(
+            { usedAt: new Date() },
+            { where: { userId, usedAt: null }, transaction }
+        );
+    }
 
     const { token, tokenHash } = createSecureToken();
     await EmailVerificationToken.create({
