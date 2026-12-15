@@ -861,7 +861,12 @@ export default function ReservationConfirmation() {
                 )}
                 {/* HU-27 AC-05 */}
                 {canFinish && (
-                    <button type="button" onClick={() => setFinishOpenedAt(Date.now())} className={primaryAction}>
+                    <button
+                        type="button"
+                        ref={trackExpiringAction}
+                        onClick={() => setFinishOpenedAt(Date.now())}
+                        className={primaryAction}
+                    >
                         <Flag className="h-4 w-4" aria-hidden="true" />
                         Terminar estadía
                     </button>
@@ -896,6 +901,7 @@ export default function ReservationConfirmation() {
             />
             {finishOpenedAt !== null && (
                 <FinishStayDialog
+                    fallbackFocusRef={statusRef}
                     reservation={reservation}
                     hourlyRate={hourlyRate}
                     openedAt={finishOpenedAt}

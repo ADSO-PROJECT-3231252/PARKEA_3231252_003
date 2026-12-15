@@ -414,3 +414,63 @@ describe('The boxes of the confirmation with a bigger text (#465)', () => {
         expect(total.lastElementChild).not.toHaveClass('whitespace-nowrap');
     });
 });
+
+describe('Keyboard focus when an open stay ends automatically (#505)', () => {
+    const stay = {
+        status: 'Active',
+        openEnded: true,
+        holdExpiresAt: null,
+        startTime: at(-30 * MINUTE),
+        latestEndTime: at(MINUTE),
+        endTime: null,
+        durationHours: null,
+        paymentSummary: { ...reservation().paymentSummary, paidTotal: 2000 },
+    };
+
+    const finishAutomatically = async () => {
+        answer({
+            ...stay,
+            status: 'Finished',
+            endTime: stay.latestEndTime,
+            openStay: { usedMinutes: 31, chargedHours: 1, total: 2000, paid: 2000, balance: 0 },
+        });
+        await wait(MINUTE);
+    };
+
+    test('focuses the status when the focused finish button disappears', async () => {
+        // Arrange
+        answer(stay);
+        renderScreen();
+        const button = await screen.findByRole('button', { name: 'Terminar estadía' });
+        button.focus();
+        expect(button).toHaveFocus();
+
+        // Act
+        await finishAutomatically();
+
+        // Assert
+        expect(button).not.toBeInTheDocument();
+        expect(screen.getByText('Finalizada')).toHaveFocus();
+    });
+
+    test('focuses the status when the finish dialog closes after its opener disappears', async () => {
+        // Arrange
+        answer(stay);
+        renderScreen();
+        const opener = await screen.findByRole('button', { name: 'Terminar estadía' });
+        opener.focus();
+        fireEvent.click(opener);
+        const keep = screen.getByRole('button', { name: 'Seguir en mi cupo' });
+        expect(keep).toHaveFocus();
+
+        // Act
+        await finishAutomatically();
+        expect(opener).not.toBeInTheDocument();
+        expect(keep).toHaveFocus();
+        fireEvent.keyDown(document, { key: 'Escape' });
+
+        // Assert
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+        expect(screen.getByText('Finalizada')).toHaveFocus();
+    });
+});
