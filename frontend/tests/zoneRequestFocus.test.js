@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import AdminParkingRequests from '../src/pages/AdminParkingRequests';
 import { approveZoneRequest, getZoneRequests, rejectZoneRequest } from '../src/services/adminService';
-import { answer } from './helpers/zoneRequests';
+import { answer, request } from './helpers/zoneRequests';
 
 jest.mock('../src/services/adminService', () => ({
     getZoneRequests: jest.fn(),
@@ -122,6 +122,35 @@ describe('The focus when the request of a dialog is gone (#485)', () => {
 
         // Assert
         expect(screen.getByRole('button', { name: 'Aprobar' })).toHaveFocus();
+    });
+
+    test('after a request that is gone, the next dialog cancelled as usual gives the focus back to its button', async () => {
+        // Arrange: "Rechazar" finds the first request answered, and the list that comes back still has the second one
+        const second = request({ id: 2, name: 'Parqueadero El Lago' });
+        getZoneRequests.mockResolvedValue(answer({ requests: [request(), second], pendingCount: 2 }));
+        rejectZoneRequest.mockRejectedValue(answered);
+        const user = userEvent.setup();
+        render(<MemoryRouter><AdminParkingRequests /></MemoryRouter>);
+        await user.click(await screen.findByRole('button', { name: 'Ver detalle de Parqueadero La Pradera' }));
+        await user.click(screen.getByRole('button', { name: 'Rechazar' }));
+        const dialog = screen.getByRole('alertdialog');
+        getZoneRequests.mockResolvedValue(answer({ requests: [second], pendingCount: 1 }));
+        await user.click(within(dialog).getByRole('textbox', { name: 'Motivo del rechazo' }));
+        await user.paste('La dirección no coincide con el mapa.');
+        await user.click(within(dialog).getByRole('button', { name: 'Rechazar solicitud' }));
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Ver detalle de Parqueadero La Pradera' })).not.toBeInTheDocument());
+        await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+        expect(heading()).toHaveFocus();
+        await user.click(screen.getByRole('button', { name: 'Ver detalle de Parqueadero El Lago' }));
+        const approve = screen.getByRole('button', { name: 'Aprobar' });
+        await user.click(approve);
+
+        // Act
+        await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancelar' }));
+
+        // Assert: the heading took the focus only once
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+        expect(approve).toHaveFocus();
     });
 });
 
