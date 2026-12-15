@@ -37,6 +37,7 @@ import ZoneStatusBadge from '../components/ZoneStatusBadge';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
 import ConfirmDialog from '../components/ConfirmDialog';
 import TodayReservations from '../components/TodayReservations';
+import ZonePhotoPanel from '../components/ZonePhotoPanel';
 
 const PAGE_CLASS = 'mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6';
 
@@ -310,6 +311,11 @@ export default function MyParkingZone() {
         setToggleError('');
     }, []);
 
+    // HU-35 AC-05: the new photo shows at once
+    const handlePhotoVersion = (photoVersion) => {
+        setData((prev) => ({ ...prev, zone: { ...prev.zone, photoVersion } }));
+    };
+
     const handleConfirmToggle = async () => {
         setToggling(true);
         setToggleError('');
@@ -491,9 +497,16 @@ export default function MyParkingZone() {
                 </p>
             )}
 
-            <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+            {/* On a phone the photo goes last, after the reservations of the
+                day; on a wide screen, under the spots */}
+            <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
                 <SpotsByType spots={spots} />
-                <TodayReservations zoneId={zone.id} refreshKey={refreshKey} />
+                <TodayReservations zoneId={zone.id} refreshKey={refreshKey} className="lg:col-start-2 lg:row-span-2 lg:row-start-1" />
+                {/* HU-35 AC-01: only when the list of zones said the
+                    version of its photo; without the list it is unknown */}
+                {'photoVersion' in zone && (
+                    <ZonePhotoPanel zone={zone} onPhotoVersion={handlePhotoVersion} className="lg:col-start-1 lg:row-start-2" />
+                )}
             </div>
 
             <ConfirmDialog
