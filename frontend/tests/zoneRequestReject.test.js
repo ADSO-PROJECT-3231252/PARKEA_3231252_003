@@ -13,8 +13,9 @@ jest.mock('../src/services/adminService', () => ({
 }));
 
 // #485 (HU-33 AC-07): "Rechazar" asks for a reason of 20 to 500 characters,
-// counted like the API counts it (without the spaces at the ends, an emoji is
-// one), and updates the list without reloading the page
+// counted without the spaces at the ends (an emoji is one, and the characters
+// that show nothing do not count for the minimum), and updates the list
+// without reloading the page
 
 const MESSAGE = 'Vas a rechazar la solicitud de Carlos Mejía para la zona Parqueadero La Pradera. Le llegará un correo con el motivo y podrá enviar una nueva solicitud.';
 const SUCCESS = 'Rechazaste la solicitud de Carlos Mejía para la zona Parqueadero La Pradera.';

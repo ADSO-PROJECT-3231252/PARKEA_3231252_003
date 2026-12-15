@@ -91,8 +91,9 @@ export const APPROVE_DEAD_ENDS = ['ZONE_NAME_TAKEN', 'ZONE_REQUEST_ACCOUNT_IS_AD
 // gone), so the screen reads it again
 export const LIST_IS_OLD = ['ZONE_REQUEST_ALREADY_REVIEWED', 'ZONE_REQUEST_NOT_FOUND'];
 
-// "Rechazar" (texts of the Product Owner). The reason is counted like the API
-// counts it: without the spaces at the ends, and an emoji is one character.
+// "Rechazar" (texts of the Product Owner). The reason is counted without the
+// spaces at the ends, and an emoji is one character; for the minimum, the
+// characters that show nothing do not count either.
 export const REASON_MIN = 20;
 export const REASON_MAX = 500;
 export const REASON_ERROR = `El motivo debe tener entre ${REASON_MIN} y ${REASON_MAX} caracteres.`;

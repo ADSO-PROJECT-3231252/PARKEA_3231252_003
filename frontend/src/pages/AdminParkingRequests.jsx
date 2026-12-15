@@ -328,8 +328,7 @@ export default function AdminParkingRequests() {
         } catch (err) {
             const code = err.response?.data?.code;
             if (code === 'VALIDATION_ERROR') {
-                // The API counts it the same way, so this only happens if the
-                // rule changes: the error goes under the field
+                // Keep an API validation error next to the reason
                 setReasonError(REASON_ERROR);
             } else {
                 setReviewError(translateError(code));
