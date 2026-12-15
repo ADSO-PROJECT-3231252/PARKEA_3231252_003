@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PhotoThumbnail from '../src/components/PhotoThumbnail';
 import RequestPhoto from '../src/components/RequestPhoto';
@@ -219,6 +219,108 @@ describe('A private photo, read when it is opened', () => {
 
         // Assert
         expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar la foto.');
+    });
+});
+
+describe('A private photo opened again before it loads (#489)', () => {
+    test('a late failure of the first reading never hides the photo of the second', async () => {
+        // Arrange: two readings, answered in the order the test says
+        const answers = [];
+        const loadLarge = jest.fn(() => new Promise((resolve, reject) => {
+            answers.push({ resolve, reject });
+        }));
+        const user = userEvent.setup();
+        render(<PhotoThumbnail src="data:image/webp;base64,PEQUENA" loadLarge={loadLarge} alt="Foto de La 30" />);
+        await user.click(screen.getByRole('button', { name: 'Foto de La 30' }));
+        await user.keyboard('{Escape}');
+        await user.click(screen.getByRole('button', { name: 'Foto de La 30' }));
+
+        // Act: the second one answers first, then the first one fails
+        await act(async () => {
+            answers[1].resolve('data:image/webp;base64,GRANDE');
+        });
+        await act(async () => {
+            answers[0].reject(new Error('network'));
+        });
+
+        // Assert
+        expect(loadLarge).toHaveBeenCalledTimes(2);
+        expect(within(screen.getByRole('dialog')).getByRole('img', { name: 'Foto de La 30' })).toHaveAttribute('src', 'data:image/webp;base64,GRANDE');
+        expect(screen.queryByText(/No pudimos cargar la foto/)).not.toBeInTheDocument();
+    });
+
+    test('a photo of the first reading that arrives after the second failed is shown', async () => {
+        // Arrange
+        const answers = [];
+        const loadLarge = jest.fn(() => new Promise((resolve, reject) => {
+            answers.push({ resolve, reject });
+        }));
+        const user = userEvent.setup();
+        render(<PhotoThumbnail src="data:image/webp;base64,PEQUENA" loadLarge={loadLarge} alt="Foto de La 30" />);
+        await user.click(screen.getByRole('button', { name: 'Foto de La 30' }));
+        await user.keyboard('{Escape}');
+        await user.click(screen.getByRole('button', { name: 'Foto de La 30' }));
+
+        // Act: the second one fails first, then the first one answers
+        await act(async () => {
+            answers[1].reject(new Error('network'));
+        });
+        await act(async () => {
+            answers[0].resolve('data:image/webp;base64,GRANDE');
+        });
+
+        // Assert
+        expect(within(screen.getByRole('dialog')).getByRole('img', { name: 'Foto de La 30' })).toHaveAttribute('src', 'data:image/webp;base64,GRANDE');
+        expect(screen.queryByText(/No pudimos cargar la foto/)).not.toBeInTheDocument();
+    });
+    test('a failure of the first reading while the second is still read keeps waiting for the second', async () => {
+        // Arrange
+        const answers = [];
+        const loadLarge = jest.fn(() => new Promise((resolve, reject) => {
+            answers.push({ resolve, reject });
+        }));
+        const user = userEvent.setup();
+        render(<PhotoThumbnail src="data:image/webp;base64,PEQUENA" loadLarge={loadLarge} alt="Foto de La 30" />);
+        await user.click(screen.getByRole('button', { name: 'Foto de La 30' }));
+        await user.keyboard('{Escape}');
+        await user.click(screen.getByRole('button', { name: 'Foto de La 30' }));
+
+        // Act: the first one fails
+        await act(async () => {
+            answers[0].reject(new Error('network'));
+        });
+
+        // Assert: no error while the second is read, and then its photo
+        expect(screen.queryByText(/No pudimos cargar la foto/)).not.toBeInTheDocument();
+        await act(async () => {
+            answers[1].resolve('data:image/webp;base64,GRANDE');
+        });
+        expect(within(screen.getByRole('dialog')).getByRole('img', { name: 'Foto de La 30' })).toHaveAttribute('src', 'data:image/webp;base64,GRANDE');
+    });
+
+    test('a failure of the second reading after the first one answered keeps the photo', async () => {
+        // Arrange
+        const answers = [];
+        const loadLarge = jest.fn(() => new Promise((resolve, reject) => {
+            answers.push({ resolve, reject });
+        }));
+        const user = userEvent.setup();
+        render(<PhotoThumbnail src="data:image/webp;base64,PEQUENA" loadLarge={loadLarge} alt="Foto de La 30" />);
+        await user.click(screen.getByRole('button', { name: 'Foto de La 30' }));
+        await user.keyboard('{Escape}');
+        await user.click(screen.getByRole('button', { name: 'Foto de La 30' }));
+
+        // Act: the first one answers, then the second one fails
+        await act(async () => {
+            answers[0].resolve('data:image/webp;base64,GRANDE');
+        });
+        await act(async () => {
+            answers[1].reject(new Error('network'));
+        });
+
+        // Assert
+        expect(within(screen.getByRole('dialog')).getByRole('img', { name: 'Foto de La 30' })).toHaveAttribute('src', 'data:image/webp;base64,GRANDE');
+        expect(screen.queryByText(/No pudimos cargar la foto/)).not.toBeInTheDocument();
     });
 });
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Expand } from 'lucide-react';
 import PhotoViewer from './PhotoViewer';
 
@@ -15,6 +15,10 @@ export default function PhotoThumbnail({ src, largeSrc, loadLarge, alt, classNam
     const [open, setOpen] = useState(false);
     // The large photo of loadLarge: { src } or { failed: true }, null while it is read
     const [loadedLarge, setLoadedLarge] = useState(null);
+    // Closed and opened again before it loads, it is read again. Any photo
+    // that arrives is shown; a failure counts only for the latest reading,
+    // and never hides a photo already shown
+    const lastLoad = useRef(0);
 
     if (!src || failedSrc === src) return fallback;
 
@@ -22,9 +26,13 @@ export default function PhotoThumbnail({ src, largeSrc, loadLarge, alt, classNam
         setOpen(true);
         if (loadLarge && !loadedLarge?.src) {
             setLoadedLarge(null);
+            lastLoad.current += 1;
+            const current = lastLoad.current;
             loadLarge().then(
                 (large) => setLoadedLarge({ src: large }),
-                () => setLoadedLarge({ failed: true }),
+                () => {
+                    if (current === lastLoad.current) setLoadedLarge((shown) => (shown?.src ? shown : { failed: true }));
+                },
             );
         }
     };
