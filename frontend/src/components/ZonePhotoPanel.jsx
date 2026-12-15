@@ -29,6 +29,9 @@ export default function ZonePhotoPanel({ zone, onPhotoVersion, className = '' })
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
+    // While a new photo is prepared, the one saved cannot be removed: it
+    // would come back when the new one is ready
+    const [preparing, setPreparing] = useState(false);
     // The buttons that disappear give the focus to the field that chooses a
     // photo, once it is on the screen again
     const pickerRef = useRef(null);
@@ -36,10 +39,17 @@ export default function ZonePhotoPanel({ zone, onPhotoVersion, className = '' })
     const focusPicker = () => {
         pickerFocusPending.current = true;
     };
+    // Choosing a photo takes the field away, so the focus goes to "Guardar foto"
+    const saveRef = useRef(null);
+    const saveFocusPending = useRef(false);
     useEffect(() => {
         if (pickerFocusPending.current && pickerRef.current) {
             pickerFocusPending.current = false;
             pickerRef.current.focus();
+        }
+        if (saveFocusPending.current && saveRef.current) {
+            saveFocusPending.current = false;
+            saveRef.current.focus();
         }
     });
     const hasPhoto = Boolean(zonePhotoUrl(zone));
@@ -53,6 +63,7 @@ export default function ZonePhotoPanel({ zone, onPhotoVersion, className = '' })
         setChosen(photo);
         setError('');
         setMessage('');
+        saveFocusPending.current = true;
     };
 
     const handleSave = async () => {
@@ -79,6 +90,8 @@ export default function ZonePhotoPanel({ zone, onPhotoVersion, className = '' })
     };
 
     const openRemove = () => {
+        // #412: aria-disabled while a new photo is prepared, so the click still arrives here
+        if (preparing) return;
         setMessage('');
         removal.openDialog();
     };
@@ -110,12 +123,14 @@ export default function ZonePhotoPanel({ zone, onPhotoVersion, className = '' })
 
             {chosen ? (
                 <div className="mt-4">
-                    <p className="text-caption text-neutral-700">Así se verá. Guárdala para que los usuarios la vean.</p>
+                    <p id="zone-photo-preview-hint" className="text-caption text-neutral-700">Así se verá. Guárdala para que los usuarios la vean.</p>
                     <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                         <button
+                            ref={saveRef}
                             type="button"
                             onClick={handleSave}
                             aria-disabled={saving || undefined}
+                            aria-describedby="zone-photo-preview-hint"
                             className={`${BUTTON} border-transparent bg-parkea-600 font-medium text-white hover:bg-parkea-700`}
                         >
                             <Save className="h-4 w-4" aria-hidden="true" />
@@ -138,12 +153,14 @@ export default function ZonePhotoPanel({ zone, onPhotoVersion, className = '' })
                     id="zone-photo-file"
                     label={hasPhoto ? 'Cambiar foto' : 'Subir foto'}
                     onPicked={handlePicked}
+                    onPreparing={setPreparing}
                     className="mt-4"
                 >
                     {hasPhoto && (
                         <button
                             type="button"
                             onClick={openRemove}
+                            aria-disabled={preparing || undefined}
                             className={`${BUTTON} w-fit border-danger bg-white text-danger hover:bg-danger-soft`}
                         >
                             <Trash2 className="h-4 w-4" aria-hidden="true" />
