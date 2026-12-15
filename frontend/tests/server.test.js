@@ -209,8 +209,16 @@ describe('The Content-Security-Policy (#302)', () => {
     test.each([
         [undefined, 'it is not set'],
         ['not a url', 'it is not an address'],
-    ])('without a valid API_URL (%s: %s) the pages may call any https:// address, and show its photos', (apiUrl) => {
+    ])('without a valid API_URL (%s: %s) the pages may call any https:// address, but images come from no new origin', (apiUrl) => {
         expect(contentSecurityPolicy(apiUrl)).toContain("connect-src 'self' https:;");
-        expect(contentSecurityPolicy(apiUrl)).toContain("img-src 'self' data: https://tile.openstreetmap.org https:;");
+        expect(contentSecurityPolicy(apiUrl)).toContain("img-src 'self' data: https://tile.openstreetmap.org;");
+    });
+
+    test('an API_URL that is not http or https adds no origin for the images (#489)', () => {
+        expect(contentSecurityPolicy('ftp://parkea-api.example.net/api')).toContain("img-src 'self' data: https://tile.openstreetmap.org;");
+    });
+
+    test('an API_URL with http, as on a computer of the team, lets its photos show too (#489)', () => {
+        expect(contentSecurityPolicy('http://localhost:3000/api')).toContain("img-src 'self' data: https://tile.openstreetmap.org http://localhost:3000;");
     });
 });
