@@ -335,9 +335,9 @@ export default function AdminParkingRequests() {
                 setReviewError(translateError(code));
                 if (REJECT_DEAD_ENDS.includes(code)) setAnswerBlocked(true);
                 if (LIST_IS_OLD.includes(code)) {
-                requestGoneRef.current = true;
-                setReloadKey((k) => k + 1);
-            }
+                    requestGoneRef.current = true;
+                    setReloadKey((k) => k + 1);
+                }
             }
         } finally {
             setConfirming(false);
