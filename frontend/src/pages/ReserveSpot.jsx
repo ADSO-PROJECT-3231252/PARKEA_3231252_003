@@ -21,6 +21,8 @@ import { getVehicles } from '../services/vehicleService';
 import { createReservation, hasPendingBalance } from '../services/reservationService';
 import { useSpotsForHours } from '../hooks/useSpotsForHours';
 import SpotsForHours from '../components/SpotsForHours';
+import ZonePhoto from '../components/ZonePhoto';
+import { zonePhotoUrl } from '../utils/zonePhoto';
 import { formatCurrency, formatDuration, formatPhone, phoneHref } from '../utils/format';
 import { acceptedTypesOf, getZoneAvailability, joinTypes, zoneTypeOf } from '../utils/zones';
 import { VEHICLE_TYPES, vehicleTypeLabel, vehicleTypePlural } from '../utils/vehicleTypes';
@@ -623,10 +625,18 @@ export default function ReserveSpot() {
 
             {/* AC-01: zone context, read-only */}
             <div className="mt-6 flex flex-col gap-4 rounded-lg border border-neutral-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex min-w-0 items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600">
-                        <MapPin className="h-5 w-5" aria-hidden="true" />
-                    </span>
+                <div className={`flex min-w-0 gap-3 ${zonePhotoUrl(zone) ? 'flex-col min-[480px]:flex-row min-[480px]:items-start' : 'items-start'}`}>
+                    {/* HU-35 AC-03: the small version of its photo, which opens
+                        large, instead of the icon */}
+                    <ZonePhoto
+                        zone={zone}
+                        className="aspect-[4/3] w-full max-w-60 shrink-0 min-[480px]:w-32"
+                        fallback={
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600">
+                                <MapPin className="h-5 w-5" aria-hidden="true" />
+                            </span>
+                        }
+                    />
                     <div className="min-w-0">
                         <h2 className="break-words text-subtitle-sm font-display uppercase text-neutral-900">{zone.name}</h2>
                         {zone.address && <p className="break-words text-body text-neutral-600">{zone.address}</p>}
