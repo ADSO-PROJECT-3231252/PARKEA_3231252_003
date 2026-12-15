@@ -155,3 +155,37 @@ describe('The focus after "Reintentar" (#485)', () => {
         expect(await screen.findByText('Mostrando 1 a 1 de 1 solicitudes')).toHaveFocus();
     });
 });
+
+describe('The focus after a change of page or of filter (#526)', () => {
+    test('a next page that cannot be read: the heading takes the focus', async () => {
+        // Arrange: 21 pending, and page 2 fails
+        getZoneRequests.mockResolvedValueOnce(answer({ total: 21, pendingCount: 21 }));
+        getZoneRequests.mockRejectedValueOnce({ response: { status: 500, data: { code: 'INTERNAL_ERROR' } } });
+        const user = userEvent.setup();
+        render(<MemoryRouter><AdminParkingRequests /></MemoryRouter>);
+
+        // Act
+        await user.click(await screen.findByRole('button', { name: 'Página siguiente' }));
+
+        // Assert
+        await screen.findByRole('alert');
+        expect(heading()).toHaveFocus();
+    });
+
+    test('a change of filter forgets the focus a change of page asked for', async () => {
+        // Arrange: page 2 is still being read when the filter changes
+        getZoneRequests.mockResolvedValueOnce(answer({ total: 21, pendingCount: 21 }));
+        getZoneRequests.mockReturnValueOnce(new Promise(() => {}));
+        getZoneRequests.mockResolvedValue(answer());
+        const user = userEvent.setup();
+        render(<MemoryRouter><AdminParkingRequests /></MemoryRouter>);
+        await user.click(await screen.findByRole('button', { name: 'Página siguiente' }));
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'Todas' }));
+
+        // Assert: the button pressed keeps the focus, the range does not take it
+        await screen.findByText('Mostrando 1 a 1 de 1 solicitudes');
+        expect(screen.getByRole('button', { name: 'Todas' })).toHaveFocus();
+    });
+});

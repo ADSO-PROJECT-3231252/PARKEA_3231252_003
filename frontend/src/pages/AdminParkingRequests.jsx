@@ -196,7 +196,8 @@ export default function AdminParkingRequests() {
     useEffect(() => {
         if (!loading && focusRangeAfterLoad.current) {
             focusRangeAfterLoad.current = false;
-            rangeRef.current?.focus();
+            // #526: a page that cannot be read has no range: the heading
+            (rangeRef.current ?? headingRef.current)?.focus();
         }
         // After "Reintentar": the range when there is a list, else the heading
         if (!loading && focusAfterRetry.current) {
@@ -212,6 +213,9 @@ export default function AdminParkingRequests() {
 
     const chooseFilter = (status) => {
         if (status === filter) return;
+        // The focus asked by a change of page or a retry before no longer applies
+        focusRangeAfterLoad.current = false;
+        focusAfterRetry.current = false;
         startLoading();
         setFilter(status);
         setPage(1);
