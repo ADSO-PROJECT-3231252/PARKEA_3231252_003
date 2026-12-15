@@ -151,7 +151,11 @@ const zonePhotoLimiter = rateLimit({ ...common, keyGenerator: userKey, windowMs:
 // finds: 30 leave room to fix the form, and still stop a script.
 const zoneRequestLimiter = rateLimit({ ...common, keyGenerator: userKey, windowMs: ONE_HOUR, limit: 30 });
 
+// HU-37: a separate per-account quota for PQRS submissions.
+const pqrsLimiter = rateLimit({ ...common, keyGenerator: userKey, windowMs: ONE_HOUR, limit: 30 });
+
 module.exports = {
+    pqrsLimiter,
     loginLimiter,
     forgotPasswordLimiter,
     resendVerificationLimiter,

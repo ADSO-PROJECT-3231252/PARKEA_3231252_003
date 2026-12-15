@@ -228,3 +228,13 @@ describe('Verification email (HU-30)', () => {
         await expect(sending).rejects.toThrow('550 domain not verified');
     });
 });
+
+test('sends the PQRS answer in text and safely escaped in the PARKEA email (#492)', async () => {
+    const { enviarRespuestaPqrs } = loadMailer({});
+    await enviarRespuestaPqrs('ana@correo.test', 'Ana Rojas', 'Entrada', 'Usa <entrada B>');
+    const [email] = sendMail.mock.calls[0];
+    expect(email.to).toBe('ana@correo.test');
+    expect(email.text).toContain('Usa <entrada B>');
+    expect(email.html).toContain('Usa &lt;entrada B&gt;');
+    expect(email.attachments[0].cid).toBe('parkea-logo');
+});

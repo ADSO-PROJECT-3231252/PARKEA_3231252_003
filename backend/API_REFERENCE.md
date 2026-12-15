@@ -613,6 +613,22 @@ The rules of `POST /zones` are checked first, in the same order, and an error of
 
 Approving does, in one transaction: the zone with its vehicle types, spots, opening hours and phone; the account as its administrator (`zone_admins`, with the super admin in `added_by`); the role `user` becomes `zone_admin` (a zone admin keeps it and gets one more zone); the request `Approved` with its `zoneId`; and `request_approved` in the change log. The vehicles, reservations and sessions of the person are not touched. If one step fails, nothing changes. Rejecting saves the reason and logs `request_rejected`. Both lock the two accounts (in the order of their id, like `PATCH /admin/users/:id/role`) and then the request, so two answers at the same moment give one, and the other answers 409 `ZONE_REQUEST_ALREADY_REVIEWED`. Other answers: 404 `ZONE_REQUEST_NOT_FOUND`, 409 `ZONE_REQUEST_ACCOUNT_DEACTIVATED` (the account of the request is deactivated: it cannot be approved), 409 `ZONE_REQUEST_ACCOUNT_IS_ADMIN` (the account was made super admin after sending it: it cannot be approved, because only a user or a zone admin is in `zone_admins`, but it can be rejected), and 409 `ZONE_NAME_TAKEN` if a zone took the name after the request. After the answer, an email tells the person: the approval with a link to the administrator login, the rejection with the reason and a link to `/parking-request`. An email that fails only goes to the server log.
 
+## PQRS (HU-37, #492)
+
+A user or a zone administrator signed in through the user login can submit a petition, complaint, claim or suggestion and follow its answer. Only the super administrator in an administrator session can read the inbox or change a request's status.
+
+| Method | Path (after `/api`) | Request | Success |
+|---|---|---|---|
+| POST | `/pqrs` | `type` (`Petition`, `Complaint`, `Claim` or `Suggestion`), `subject` (1–100 characters), `message` (1–2000), and optional `zoneId` (UUID or null) | 201 `{ pqrs }` with status `New` |
+| GET | `/pqrs/mine` | User session | 200 `{ pqrs: [...] }`, newest first, for the signed-in account |
+| GET | `/admin/pqrs` | Optional `?status=New`, `InReview` or `Answered` | 200 `{ pqrs: [...] }`, newest first |
+| PATCH | `/admin/pqrs/:id/review` | No body required | 200 `{ pqrs }` with status `InReview` |
+| PATCH | `/admin/pqrs/:id/answer` | `{ "answer": "Your answer" }`, nonblank text | 200 `{ pqrs }` with the answer, `answeredBy`, `answeredAt` and status `Answered` |
+
+Each entry identifies its owner (`userId`), optional zone (`zoneId`), type, subject, message, status and dates (`createdAt`, `updatedAt`). The server assigns ownership and the initial status. Surrounding whitespace is trimmed from subject, message and answer. A submission counts towards a separate limit of 30 attempts per hour per account (429 `TOO_MANY_REQUESTS`).
+
+A field error returns 400 `VALIDATION_ERROR` with the field path in `errors`. An unknown zone returns 404 `ZONE_NOT_FOUND`; an unknown PQRS returns 404 `PQRS_NOT_FOUND`. The administrator may answer a new request directly or review it first. Once answered, either action returns 409 `PQRS_ALREADY_ANSWERED`. PARKEA submits the answer to the owner's registered email using its shared email layout. If the mail submission fails, the API returns 500 and rolls back the answer so the administrator can retry.
+
 ## Reservations
 
 | Method | Route | Access | Description |

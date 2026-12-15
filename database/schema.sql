@@ -137,3 +137,22 @@ CREATE TABLE password_reset_tokens (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+-- HU-37: petitions, complaints, claims and suggestions
+CREATE TABLE pqrs (
+    id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+    user_id VARCHAR(36) NOT NULL,
+    type ENUM('Petition','Complaint','Claim','Suggestion') NOT NULL,
+    subject VARCHAR(100) NOT NULL,
+    message VARCHAR(2000) NOT NULL,
+    zone_id VARCHAR(36),
+    status ENUM('New','InReview','Answered') NOT NULL DEFAULT 'New',
+    answer MEDIUMTEXT,
+    answered_by VARCHAR(36),
+    answered_at DATETIME,
+    created_at DATETIME NOT NULL DEFAULT (UTC_TIMESTAMP()),
+    updated_at DATETIME NOT NULL DEFAULT (UTC_TIMESTAMP()),
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (zone_id) REFERENCES zones(id) ON DELETE SET NULL,
+    FOREIGN KEY (answered_by) REFERENCES users(id)
+);
