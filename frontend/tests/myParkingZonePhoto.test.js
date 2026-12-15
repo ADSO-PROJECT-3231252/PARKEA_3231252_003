@@ -135,6 +135,20 @@ describe('A zone without a photo in "Mi parqueadero" (HU-35 AC-01)', () => {
         await waitFor(() => expect(within(section).getByLabelText('Subir foto')).toHaveFocus());
     });
 
+    test('choosing a photo takes the field away, so the focus goes to "Guardar foto", which says how it will look', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        const section = await renderZone();
+
+        // Act
+        await user.upload(within(section).getByLabelText('Subir foto'), FILE);
+
+        // Assert
+        const save = await within(section).findByRole('button', { name: 'Guardar foto' });
+        await waitFor(() => expect(save).toHaveFocus());
+        expect(save).toHaveAccessibleDescription('Así se verá. Guárdala para que los usuarios la vean.');
+    });
+
     test('a click on "Guardar foto" while it saves sends the photo once', async () => {
         // Arrange
         const user = userEvent.setup();
@@ -348,6 +362,28 @@ describe('A zone with a photo in "Mi parqueadero" (HU-35 AC-01)', () => {
         expect(within(section).getByRole('img', { name: 'Foto de Parqueadero La Pradera' })).toBeInTheDocument();
     });
 
+    test('while a new photo is prepared, "Quitar foto" does nothing, so the photo saved is never asked to be removed', async () => {
+        // Arrange: the new photo is ready only when the test says so
+        let ready;
+        preparePhoto.mockReturnValue(new Promise((resolve) => {
+            ready = resolve;
+        }));
+        const user = userEvent.setup();
+        const section = await renderZone(WITH_PHOTO);
+        await user.upload(within(section).getByLabelText('Cambiar foto'), FILE);
+
+        // Act
+        const remove = within(section).getByRole('button', { name: 'Quitar foto' });
+        await user.click(remove);
+
+        // Assert
+        expect(remove).toHaveAttribute('aria-disabled', 'true');
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+        ready(PREPARED);
+        expect(await within(section).findByRole('img', { name: 'Foto nueva de Parqueadero La Pradera' })).toBeInTheDocument();
+        expect(removeZonePhoto).not.toHaveBeenCalled();
+    });
+
     test('a new photo replaces the one before with the next version', async () => {
         // Arrange
         const user = userEvent.setup();
@@ -361,5 +397,88 @@ describe('A zone with a photo in "Mi parqueadero" (HU-35 AC-01)', () => {
         // Assert
         await within(section).findByText('Guardamos la foto del parqueadero.');
         expect(within(section).getByRole('img', { name: 'Foto de Parqueadero La Pradera' })).toHaveAttribute('src', `${API}/zones/zone-1/photo/thumbnail?v=5`);
+    });
+});
+
+describe('A list of zones that answers after the photo changed (HU-35 AC-05)', () => {
+    const WITH_PHOTO = { ...ZONE, photoVersion: 4 };
+    // The list of "Actualizar" or of "Desactivar zona" answers only when the test says so
+    const holdList = () => {
+        let answer;
+        getAllZones.mockReturnValue(new Promise((resolve) => {
+            answer = (zone) => resolve({ data: { zones: [zone] } });
+        }));
+        return (zone) => answer(zone);
+    };
+
+    test('a new photo saved while "Actualizar" waits stays: the old version never comes back', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        uploadZonePhoto.mockResolvedValue({ data: { photoVersion: 5 } });
+        const section = await renderZone(WITH_PHOTO);
+        const answerList = holdList();
+        await user.click(screen.getByRole('button', { name: 'Actualizar' }));
+        await user.upload(within(section).getByLabelText('Cambiar foto'), FILE);
+        await user.click(await within(section).findByRole('button', { name: 'Guardar foto' }));
+        await within(section).findByText('Guardamos la foto del parqueadero.');
+
+        // Act: the list asked before the photo was saved still says version 4
+        answerList({ ...WITH_PHOTO, availableSlots: 21 });
+
+        // Assert
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Actualizar' })).not.toHaveAttribute('aria-disabled'));
+        expect(within(section).getByRole('img', { name: 'Foto de Parqueadero La Pradera' })).toHaveAttribute('src', `${API}/zones/zone-1/photo/thumbnail?v=5`);
+    });
+
+    test('a photo removed while "Actualizar" waits stays removed', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        removeZonePhoto.mockResolvedValue({ data: { photoVersion: null } });
+        const section = await renderZone(WITH_PHOTO);
+        const answerList = holdList();
+        await user.click(screen.getByRole('button', { name: 'Actualizar' }));
+        await user.click(within(section).getByRole('button', { name: 'Quitar foto' }));
+        await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Quitar foto' }));
+        await within(section).findByText('Quitamos la foto del parqueadero.');
+
+        // Act
+        answerList(WITH_PHOTO);
+
+        // Assert
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Actualizar' })).not.toHaveAttribute('aria-disabled'));
+        expect(within(section).queryByRole('img')).not.toBeInTheDocument();
+        expect(within(section).getByText('Tu parqueadero aún no tiene foto.')).toBeInTheDocument();
+    });
+
+    test('a new photo saved while "Desactivar zona" reads the reservations stays too', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        uploadZonePhoto.mockResolvedValue({ data: { photoVersion: 5 } });
+        const section = await renderZone(WITH_PHOTO);
+        const answerList = holdList();
+        await user.click(screen.getByRole('button', { name: 'Desactivar zona' }));
+        await user.upload(within(section).getByLabelText('Cambiar foto'), FILE);
+        await user.click(await within(section).findByRole('button', { name: 'Guardar foto' }));
+        await within(section).findByText('Guardamos la foto del parqueadero.');
+
+        // Act
+        answerList(WITH_PHOTO);
+
+        // Assert
+        await screen.findByRole('alertdialog');
+        expect(within(section).getByRole('img', { name: 'Foto de Parqueadero La Pradera' })).toHaveAttribute('src', `${API}/zones/zone-1/photo/thumbnail?v=5`);
+    });
+
+    test('a list asked after the photo changed is read as it comes', async () => {
+        // Arrange: someone else changed the photo, and "Actualizar" brings it
+        const user = userEvent.setup();
+        const section = await renderZone(WITH_PHOTO);
+        getAllZones.mockResolvedValue({ data: { zones: [{ ...WITH_PHOTO, photoVersion: 7 }] } });
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'Actualizar' }));
+
+        // Assert
+        await waitFor(() => expect(within(section).getByRole('img', { name: 'Foto de Parqueadero La Pradera' })).toHaveAttribute('src', `${API}/zones/zone-1/photo/thumbnail?v=7`));
     });
 });
