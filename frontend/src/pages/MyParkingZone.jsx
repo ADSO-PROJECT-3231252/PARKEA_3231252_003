@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
     AlertCircle,
@@ -204,6 +204,13 @@ function Notice({ tone, icon: Icon, children, ...props }) {
     );
 }
 
+// HU-35 AC-05 (#489): when the photo was saved or removed while the list of
+// zones was read, the list is older than the photo shown, so the zone keeps
+// the version shown (null when it was removed)
+const keepShownPhoto = (changed, zone, shownZone) => (
+    changed && shownZone ? { ...zone, photoVersion: shownZone.photoVersion } : zone
+);
+
 // HU-34: the page of one zone in "Mi parqueadero": its summary of today
 // (AC-02), "Reservas de hoy" with the search (AC-03, AC-04), the edit form
 // (AC-06) and turning it on or off with the dialog of "Gestión de zonas"
@@ -236,7 +243,12 @@ export default function MyParkingZone() {
     const [activeReservations, setActiveReservations] = useState(null);
     const [countFailure, setCountFailure] = useState(null);
 
+    // HU-35 AC-05 (#489): each photo saved or removed counts here. A list of
+    // zones asked before it keeps the photo shown now, also when it is none
+    const photoChanges = useRef(0);
+
     const fetchPage = useCallback((isRefresh = false) => {
+        const asked = photoChanges.current;
         Promise.allSettled([getAllZones(), getParkingSummary(id)])
             .then(([all, summary]) => {
                 const result = pageDataOf(all, summary, id);
@@ -246,7 +258,8 @@ export default function MyParkingZone() {
                     if (isRefresh) setRefreshFailure(result.failure);
                     else setFetchError(result.failure);
                 } else {
-                    setData(result.data);
+                    const changed = asked !== photoChanges.current;
+                    setData((prev) => ({ ...result.data, zone: keepShownPhoto(changed, result.data.zone, prev?.zone) }));
                     setFetchError(null);
                     setRefreshFailure(null);
                     setUpdatedAt(new Date());
@@ -293,13 +306,15 @@ export default function MyParkingZone() {
         setChecking(true);
         let current = null;
         let failure = null;
+        const asked = photoChanges.current;
         try {
             const { data: list } = await getAllZones();
             current = list.zones.find((z) => z.id === zoneId) ?? null;
         } catch (err) {
             failure = loadFailure(err);
         }
-        if (current) setData((prev) => ({ ...prev, zone: { ...prev.zone, ...current } }));
+        const changed = asked !== photoChanges.current;
+        if (current) setData((prev) => ({ ...prev, zone: keepShownPhoto(changed, { ...prev.zone, ...current }, prev.zone) }));
         setActiveReservations(current ? Number(current.activeReservations) || 0 : null);
         setCountFailure(failure);
         setChecking(false);
@@ -313,6 +328,7 @@ export default function MyParkingZone() {
 
     // HU-35 AC-05: the new photo shows at once
     const handlePhotoVersion = (photoVersion) => {
+        photoChanges.current += 1;
         setData((prev) => ({ ...prev, zone: { ...prev.zone, photoVersion } }));
     };
 
