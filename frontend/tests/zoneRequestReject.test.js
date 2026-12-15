@@ -76,6 +76,9 @@ describe('"Rechazar" (#485)', () => {
         ['19 characters', 'a'.repeat(19)],
         ['20 spaces around 19 characters', `          ${'a'.repeat(19)}          `],
         ['501 characters', 'a'.repeat(501)],
+        // #526: characters that show nothing are no reason
+        ['20 zero width spaces', '\u200B'.repeat(20)],
+        ['20 blanks of braille', '\u2800'.repeat(20)],
     ])('with %s it is not sent: the error goes under the field, which gets the focus', async (_what, text) => {
         // Arrange
         const { user, dialog, field } = await openRejection();

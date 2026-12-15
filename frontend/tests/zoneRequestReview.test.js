@@ -10,8 +10,10 @@ import {
     coordinatesText,
     filterLabel,
     googleMapsUrl,
+    isReasonValid,
     pendingLine,
     reviewedLine,
+    visibleLengthOf,
 } from '../src/utils/zoneRequestReview';
 
 // #485 (HU-33): the calls, the texts and the rules of "Solicitudes"
@@ -135,5 +137,24 @@ describe('Where the parking lot is (#485)', () => {
 
     test('"Ver en Google Maps" is built from the coordinates', () => {
         expect(googleMapsUrl(AT)).toBe('https://www.google.com/maps?q=4.8391,-75.6721');
+    });
+});
+
+describe('A reason of characters that show nothing (#526)', () => {
+    test.each([
+        ['zero width spaces', '\u200B'],
+        ['blanks of braille', '\u2800'],
+        ['joiners', '\u200D'],
+        ['control characters', '\u0007'],
+    ])('20 %s are not 20 characters', (_what, invisible) => {
+        expect(visibleLengthOf(invisible.repeat(20))).toBe(0);
+        expect(isReasonValid(invisible.repeat(20))).toBe(false);
+        expect(isReasonValid(`${invisible.repeat(10)}${'a'.repeat(19)}`)).toBe(false);
+    });
+
+    test('visible letters around them still count, and the maximum is the text the API gets', () => {
+        expect(isReasonValid(`${'a'.repeat(20)}\u200B`)).toBe(true);
+        expect(isReasonValid(`${'a'.repeat(499)}${'\u200B'.repeat(2)}`)).toBe(false);
+        expect(isReasonValid('Falta el NIT 🚗 y la foto')).toBe(true);
     });
 });

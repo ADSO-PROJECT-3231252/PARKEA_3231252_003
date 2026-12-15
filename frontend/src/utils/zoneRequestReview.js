@@ -97,7 +97,13 @@ export const REASON_MIN = 20;
 export const REASON_MAX = 500;
 export const REASON_ERROR = `El motivo debe tener entre ${REASON_MIN} y ${REASON_MAX} caracteres.`;
 
-export const isReasonValid = (reason) => lengthOf(reason) >= REASON_MIN && lengthOf(reason) <= REASON_MAX;
+// #526: characters that show nothing (zero width spaces, control characters,
+// the blank of braille) do not count for the minimum: 20 of them are no
+// reason. The maximum stays on the text the API receives.
+const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Cc}\u2800]/gu;
+export const visibleLengthOf = (reason) => lengthOf(reason.replace(INVISIBLE, ''));
+
+export const isReasonValid = (reason) => visibleLengthOf(reason) >= REASON_MIN && lengthOf(reason) <= REASON_MAX;
 export const reasonCounter = (reason) => `${lengthOf(reason)} de ${REASON_MAX} caracteres`;
 
 export const rejectMessage = (request) =>
