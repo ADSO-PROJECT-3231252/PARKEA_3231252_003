@@ -172,7 +172,7 @@ const verArchivoDeZona = (campo) => async (req, res, next) => {
 // sent the request, with a user session. GET /api/admin/zone-requests/:id/photo
 // and /photo/thumbnail — the super admin. A request has its photo only while
 // it is Pending. It is private: it is never kept by the browser, and the web
-// asks for it with the token (axios) and shows it from a blob: address. The
+// asks for it with the token (axios) and shows it from a data: address. The
 // request of someone else answers like one without a photo.
 const verArchivoDeSolicitud = (campo, { soloPropia }) => async (req, res, next) => {
     try {
