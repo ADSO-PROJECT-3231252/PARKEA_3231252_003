@@ -25,6 +25,8 @@ import Profile from '../src/pages/Profile';
 
 let mockAuth;
 jest.mock('../src/hooks/useAuth', () => ({ useAuth: () => mockAuth }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 const NO_ANSWER = 'El servidor no respondió. Intenta de nuevo en unos segundos.';
 

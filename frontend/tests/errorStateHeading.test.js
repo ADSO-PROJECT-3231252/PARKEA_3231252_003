@@ -13,6 +13,8 @@ jest.mock('../src/services/vehicleService', () => ({
     updateVehicle: jest.fn(),
 }));
 jest.mock('../src/services/reservationService', () => ({ createReservation: jest.fn() }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 // #311 (axe "page-has-heading-one"): a screen that cannot show its content
 // still has its h1

@@ -23,6 +23,8 @@ jest.mock('react-leaflet', () => ({
     Popup: ({ children }) => children,
     useMap: () => ({ closePopup: jest.fn() }),
 }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 // #373: availableSlots is the room now (the spots free for the next 30
 // minutes). A zone with none now can still be reserved for other hours.
