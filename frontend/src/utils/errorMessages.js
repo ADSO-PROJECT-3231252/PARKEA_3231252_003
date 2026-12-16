@@ -95,6 +95,10 @@ const errorMessages = {
     REVIEW_ALREADY_HIDDEN: 'Esta reseña ya estaba oculta.',
     REVIEW_NOT_FOUND: 'Esta reseña ya no está disponible.',
 
+    // PQRS (#493)
+    PQRS_NOT_FOUND: 'Esta PQRS ya no está disponible.',
+    PQRS_ALREADY_ANSWERED: 'Otro administrador ya respondió esta PQRS.',
+
     // Reservations
     INVALID_DATE: 'La fecha u hora no es válida',
     START_TIME_IN_PAST: 'La hora de inicio debe ser en el futuro',
