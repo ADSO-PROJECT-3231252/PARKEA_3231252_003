@@ -35,8 +35,8 @@ describe('Shared PQRS behavior (HU-37, #493)', () => {
     });
 
     test.each([
-        ['New', 'Nueva', 'inbox', 'bg-neutral-100', 'text-neutral-900'],
-        ['InReview', 'En revisión', 'clock', 'bg-warning-soft', 'text-neutral-900'],
+        ['New', 'Nueva', 'inbox', 'bg-neutral-100', 'text-neutral-700'],
+        ['InReview', 'En revisión', 'clock', 'bg-warning-soft', 'text-warning'],
         ['Answered', 'Respondida', 'circle-check', 'bg-parkea-50', 'text-parkea-700'],
     ])('%s has a label, a decorative icon and its colors', (status, label, icon, background, color) => {
         // Act
@@ -44,7 +44,7 @@ describe('Shared PQRS behavior (HU-37, #493)', () => {
 
         // Assert
         const badge = screen.getByText(label);
-        expect(badge).toHaveClass(background, color);
+        expect(badge).toHaveClass(background, color, 'rounded-full', 'border');
         expect(badge.querySelector('svg')).toHaveClass('lucide-' + icon);
         expect(badge.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     });
