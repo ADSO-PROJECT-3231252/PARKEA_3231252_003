@@ -71,6 +71,8 @@ jest.mock('../src/services/api', () => ({
     default: {},
     endSession: jest.fn(),
 }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})), replyToReview: jest.fn() }));
 
 const USER = { id: 'user-1', fullName: 'Laura Gómez', email: 'laura@example.com', role: 'user', session: 'user' };
 const ZONE_ADMIN_USER = { id: 'zone-admin-1', fullName: 'Pedro Ruiz', email: 'pedro@example.com', role: 'zone_admin', session: 'user' };

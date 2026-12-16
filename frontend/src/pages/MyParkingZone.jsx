@@ -37,6 +37,7 @@ import ZoneStatusBadge from '../components/ZoneStatusBadge';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
 import ConfirmDialog from '../components/ConfirmDialog';
 import TodayReservations from '../components/TodayReservations';
+import MyParkingReviews from '../components/MyParkingReviews';
 
 const PAGE_CLASS = 'mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6';
 
@@ -494,6 +495,11 @@ export default function MyParkingZone() {
             <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
                 <SpotsByType spots={spots} />
                 <TodayReservations zoneId={zone.id} refreshKey={refreshKey} />
+            </div>
+
+            {/* HU-36 AC-06 (#491): the reviews of the zone, at the whole width */}
+            <div className="mt-6">
+                <MyParkingReviews zoneId={zone.id} />
             </div>
 
             <ConfirmDialog
