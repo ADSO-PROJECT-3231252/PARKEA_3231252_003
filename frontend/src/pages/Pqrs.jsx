@@ -1,21 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useRef, useEffect, useState } from 'react';
+import PqrsBadge from '../components/PqrsBadge';
+import { usePqrsList } from '../hooks/usePqrsList';
 import { AlertCircle, RefreshCw, Send } from 'lucide-react';
 import { createPqrs, getMyPqrs } from '../services/pqrsService';
 import { getZones } from '../services/zoneService';
-import {
-    PQRS_TYPES,
-    pqrsStatusLabel,
-    pqrsTypeLabel,
-} from '../utils/pqrs';
-import {
-    loadErrorText,
-    loadFailure,
-    translateError,
-} from '../utils/errorMessages';
-import { formatDateTime } from '../utils/format';
+import { PQRS_TYPES, cleanText, countText, textError, pqrsTypeLabel } from '../utils/pqrs';
+import { loadErrorText, translateError } from '../utils/errorMessages';
+import { colombiaDateTime } from '../utils/zoneRequestReview';
 
 const EMPTY_FORM = {
-    type: 'Petition',
+    type: '',
     subject: '',
     message: '',
     zoneId: '',
@@ -25,46 +19,39 @@ const PAGE_CLASS = 'mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6';
 
 function PqrsCard({ item }) {
     return (
-        <li className="rounded-lg border border-neutral-200 bg-white p-5">
+        <li className="rounded-lg border border-neutral-200 bg-white p-4 wrap-anywhere">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <p className="text-caption text-neutral-600">
-                        {pqrsTypeLabel(item.type)}
-                    </p>
+                    <p className="text-caption text-neutral-600">{pqrsTypeLabel(item.type)}</p>
 
                     <h3 className="mt-1 text-subtitle font-display uppercase text-neutral-900 wrap-anywhere">
                         {item.subject}
                     </h3>
                 </div>
 
-                <span className="rounded-md bg-parkea-50 px-2.5 py-1 text-caption font-medium text-parkea-700">
-                    {pqrsStatusLabel(item.status)}
-                </span>
+                <PqrsBadge status={item.status} />
             </div>
 
-            <p className="mt-3 whitespace-pre-wrap break-words text-body text-neutral-800">
-                {item.message}
-            </p>
+            <p className="mt-3 whitespace-pre-wrap wrap-anywhere text-body text-neutral-800">{item.message}</p>
 
             {item.zoneId && (
                 <p className="mt-3 text-caption text-neutral-600">
-                    Zona relacionada: {item.zone?.name ?? item.zoneId}
+                    Zona relacionada: {item.zone?.name || 'Zona no disponible'}
                 </p>
             )}
 
-            <p className="mt-3 text-caption text-neutral-500">
-                Enviada: {formatDateTime(item.createdAt)}
-            </p>
+            <p className="mt-3 text-caption text-neutral-500">Enviada: {colombiaDateTime(item.createdAt)}</p>
 
             {item.answer && (
                 <div className="mt-4 rounded-md bg-neutral-50 p-4">
-                    <h4 className="text-label font-medium text-neutral-900">
-                        Respuesta de PARKEA
-                    </h4>
+                    <h4 className="text-label font-medium text-neutral-900">Respuesta de PARKEA</h4>
 
-                    <p className="mt-1 whitespace-pre-wrap break-words text-body text-neutral-800">
-                        {item.answer}
-                    </p>
+                    <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-body text-neutral-800">{item.answer}</p>
+                    {item.answeredAt && (
+                        <p className="mt-2 text-caption text-neutral-600">
+                            Respondida el {colombiaDateTime(item.answeredAt)}
+                        </p>
+                    )}
                 </div>
             )}
         </li>
@@ -73,176 +60,154 @@ function PqrsCard({ item }) {
 
 export default function Pqrs() {
     const [form, setForm] = useState(EMPTY_FORM);
-    const [items, setItems] = useState([]);
+    const { items, loading, failure, refresh } = usePqrsList(getMyPqrs);
     const [zones, setZones] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
-    const [failure, setFailure] = useState(null);
+    const [zoneFailure, setZoneFailure] = useState(false);
     const [errors, setErrors] = useState({});
     const [notice, setNotice] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+    const busy = useRef(false);
+    const formRef = useRef(null);
+    const feedback = useRef(null);
+    const listTitle = useRef(null);
 
-    const loadPqrs = useCallback(
-        () =>
-            getMyPqrs()
-                .then(({ data }) => {
-                    setItems(data.pqrs ?? []);
-                    setFailure(null);
-                })
-                .catch((error) => {
-                    setFailure(loadFailure(error));
-                })
-                .finally(() => {
-                    setLoading(false);
-                }),
-        [],
-    );
+    function retryList() {
+        listTitle.current?.focus();
+        refresh();
+    }
 
     useEffect(() => {
-        loadPqrs();
-
+        let active = true;
         getZones()
-            .then(({ data }) => setZones(data.zones ?? []))
-            .catch(() => setZones([]));
-    }, [loadPqrs]);
-
-    const handleChange = (event) => {
-        const { name, value } = event.target;
-
-        setForm((current) => ({
-            ...current,
-            [name]: value,
-        }));
-
-        setErrors((current) => ({
-            ...current,
-            [name]: '',
-        }));
-
+            .then(({ data }) => {
+                if (active) setZones(data.zones ?? []);
+            })
+            .catch(() => {
+                if (active) setZoneFailure(true);
+            });
+        return () => {
+            active = false;
+        };
+    }, []);
+    useEffect(() => {
+        if (notice || errors.general) feedback.current?.focus();
+    }, [notice, errors.general]);
+    function handleChange({ target: { name, value } }) {
+        setForm((current) => ({ ...current, [name]: value }));
+        setErrors((current) => ({ ...current, [name]: '', general: '' }));
         setNotice('');
-    };
-
-    const validate = () => {
-        const nextErrors = {};
-
-        if (!form.type) {
-            nextErrors.type = 'Selecciona un tipo de PQRS.';
-        }
-
-        if (!form.subject.trim()) {
-            nextErrors.subject = 'Escribe un asunto.';
-        } else if (form.subject.trim().length > 100) {
-            nextErrors.subject = 'El asunto no puede superar 100 caracteres.';
-        }
-
-        if (!form.message.trim()) {
-            nextErrors.message = 'Escribe el mensaje.';
-        } else if (form.message.trim().length > 2000) {
-            nextErrors.message = 'El mensaje no puede superar 2000 caracteres.';
-        }
-
-        setErrors(nextErrors);
-        return Object.keys(nextErrors).length === 0;
-    };
-
-    const handleSubmit = async (event) => {
+    }
+    const pendingFocus = useRef(false);
+    function report(fields) {
+        setErrors(fields);
+        pendingFocus.current = true;
+    }
+    useEffect(() => {
+        if (!pendingFocus.current || submitting) return;
+        pendingFocus.current = false;
+        const fields = errors;
+        const name = ['type', 'subject', 'message', 'zoneId'].find((key) => fields[key]);
+        if (name) formRef.current.elements.namedItem(name)?.focus();
+    }, [errors, submitting]);
+    async function handleSubmit(event) {
         event.preventDefault();
+        if (busy.current) return;
         setNotice('');
-
-        if (!validate()) return;
-
+        const fields = {
+            type: form.type ? '' : 'Selecciona un tipo de PQRS.',
+            subject: textError(form.subject, 100, 'Escribe un asunto.'),
+            message: textError(form.message, 2000, 'Escribe el mensaje.'),
+        };
+        if (Object.values(fields).some(Boolean)) {
+            report(fields);
+            return;
+        }
+        busy.current = true;
         setSubmitting(true);
-
+        setErrors({});
         try {
             await createPqrs({
                 type: form.type,
-                subject: form.subject.trim(),
-                message: form.message.trim(),
+                subject: cleanText(form.subject),
+                message: cleanText(form.message),
                 zoneId: form.zoneId || null,
             });
-
             setForm(EMPTY_FORM);
-            setErrors({});
             setNotice('Tu PQRS fue enviada correctamente.');
-            await loadPqrs();
+            refresh();
         } catch (error) {
-            const responseErrors = error.response?.data?.errors ?? [];
-            const nextErrors = {};
-
-            responseErrors.forEach((item) => {
-                if (item.path) {
-                    nextErrors[item.path] = item.msg || 'Revisa este campo.';
-                }
-            });
-
-            setErrors(nextErrors);
-
-            if (Object.keys(nextErrors).length === 0) {
-                setNotice(translateError(error.response?.data?.code));
-            }
+            const { code, errors: details = [] } = error.response?.data ?? {};
+            const hints = {
+                type: 'Selecciona un tipo válido.',
+                subject: 'Revisa el asunto (1 a 100 caracteres).',
+                message: 'Revisa el mensaje (1 a 2000 caracteres).',
+                zoneId: 'Selecciona una zona válida.',
+            };
+            const next = {};
+            if (code === 'ZONE_NOT_FOUND') next.zoneId = translateError(code);
+            if (code === 'VALIDATION_ERROR' && Array.isArray(details))
+                for (const { path } of details) if (Object.hasOwn(hints, path)) next[path] = hints[path];
+            report(Object.keys(next).length ? next : { general: translateError(code) });
         } finally {
+            busy.current = false;
             setSubmitting(false);
         }
-    };
-
-    const handleRetry = () => {
-        setLoading(true);
-        loadPqrs();
-    };
-
+    }
     return (
         <div className={PAGE_CLASS}>
             <title>PQRS | PARKEA</title>
 
-            <h1 className="text-title font-display uppercase text-neutral-900">
-                PQRS
-            </h1>
+            <h1 className="text-title font-display uppercase text-neutral-900">PQRS</h1>
 
-            <p className="mt-1 text-body text-neutral-600">
-                Envíanos una petición, queja, reclamo o sugerencia.
-            </p>
+            <p className="mt-1 text-body text-neutral-600">Envíanos una petición, queja, reclamo o sugerencia.</p>
 
             <section
                 aria-labelledby="pqrs-form-title"
                 className="mt-6 rounded-lg border border-neutral-200 bg-white p-5 sm:p-8"
             >
-                <h2
-                    id="pqrs-form-title"
-                    className="text-subtitle font-display uppercase text-neutral-900"
-                >
+                <h2 id="pqrs-form-title" className="text-subtitle font-display uppercase text-neutral-900">
                     Enviar una PQRS
                 </h2>
 
+                {errors.general && (
+                    <p
+                        role="alert"
+                        tabIndex={-1}
+                        ref={feedback}
+                        className="mt-4 rounded-md bg-danger-soft p-3 text-danger"
+                    >
+                        {errors.general}
+                    </p>
+                )}
                 {notice && (
                     <p
                         role="status"
+                        ref={feedback}
+                        tabIndex={-1}
                         className="mt-4 rounded-md bg-parkea-50 px-3 py-2 text-body text-parkea-700"
                     >
                         {notice}
                     </p>
                 )}
 
-                <form
-                    onSubmit={handleSubmit}
-                    noValidate
-                    className="mt-6 space-y-5"
-                >
+                <form ref={formRef} onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
                     <div>
-                        <label
-                            htmlFor="pqrs-type"
-                            className="block text-label font-medium text-neutral-900"
-                        >
+                        <label htmlFor="pqrs-type" className="block text-label font-medium text-neutral-900">
                             Tipo *
                         </label>
 
                         <select
                             id="pqrs-type"
                             name="type"
+                            disabled={submitting}
+                            required
                             value={form.type}
                             onChange={handleChange}
                             className="mt-1 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-body"
                             aria-invalid={Boolean(errors.type)}
                             aria-describedby={errors.type ? 'pqrs-type-error' : undefined}
                         >
+                            <option value="">Selecciona un tipo</option>
                             {PQRS_TYPES.map((type) => (
                                 <option key={type.value} value={type.value}>
                                     {type.label}
@@ -258,26 +223,24 @@ export default function Pqrs() {
                     </div>
 
                     <div>
-                        <label
-                            htmlFor="pqrs-subject"
-                            className="block text-label font-medium text-neutral-900"
-                        >
+                        <label htmlFor="pqrs-subject" className="block text-label font-medium text-neutral-900">
                             Asunto *
                         </label>
 
                         <input
                             id="pqrs-subject"
                             name="subject"
+                            readOnly={submitting}
                             value={form.subject}
                             onChange={handleChange}
-                            maxLength={100}
+                            required
                             className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-2 text-body"
                             aria-invalid={Boolean(errors.subject)}
-                            aria-describedby={errors.subject ? 'pqrs-subject-error' : undefined}
+                            aria-describedby={errors.subject ? 'pqrs-subject-error subject-count' : 'subject-count'}
                         />
 
-                        <p className="mt-1 text-caption text-neutral-600">
-                            {form.subject.length} / 100
+                        <p id="subject-count" className="mt-1 text-caption text-neutral-600">
+                            {countText(form.subject)} de 100 caracteres
                         </p>
 
                         {errors.subject && (
@@ -288,27 +251,25 @@ export default function Pqrs() {
                     </div>
 
                     <div>
-                        <label
-                            htmlFor="pqrs-message"
-                            className="block text-label font-medium text-neutral-900"
-                        >
+                        <label htmlFor="pqrs-message" className="block text-label font-medium text-neutral-900">
                             Mensaje *
                         </label>
 
                         <textarea
                             id="pqrs-message"
                             name="message"
+                            readOnly={submitting}
                             value={form.message}
                             onChange={handleChange}
-                            maxLength={2000}
+                            required
                             rows={6}
                             className="mt-1 w-full resize-y rounded-md border border-neutral-300 px-3 py-2 text-body"
                             aria-invalid={Boolean(errors.message)}
-                            aria-describedby={errors.message ? 'pqrs-message-error' : undefined}
+                            aria-describedby={errors.message ? 'pqrs-message-error message-count' : 'message-count'}
                         />
 
-                        <p className="mt-1 text-caption text-neutral-600">
-                            {form.message.length} / 2000
+                        <p id="message-count" className="mt-1 text-caption text-neutral-600">
+                            {countText(form.message)} de 2000 caracteres
                         </p>
 
                         {errors.message && (
@@ -319,16 +280,16 @@ export default function Pqrs() {
                     </div>
 
                     <div>
-                        <label
-                            htmlFor="pqrs-zone"
-                            className="block text-label font-medium text-neutral-900"
-                        >
+                        <label htmlFor="pqrs-zone" className="block text-label font-medium text-neutral-900">
                             Zona relacionada (opcional)
                         </label>
 
                         <select
                             id="pqrs-zone"
                             name="zoneId"
+                            disabled={submitting}
+                            aria-invalid={Boolean(errors.zoneId)}
+                            aria-describedby={errors.zoneId ? 'zone-error' : undefined}
                             value={form.zoneId}
                             onChange={handleChange}
                             className="mt-1 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-body"
@@ -341,12 +302,21 @@ export default function Pqrs() {
                                 </option>
                             ))}
                         </select>
+                        {errors.zoneId && (
+                            <p role="alert" id="zone-error" className="mt-1 text-caption text-danger">
+                                {errors.zoneId}
+                            </p>
+                        )}
+                        {zoneFailure && (
+                            <p role="alert" className="mt-1 text-caption text-danger">
+                                No pudimos cargar las zonas. Puedes enviar sin zona.
+                            </p>
+                        )}
                     </div>
-
                     <button
                         type="submit"
-                        disabled={submitting}
-                        className="flex items-center gap-2 rounded-md bg-parkea-600 px-5 py-2 text-label font-medium text-white hover:bg-parkea-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        aria-disabled={submitting || undefined}
+                        className="flex items-center gap-2 rounded-md bg-parkea-600 px-5 py-2 text-label font-medium text-white hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
                     >
                         <Send className="h-4 w-4" aria-hidden="true" />
                         {submitting ? 'Enviando…' : 'Enviar PQRS'}
@@ -356,6 +326,8 @@ export default function Pqrs() {
 
             <section aria-labelledby="my-pqrs-title" className="mt-8">
                 <h2
+                    ref={listTitle}
+                    tabIndex={-1}
                     id="my-pqrs-title"
                     className="text-subtitle font-display uppercase text-neutral-900"
                 >
@@ -377,7 +349,7 @@ export default function Pqrs() {
 
                         <button
                             type="button"
-                            onClick={handleRetry}
+                            onClick={retryList}
                             className="mt-3 flex items-center gap-2 rounded-md border border-danger px-3 py-2 text-label text-danger"
                         >
                             <RefreshCw className="h-4 w-4" aria-hidden="true" />
