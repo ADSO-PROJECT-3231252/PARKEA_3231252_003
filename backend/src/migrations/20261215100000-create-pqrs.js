@@ -1,33 +1,41 @@
 'use strict';
 
 module.exports = {
-    async up(queryInterface) {
-        // One MySQL DDL statement creates the table and all its constraints.
-        // UUID columns match the case-sensitive IDs of users and zones.
+    async up(queryInterface, Sequelize) {
+        if (await queryInterface.tableExists('pqrs')) {
+            throw new Error('The pqrs table already exists. Check its schema before migrating.');
+        }
+
+        await queryInterface.createTable('pqrs', {
+            id: { type: Sequelize.UUID, primaryKey: true, allowNull: false },
+            user_id: {
+                type: Sequelize.UUID, allowNull: false,
+                references: { model: 'users', key: 'id' }, onDelete: 'RESTRICT',
+            },
+            type: { type: Sequelize.ENUM('Petition', 'Complaint', 'Claim', 'Suggestion'), allowNull: false },
+            subject: { type: Sequelize.STRING(100), allowNull: false },
+            message: { type: Sequelize.STRING(2000), allowNull: false },
+            zone_id: {
+                type: Sequelize.UUID, allowNull: true,
+                references: { model: 'zones', key: 'id' }, onDelete: 'SET NULL',
+            },
+            status: { type: Sequelize.ENUM('New', 'InReview', 'Answered'), allowNull: false, defaultValue: 'New' },
+            answer: { type: Sequelize.STRING(2000), allowNull: true },
+            answered_by: {
+                type: Sequelize.UUID, allowNull: true,
+                references: { model: 'users', key: 'id' }, onDelete: 'SET NULL',
+            },
+            answered_at: { type: Sequelize.DATE, allowNull: true },
+            created_at: { type: Sequelize.DATE(3), allowNull: false, defaultValue: Sequelize.literal('(UTC_TIMESTAMP(3))') },
+            updated_at: { type: Sequelize.DATE, allowNull: false, defaultValue: Sequelize.literal('(UTC_TIMESTAMP())') },
+        }, { engine: 'InnoDB' });
+        await queryInterface.addIndex('pqrs', ['user_id', 'created_at'], { name: 'pqrs_user_created' });
+        await queryInterface.addIndex('pqrs', ['status', 'created_at'], { name: 'pqrs_status_created' });
         await queryInterface.sequelize.query(`
-            CREATE TABLE IF NOT EXISTS pqrs (
-                id CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin PRIMARY KEY,
-                user_id CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-                type ENUM('Petition','Complaint','Claim','Suggestion') NOT NULL,
-                subject VARCHAR(100) NOT NULL,
-                message VARCHAR(2000) NOT NULL,
-                zone_id CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin,
-                status ENUM('New','InReview','Answered') NOT NULL DEFAULT 'New',
-                answer VARCHAR(2000),
-                answered_by CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin,
-                answered_at DATETIME,
-                created_at DATETIME NOT NULL DEFAULT (UTC_TIMESTAMP()),
-                updated_at DATETIME NOT NULL DEFAULT (UTC_TIMESTAMP()),
-                INDEX pqrs_user_created (user_id, created_at),
-                INDEX pqrs_status_created (status, created_at),
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT,
-                FOREIGN KEY (zone_id) REFERENCES zones(id) ON DELETE SET NULL,
-                FOREIGN KEY (answered_by) REFERENCES users(id) ON DELETE SET NULL,
-                CONSTRAINT pqrs_status_fields CHECK (
-                    (status IN ('New','InReview') AND answer IS NULL AND answered_at IS NULL)
-                    OR (status = 'Answered' AND answer IS NOT NULL AND answered_at IS NOT NULL)
-                )
-            ) ENGINE=InnoDB
+            ALTER TABLE pqrs ADD CONSTRAINT pqrs_status_fields CHECK (
+                (status IN ('New','InReview') AND answer IS NULL AND answered_at IS NULL)
+                OR (status = 'Answered' AND answer IS NOT NULL AND answered_at IS NOT NULL)
+            )
         `);
     },
     async down(queryInterface) {

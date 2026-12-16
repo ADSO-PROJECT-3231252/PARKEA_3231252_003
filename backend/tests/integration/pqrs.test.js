@@ -181,6 +181,27 @@ describe('PQRS content and list projections (#492)', () => {
         });
     });
 
+    test('both lists order requests from the same second by milliseconds before UUID', async () => {
+        // Arrange
+        const { usuario, token } = await createUser();
+        const admin = await adminToken();
+        const older = await Pqrs.create({ ...data, userId: usuario.id, id: 'ffffffff-0000-4000-8000-000000000001',
+            createdAt: new Date('2026-01-01T10:00:00.100Z') });
+        const newer = await Pqrs.create({ ...data, userId: usuario.id, id: '00000000-0000-4000-8000-000000000002',
+            createdAt: new Date('2026-01-01T10:00:00.800Z') });
+
+        // Act
+        const mine = await api('get', 'pqrs/mine', token).expect(200);
+        const inbox = await api('get', 'admin/pqrs', admin).expect(200);
+
+        // Assert
+        for (const response of [mine, inbox]) {
+            const rows = response.body.pqrs.filter(row => row.userId === usuario.id);
+            expect(rows.map(row => row.id)).toEqual([newer.id, older.id]);
+            expect(rows.map(row => row.createdAt)).toEqual([newer.createdAt.toISOString(), older.createdAt.toISOString()]);
+        }
+    });
+
     test('orders both lists newest first and returns the fields needed by each audience', async () => {
         // Arrange
         const { usuario, token } = await createUser();

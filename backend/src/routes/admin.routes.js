@@ -24,6 +24,7 @@ router.get('/users/logs', adminController.getRegistroDeCambios);
 router.patch('/users/:id/role', validarCambiarRol, adminController.cambiarRol);
 router.patch('/users/:id/status', validarCambiarEstado, adminController.cambiarEstado);
 
+// HU-37: the inbox of the PQRS
 router.get('/pqrs', validatePqrs.filter, pqrs.inbox);
 router.patch('/pqrs/:id/review', validatePqrs.review, pqrs.review);
 router.patch('/pqrs/:id/answer', validatePqrs.answer, pqrs.answer);

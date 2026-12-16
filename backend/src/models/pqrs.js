@@ -12,6 +12,7 @@ module.exports = (sequelize, D) => {
         answer: D.STRING(2000),
         answeredBy: D.UUID,
         answeredAt: D.DATE,
+        createdAt: { type: D.DATE(3), allowNull: false },
     }, {
         tableName: 'pqrs',
         underscored: true,

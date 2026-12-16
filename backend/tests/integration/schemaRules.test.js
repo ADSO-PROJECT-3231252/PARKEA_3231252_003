@@ -424,18 +424,20 @@ describe('The vehicle types of the zones and of the spots in the database (HU-31
     });
 });
 
-test.each([
-    ['New', 'unexpected', null],
-    ['InReview', null, new Date()],
-    ['Answered', null, new Date()],
-    ['Answered', 'done', null],
-])('pqrs_status_fields rejects inconsistent %s records', async (status, answer, answeredAt) => {
-    // Arrange
-    const { usuario } = await createUser();
-    const sql = `INSERT INTO pqrs (id,user_id,type,subject,message,status,answer,answered_at)
-                 VALUES (UUID(), ?, 'Claim', 'Asunto', 'Mensaje', ?, ?, ?)`;
-    // Act
-    const error = await errnoOf(sql, [usuario.id, status, answer, answeredAt]);
-    // Assert
-    expect(error).toBe(CHECK_VIOLATED);
+describe('The PQRS in the database (HU-37)', () => {
+    test.each([
+        ['New', 'unexpected', null],
+        ['InReview', null, new Date()],
+        ['Answered', null, new Date()],
+        ['Answered', 'done', null],
+    ])('pqrs_status_fields rejects inconsistent %s records', async (status, answer, answeredAt) => {
+        // Arrange
+        const { usuario } = await createUser();
+        const sql = `INSERT INTO pqrs (id,user_id,type,subject,message,status,answer,answered_at)
+                     VALUES (UUID(), ?, 'Claim', 'Asunto', 'Mensaje', ?, ?, ?)`;
+        // Act
+        const error = await errnoOf(sql, [usuario.id, status, answer, answeredAt]);
+        // Assert
+        expect(error).toBe(CHECK_VIOLATED);
+    });
 });

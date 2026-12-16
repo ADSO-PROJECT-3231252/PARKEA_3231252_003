@@ -7,6 +7,11 @@ url.pathname = url.pathname.replace(/_test$/, '_migration_pqrs_test');
 const db = new Sequelize(url.href, { logging: false });
 const cli = (command, args) => sequelizeCli(command, url.href, args);
 
+beforeEach(() => {
+    cli('db:drop');
+    cli('db:create');
+});
+
 afterAll(async () => {
     await db.close();
     cli('db:drop');
@@ -14,8 +19,6 @@ afterAll(async () => {
 
 test('the PQRS migration creates the columns, indexes and foreign keys and can be undone and reapplied', async () => {
     // Arrange
-    cli('db:drop');
-    cli('db:create');
     cli('db:migrate', ['--to', file]);
 
     // Act
@@ -37,3 +40,18 @@ test('the PQRS migration creates the columns, indexes and foreign keys and can b
     expect(first).toContain('`answer` varchar(2000)');
     expect(first).toContain('CONSTRAINT `pqrs_status_fields` CHECK');
 }, 120000);
+
+test('an existing pqrs table is rejected before changing its schema or data', async () => {
+    // Arrange
+    const migration = require('../../src/migrations/20261215100000-create-pqrs');
+    await db.query('CREATE TABLE pqrs (marker INT PRIMARY KEY)');
+    await db.query('INSERT INTO pqrs VALUES (42)');
+
+    // Act
+    const attempt = migration.up(db.getQueryInterface(), Sequelize);
+
+    // Assert
+    await expect(attempt).rejects.toThrow('The pqrs table already exists. Check its schema before migrating.');
+    const [rows] = await db.query('SELECT * FROM pqrs');
+    expect(rows).toEqual([{ marker: 42 }]);
+});
