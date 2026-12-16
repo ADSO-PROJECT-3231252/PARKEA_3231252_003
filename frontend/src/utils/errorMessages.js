@@ -86,6 +86,10 @@ const errorMessages = {
     ZONE_REQUEST_ACCOUNT_DEACTIVATED: 'La cuenta que envió esta solicitud está desactivada. Actívala en "Gestión de usuarios" para aprobarla, o recházala.',
     ZONE_REQUEST_ACCOUNT_IS_ADMIN: 'La cuenta que envió esta solicitud ahora es administrador de PARKEA y no puede administrar una zona. Solo se puede rechazar.',
 
+    // PQRS (#493)
+    PQRS_NOT_FOUND: 'Esta PQRS ya no está disponible.',
+    PQRS_ALREADY_ANSWERED: 'Otro administrador ya respondió esta PQRS.',
+
     // Reservations
     INVALID_DATE: 'La fecha u hora no es válida',
     START_TIME_IN_PAST: 'La hora de inicio debe ser en el futuro',

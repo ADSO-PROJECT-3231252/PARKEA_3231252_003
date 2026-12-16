@@ -17,6 +17,7 @@ import {
     Home,
     SquareParking,
     ClipboardList,
+    MessageSquare,
     Inbox,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -40,6 +41,7 @@ const NAV_ITEMS_ADMIN = [
     { to: '/admin/users', label: 'Usuarios', icon: Users },
     // #485 (HU-33): the requests to register a parking lot
     { to: '/admin/parking-requests', label: 'Solicitudes', icon: Inbox },
+    { to: '/admin/pqrs', label: 'PQRS', icon: MessageSquare },
 ];
 
 // #482: a zone administrator in an administrator session only sees its parking
@@ -133,7 +135,7 @@ export default function Header() {
         }`;
 
     return (
-        // #485: the menu of the super admin has five items, and only it needs
+        // #493: the menu of the super admin has six items, and only it needs
         // the rules of data-admin-header in index.css
         <header className="sticky top-0 z-50 border-b border-neutral-200 bg-white" data-admin-header={view === 'admin' || undefined}>
             {/* #431: at least 64 px, and taller when a bigger text needs two lines */}
@@ -165,11 +167,11 @@ export default function Header() {
                 <div className="hidden h-8 w-px bg-neutral-200 sm:block" aria-hidden="true" />
 
                 {/* #431: the data-header-* attributes let index.css show the menu of a
-                    phone up to 1023 px when the text is bigger (see index.css) */}
+                    phone on tablets. The six super admin links also use it below 1360 px with larger text or more spacing */}
                 {user && (
                     <nav
                         className={`hidden min-h-16 flex-1 items-center self-stretch md:flex lg:gap-6 ${
-                            // #485: at 768 px the five items of the super admin fit only 12 px apart
+                            // #493: only the six links of the super admin use the smaller gap
                             view === 'admin' ? 'gap-3' : 'gap-4'
                         }`}
                         aria-label="Navegación principal"
@@ -283,6 +285,16 @@ export default function Header() {
                                             >
                                                 <ClipboardList className="h-4 w-4 shrink-0" aria-hidden="true" />
                                                 Registrar mi parqueadero
+                                            </NavLink>
+                                        )}
+                                        {view === 'user' && (
+                                            <NavLink
+                                                to="/pqrs"
+                                                onClick={() => setMenuOpen(false)}
+                                                className={`flex items-center gap-2 px-4 py-2 text-label text-neutral-900 hover:bg-neutral-50 ${FOCUS_RING}`}
+                                            >
+                                                <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                                PQRS
                                             </NavLink>
                                         )}
 

@@ -330,6 +330,19 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-res
     html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-header-mobile-nav] {
         display: block;
     }
+
+    /* #493: only the super admin has six links, even at normal text size. */
+    [data-admin-header] [data-header-nav] {
+        display: none;
+    }
+
+    [data-admin-header] [data-header-menu-button] {
+        display: flex;
+    }
+
+    [data-admin-header] [data-header-mobile-nav] {
+        display: block;
+    }
 }
 
 /* At 150 % with more spacing the header of the administrator still does not
@@ -349,29 +362,19 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-res
     }
 }
 
-/* #485: the menu of the super admin has five items ("Solicitudes"). Only
-   there (data-admin-header): at 150 % with more spacing it still did not fit
-   at 1088 px, so its menu of a phone stays up to 1103 px */
-@media (68rem <= width < 69rem) {
-    html.a11y-text-150.a11y-spacing [data-admin-header] [data-header-nav] {
+/* #493: the six links need the mobile menu through 1359 px with
+   enlarged text or extra spacing. Other roles keep their usual menu. */
+@media (64rem <= width < 85rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-admin-header] [data-header-nav] {
         display: none;
     }
 
-    html.a11y-text-150.a11y-spacing [data-admin-header] [data-header-menu-button] {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-admin-header] [data-header-menu-button] {
         display: flex;
     }
 
-    html.a11y-text-150.a11y-spacing [data-admin-header] [data-header-mobile-nav] {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-admin-header] [data-header-mobile-nav] {
         display: block;
-    }
-}
-
-/* #485: and from 1024 px a bigger text or more spacing did not fit those five
-   items with their icons (the page scrolled sideways up to 1207 px). The
-   icons only go with the words, so they are left out there */
-@media (64rem <= width < 80rem) {
-    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-admin-header] [data-header-nav] svg {
-        display: none;
     }
 }
 
