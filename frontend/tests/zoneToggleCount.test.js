@@ -17,6 +17,8 @@ jest.mock('../src/services/zoneService', () => ({
     toggleZone: jest.fn(),
     updateZone: jest.fn(),
 }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 const CENTRO = {
     id: 'zone-1',

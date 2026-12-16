@@ -12,6 +12,8 @@ jest.mock('../src/services/zoneService', () => ({
     updateZone: jest.fn(),
     toggleZone: jest.fn(),
 }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 // HU-31 AC-04 and AC-05: the vehicle types of a zone in "Editar zona": the
 // ones turned off, the minimum of each type, and the question before a type

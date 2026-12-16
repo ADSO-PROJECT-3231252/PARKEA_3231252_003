@@ -9,15 +9,9 @@ import useZoneReviews from '../hooks/useZoneReviews';
 import usePendingFocus from '../hooks/usePendingFocus';
 import { replyToReview } from '../services/reviewService';
 import { mapReviewApiError, validateReply } from '../utils/reviews';
-
-// The average of the zone from its visible reviews: "Mi parqueadero" reads the
-// zone with GET /zones/all, which does not bring averageRating, and GET
-// /zones/:id/reviews brings all the visible ones
-function averageOf(list) {
-    if (list.length === 0) return { averageRating: null, reviewCount: 0 };
-    const total = list.reduce((sum, review) => sum + review.rating, 0);
-    return { averageRating: total / list.length, reviewCount: list.length };
-}
+// "Mi parqueadero" reads the zone with GET /zones/all, which does not bring
+// averageRating, so the average comes from the list of reviews
+import { averageOf } from '../utils/rating';
 
 const replyId = (reviewId) => `reply-${reviewId}`;
 
