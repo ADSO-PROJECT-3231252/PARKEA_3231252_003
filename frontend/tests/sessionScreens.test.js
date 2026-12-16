@@ -136,11 +136,11 @@ describe('The Header of each view (#482)', () => {
         ['a user', USER],
         ['a zone administrator with an administrator session', ZONE_ADMIN],
         ['a zone administrator with a user session', ZONE_ADMIN_USER],
-    ])('%s keeps the spaces and the rules of the header of before #485', (_who, account) => {
+    ])('%s keeps the spaces and the rules of the header of before #493', (_who, account) => {
         // Act
         renderWith(<Header />, account);
 
-        // Assert: its items stay 16 px apart, and the rules for five items do not reach it
+        // Assert: its items stay 16 px apart, and the rules for six items do not reach it
         expect(mainNav()).toHaveClass('gap-4', 'lg:gap-6');
         expect(mainNav()).not.toHaveClass('gap-3');
         expect(screen.getByRole('banner')).not.toHaveAttribute('data-admin-header');
@@ -157,9 +157,10 @@ describe('The Header of each view (#482)', () => {
             ['Zonas', '/admin/zones'],
             ['Usuarios', '/admin/users'],
             ['Solicitudes', '/admin/parking-requests'],
+            ['PQRS', '/admin/pqrs'],
         ]);
-        // #485: at 768 px the five items fit only 12 px apart (16 px went 11 px out),
-        // and the rules of index.css for five items go only on this header
+        // #493: only the six links of the super admin use the smaller gap
+        // and the rules of index.css for six items go only on this header
         expect(mainNav()).toHaveClass('gap-3', 'lg:gap-6');
         expect(mainNav()).not.toHaveClass('gap-4');
         expect(screen.getByRole('banner')).toHaveAttribute('data-admin-header');
