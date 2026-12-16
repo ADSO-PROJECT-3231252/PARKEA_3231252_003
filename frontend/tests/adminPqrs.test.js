@@ -329,3 +329,47 @@ describe('Answer preview and field errors (HU-37, #493)', () => {
         expect(screen.getAllByRole('button', { name: /^Responder:/ })).toHaveLength(2);
     });
 });
+
+describe('Filter while loading or sending (HU-37, #493)', () => {
+    test('a new filter hides the old list while it loads', async () => {
+        // Arrange
+        renderScreen();
+        await screen.findByText('Mejora');
+        getAdminPqrs.mockReturnValueOnce(new Promise(() => {}));
+
+        // Act
+        fireEvent.change(screen.getByLabelText('Filtrar por estado'), { target: { value: 'Answered' } });
+
+        // Assert
+        expect(screen.queryByText('Mejora')).not.toBeInTheDocument();
+        expect(screen.getByText('Cargando PQRS…')).toBeInTheDocument();
+    });
+
+    test('the filter waits while an answer is sent', async () => {
+        // Arrange
+        answerPqrs.mockReturnValueOnce(new Promise(() => {}));
+        renderScreen();
+        const input = await screen.findByRole('textbox');
+        fireEvent.change(input, { target: { value: 'Gracias' } });
+
+        // Act
+        fireEvent.click(screen.getByRole('button', { name: 'Responder: Mejora' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Enviar respuesta' }));
+
+        // Assert
+        await waitFor(() => expect(screen.getByLabelText('Filtrar por estado')).toBeDisabled());
+    });
+
+    test('an answer with an error has the red border of the other forms', async () => {
+        // Arrange
+        renderScreen();
+        const input = await screen.findByRole('textbox');
+
+        // Act
+        fireEvent.click(screen.getByRole('button', { name: 'Responder: Mejora' }));
+
+        // Assert
+        expect(input).toHaveClass('border-danger');
+        expect(screen.getByLabelText('Filtrar por estado')).toHaveClass('border-neutral-200');
+    });
+});

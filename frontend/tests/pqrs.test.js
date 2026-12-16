@@ -341,3 +341,48 @@ describe('Optional zone and submission focus (HU-37, #493)', () => {
         expect(screen.getByLabelText('Mensaje *')).toHaveAttribute('readonly');
     });
 });
+
+describe('Required fields and field styles (HU-37, #493)', () => {
+    test('the asterisks are hidden from screen readers and the form says what they mean', async () => {
+        // Act
+        renderScreen();
+        await screen.findByRole('option', { name: 'Centro' });
+
+        // Assert
+        expect(screen.getByRole('combobox', { name: 'Tipo' })).toBeRequired();
+        expect(screen.getByRole('textbox', { name: 'Asunto' })).toBeRequired();
+        expect(screen.getByRole('textbox', { name: 'Mensaje' })).toBeRequired();
+        expect(screen.getByRole('combobox', { name: 'Zona relacionada (opcional)' })).not.toBeRequired();
+        const legend = screen.getByText(/son obligatorios/);
+        expect(legend.querySelector('[aria-hidden="true"]')).toHaveTextContent('*');
+        expect(legend).toHaveTextContent('asterisco');
+    });
+
+    test('the fields with an error have the red border of the other forms', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        renderScreen();
+        await screen.findByRole('heading', { name: 'PQRS' });
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'Enviar PQRS' }));
+
+        // Assert
+        await screen.findByText('Escribe un asunto.');
+        expect(screen.getByRole('combobox', { name: 'Tipo' })).toHaveClass('border-danger');
+        expect(screen.getByRole('textbox', { name: 'Asunto' })).toHaveClass('border-danger');
+        expect(screen.getByRole('textbox', { name: 'Mensaje' })).toHaveClass('border-danger');
+        expect(screen.getByRole('combobox', { name: 'Zona relacionada (opcional)' })).toHaveClass('border-neutral-200');
+    });
+
+    test('the date of a PQRS uses the secondary text color', async () => {
+        // Arrange
+        getMyPqrs.mockResolvedValue({ data: { pqrs: [item()] } });
+
+        // Act
+        renderScreen();
+
+        // Assert
+        expect(await screen.findByText(/^Enviada:/)).toHaveClass('text-neutral-600');
+    });
+});

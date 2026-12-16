@@ -7,6 +7,7 @@ import { answerPqrs, getAdminPqrs, markPqrsInReview } from '../services/pqrsServ
 import { PQRS_STATUSES, cleanText, countText, textError, pqrsTypeLabel } from '../utils/pqrs';
 import { loadErrorText, translateError } from '../utils/errorMessages';
 import { colombiaDateTime } from '../utils/zoneRequestReview';
+import { zoneInputClass as inputClass } from '../utils/zoneForm';
 
 const PAGE_CLASS = 'mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6';
 
@@ -38,7 +39,7 @@ function PqrsAdminCard({ item, answer, actionError, busy, onAnswerChange, onRevi
                 </p>
             )}
 
-            <p className="mt-3 text-caption text-neutral-500">Enviada: {colombiaDateTime(item.createdAt)}</p>
+            <p className="mt-3 text-caption text-neutral-600">Enviada: {colombiaDateTime(item.createdAt)}</p>
 
             {item.answer && (
                 <div className="mt-4 rounded-md bg-neutral-50 p-4">
@@ -80,7 +81,7 @@ function PqrsAdminCard({ item, answer, actionError, busy, onAnswerChange, onRevi
                         readOnly={busy}
                         aria-label={'Respuesta: ' + item.subject}
                         aria-invalid={Boolean(actionError)}
-                        className="mt-1 w-full resize-y rounded-md border border-neutral-300 px-3 py-2 text-body"
+                        className={`mt-1 resize-y ${inputClass(Boolean(actionError))}`}
                         aria-describedby={(actionError ? `answer-error-${item.id} ` : '') + `count-${item.id}`}
                     />
 
@@ -232,7 +233,7 @@ export default function AdminPqrs() {
                     disabled={busy}
                     value={selectedStatus}
                     onChange={handleStatusChange}
-                    className="mt-1 w-full max-w-sm rounded-md border border-neutral-300 bg-white px-3 py-2 text-body"
+                    className={`mt-1 max-w-sm ${inputClass(false)}`}
                 >
                     <option value="">Todas</option>
 

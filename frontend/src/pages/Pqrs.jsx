@@ -7,6 +7,7 @@ import { getZones } from '../services/zoneService';
 import { PQRS_TYPES, cleanText, countText, textError, pqrsTypeLabel } from '../utils/pqrs';
 import { loadErrorText, translateError } from '../utils/errorMessages';
 import { colombiaDateTime } from '../utils/zoneRequestReview';
+import { zoneInputClass as inputClass } from '../utils/zoneForm';
 
 const EMPTY_FORM = {
     type: '',
@@ -40,7 +41,7 @@ function PqrsCard({ item }) {
                 </p>
             )}
 
-            <p className="mt-3 text-caption text-neutral-500">Enviada: {colombiaDateTime(item.createdAt)}</p>
+            <p className="mt-3 text-caption text-neutral-600">Enviada: {colombiaDateTime(item.createdAt)}</p>
 
             {item.answer && (
                 <div className="mt-4 rounded-md bg-neutral-50 p-4">
@@ -169,6 +170,11 @@ export default function Pqrs() {
                     Enviar una PQRS
                 </h2>
 
+                <p className="mt-1 text-body text-neutral-600">
+                    Los campos marcados con <span className="text-danger" aria-hidden="true">*</span>
+                    <span className="sr-only">asterisco</span> son obligatorios.
+                </p>
+
                 {errors.general && (
                     <p
                         role="alert"
@@ -193,7 +199,7 @@ export default function Pqrs() {
                 <form ref={formRef} onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
                     <div>
                         <label htmlFor="pqrs-type" className="block text-label font-medium text-neutral-900">
-                            Tipo *
+                            Tipo <span className="text-danger" aria-hidden="true">*</span>
                         </label>
 
                         <select
@@ -203,7 +209,7 @@ export default function Pqrs() {
                             required
                             value={form.type}
                             onChange={handleChange}
-                            className="mt-1 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-body"
+                            className={`mt-1 ${inputClass(errors.type)}`}
                             aria-invalid={Boolean(errors.type)}
                             aria-describedby={errors.type ? 'pqrs-type-error' : undefined}
                         >
@@ -224,7 +230,7 @@ export default function Pqrs() {
 
                     <div>
                         <label htmlFor="pqrs-subject" className="block text-label font-medium text-neutral-900">
-                            Asunto *
+                            Asunto <span className="text-danger" aria-hidden="true">*</span>
                         </label>
 
                         <input
@@ -234,7 +240,7 @@ export default function Pqrs() {
                             value={form.subject}
                             onChange={handleChange}
                             required
-                            className="mt-1 w-full rounded-md border border-neutral-300 px-3 py-2 text-body"
+                            className={`mt-1 ${inputClass(errors.subject)}`}
                             aria-invalid={Boolean(errors.subject)}
                             aria-describedby={errors.subject ? 'pqrs-subject-error subject-count' : 'subject-count'}
                         />
@@ -252,7 +258,7 @@ export default function Pqrs() {
 
                     <div>
                         <label htmlFor="pqrs-message" className="block text-label font-medium text-neutral-900">
-                            Mensaje *
+                            Mensaje <span className="text-danger" aria-hidden="true">*</span>
                         </label>
 
                         <textarea
@@ -263,7 +269,7 @@ export default function Pqrs() {
                             onChange={handleChange}
                             required
                             rows={6}
-                            className="mt-1 w-full resize-y rounded-md border border-neutral-300 px-3 py-2 text-body"
+                            className={`mt-1 resize-y ${inputClass(errors.message)}`}
                             aria-invalid={Boolean(errors.message)}
                             aria-describedby={errors.message ? 'pqrs-message-error message-count' : 'message-count'}
                         />
@@ -281,7 +287,7 @@ export default function Pqrs() {
 
                     <div>
                         <label htmlFor="pqrs-zone" className="block text-label font-medium text-neutral-900">
-                            Zona relacionada (opcional)
+                            Zona relacionada <span className="font-normal text-neutral-600">(opcional)</span>
                         </label>
 
                         <select
@@ -292,7 +298,7 @@ export default function Pqrs() {
                             aria-describedby={errors.zoneId ? 'zone-error' : undefined}
                             value={form.zoneId}
                             onChange={handleChange}
-                            className="mt-1 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-body"
+                            className={`mt-1 ${inputClass(errors.zoneId)}`}
                         >
                             <option value="">Ninguna zona</option>
 
