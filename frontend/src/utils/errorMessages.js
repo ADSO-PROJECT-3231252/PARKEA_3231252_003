@@ -86,6 +86,15 @@ const errorMessages = {
     ZONE_REQUEST_ACCOUNT_DEACTIVATED: 'La cuenta que envió esta solicitud está desactivada. Actívala en "Gestión de usuarios" para aprobarla, o recházala.',
     ZONE_REQUEST_ACCOUNT_IS_ADMIN: 'La cuenta que envió esta solicitud ahora es administrador de PARKEA y no puede administrar una zona. Solo se puede rechazar.',
 
+    // Reviews (HU-36, #491). The screens read the list again after each one,
+    // so they do not ask to update it
+    RESERVATION_NOT_FINISHED: 'Solo puedes calificar una reserva finalizada.',
+    REVIEW_ALREADY_EXISTS: 'Esta reserva ya tiene una reseña.',
+    REVIEW_OWN_ZONE: 'No puedes calificar una zona que administras.',
+    REVIEW_ALREADY_ANSWERED: 'Esta reseña ya tiene una respuesta.',
+    REVIEW_ALREADY_HIDDEN: 'Esta reseña ya estaba oculta.',
+    REVIEW_NOT_FOUND: 'Esta reseña ya no está disponible.',
+
     // Reservations
     INVALID_DATE: 'La fecha u hora no es válida',
     START_TIME_IN_PAST: 'La hora de inicio debe ser en el futuro',
