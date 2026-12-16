@@ -130,7 +130,7 @@ test('with a bigger text or more spacing, below 15rem each datum of a vehicle ty
     // column never grows with its content
     expect(rule(`${BIGGER} [data-type-spots]`, narrowest)).toEqual({ 'grid-template-columns': 'minmax(0, 1fr)' });
     expect(rule(`${BIGGER} [data-type-spots] > li > :not(:first-child)`, narrowest)).toEqual({ 'grid-column': 'auto', 'padding-left': '1.25rem', 'text-align': 'left' });
-    expect(containers).toEqual(['(width < 32rem)', narrowest]);
+    expect(containers).toEqual(['(width < 32rem)', narrowest, '(width < 40rem)']);
 });
 
 test('with a bigger text or more spacing, the data of a vehicle card take columns of 10em, and the description the whole row (#465)', () => {
@@ -149,6 +149,10 @@ test('with a bigger text or more spacing, the data of a vehicle are not split wi
 
 test('with a bigger text or more spacing, the data of a card of "Mis reservas" take columns of 10em (#465)', () => {
     expect(rule(`${BIGGER} [data-reservation-details]`)).toEqual({ 'grid-template-columns': 'repeat(auto-fit, minmax(min(100%, 10em), 1fr))' });
+});
+
+test('with a bigger text or more spacing, the rows of "Detalles de la reserva" use one column below 40rem (#551)', () => {
+    expect(rule(`${BIGGER} [data-reservation-rows]`, '(width < 40rem)')).toEqual({ 'grid-template-columns': 'minmax(0, 1fr)' });
 });
 
 test('below 1024 px the buttons of a vehicle card go one under the other before a word breaks (#465)', () => {
