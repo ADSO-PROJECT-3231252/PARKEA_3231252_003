@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
     AlertCircle,
@@ -28,6 +28,7 @@ import {
     AVAILABILITY_BAR,
     AVAILABILITY_TEXT,
     countOf,
+    keepShownState,
     reservationsTodayText,
     takenPercent,
     typesOf,
@@ -235,7 +236,13 @@ export default function MyParkingZone() {
     const [activeReservations, setActiveReservations] = useState(null);
     const [countFailure, setCountFailure] = useState(null);
 
+    // #549: each time the state shown changes on this page counts here: when
+    // the zone is turned on or off, and when the dialog finds that someone
+    // else changed it. An "Actualizar" asked before keeps the state shown now
+    const stateChanges = useRef(0);
+
     const fetchPage = useCallback((isRefresh = false) => {
+        const askedState = stateChanges.current;
         Promise.allSettled([getAllZones(), getParkingSummary(id)])
             .then(([all, summary]) => {
                 const result = pageDataOf(all, summary, id);
@@ -245,7 +252,8 @@ export default function MyParkingZone() {
                     if (isRefresh) setRefreshFailure(result.failure);
                     else setFetchError(result.failure);
                 } else {
-                    setData(result.data);
+                    const stateChanged = askedState !== stateChanges.current;
+                    setData((prev) => keepShownState(stateChanged, result.data, prev));
                     setFetchError(null);
                     setRefreshFailure(null);
                     setUpdatedAt(new Date());
@@ -298,6 +306,9 @@ export default function MyParkingZone() {
         } catch (err) {
             failure = loadFailure(err);
         }
+        // #549: the dialog reads the state again. If someone else changed it,
+        // an "Actualizar" asked before does not bring back the one from before
+        if (current && current.isActive !== data.zone.isActive) stateChanges.current += 1;
         if (current) setData((prev) => ({ ...prev, zone: { ...prev.zone, ...current } }));
         setActiveReservations(current ? Number(current.activeReservations) || 0 : null);
         setCountFailure(failure);
@@ -316,6 +327,7 @@ export default function MyParkingZone() {
         try {
             const { data: answer } = await toggleZone(zoneId, !data.zone.isActive);
             const isActive = answer.zone.isActive;
+            stateChanges.current += 1;
             setData((prev) => ({
                 ...prev,
                 zone: { ...prev.zone, isActive },
