@@ -417,7 +417,7 @@ describe('The boxes of the confirmation with a bigger text (#465)', () => {
 });
 
 // #551: "Cupo asignado" starts where "Salida" starts, with its icon at the
-// top
+// top, and the state never leaves the card
 describe('The rows of "Detalles de la reserva" (#551)', () => {
     // The block of a datum of the box (its icon and its texts) by its label
     const block = (label) => screen.getAllByText(label)[0].closest('.flex');
@@ -470,6 +470,19 @@ describe('The rows of "Detalles de la reserva" (#551)', () => {
         expect(screen.getByText(/^Termina a más tardar el/)).toHaveClass('break-words');
         expect(block('Salida')).toHaveClass('flex', 'min-w-0', 'items-start');
         expect(block('Salida').parentElement).toHaveClass('grid-cols-subgrid');
+    });
+
+    test('the state wraps inside the card instead of being cut', async () => {
+        // Act
+        answer();
+        renderScreen();
+        await screen.findAllByText('Cupo asignado');
+
+        // Assert
+        const state = screen.getAllByText('Pendiente de pago').find((element) => element.getAttribute('tabindex') === '-1');
+        expect(state).toHaveClass('flex', 'max-w-full', 'items-center');
+        expect(state).not.toHaveClass('shrink-0');
+        expect(state.querySelector('svg')).toHaveClass('shrink-0');
     });
 });
 

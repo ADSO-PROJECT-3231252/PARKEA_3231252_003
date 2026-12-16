@@ -521,12 +521,14 @@ export default function ReservationConfirmation() {
                 <div className="@container rounded-lg border border-neutral-200 bg-white p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <h2 className="text-title font-display uppercase text-neutral-900">Detalles de la reserva</h2>
+                        {/* #551: max-w-full, so at 320 px with a bigger text the state
+                            wraps inside the card instead of being cut at its edge */}
                         <span
                             ref={statusRef}
                             tabIndex={-1}
-                            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-label font-medium ${statusBadge}`}
+                            className={`flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-label font-medium ${statusBadge}`}
                         >
-                            <StatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                            <StatusIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             {statusLabel}
                         </span>
                     </div>
