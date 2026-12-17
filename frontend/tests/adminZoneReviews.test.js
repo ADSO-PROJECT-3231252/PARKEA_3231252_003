@@ -120,6 +120,18 @@ describe('"Ocultar reseña" (#491)', () => {
         expect(screen.getByText('Calificación promedio: 3,9 de 5, 7 reseñas')).toBeInTheDocument();
     });
 
+    test('without reviews it says it once: no average beside the title', async () => {
+        // Arrange
+        getZoneReviews.mockReturnValue(answer([]));
+
+        // Act
+        render(<AdminZoneReviews zoneId="zone-1" />);
+
+        // Assert
+        expect(await screen.findByText('Esta zona todavía no tiene reseñas.')).toBeInTheDocument();
+        expect(screen.queryByText('Sin reseñas todavía')).not.toBeInTheDocument();
+    });
+
     test('the dialog says what happens and shows the review that will be hidden', async () => {
         // Arrange
         const user = await renderSection();

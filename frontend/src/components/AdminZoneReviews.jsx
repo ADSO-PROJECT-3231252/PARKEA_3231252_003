@@ -82,7 +82,9 @@ export default function AdminZoneReviews({ zoneId }) {
             .finally(() => setHiding(false));
     };
 
-    const summary = !reviews.loading && !reviews.failure ? <ZoneRating zone={averageOf(reviews.reviews)} /> : null;
+    // The average beside the title only with reviews: without them the
+    // section already says "Esta zona todavía no tiene reseñas."
+    const summary = !reviews.loading && !reviews.failure && reviews.reviews.length > 0 ? <ZoneRating zone={averageOf(reviews.reviews)} /> : null;
 
     return (
         <>

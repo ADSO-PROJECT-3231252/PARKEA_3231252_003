@@ -60,7 +60,7 @@ describe('"Responder" in "Mi parqueadero" (#491)', () => {
         expect(section.getByText('(7 reseñas)')).toBeInTheDocument();
     });
 
-    test('without reviews the average says "Sin reseñas todavía"', async () => {
+    test('without reviews it says it once: no average beside the title', async () => {
         // Arrange
         getZoneReviews.mockReturnValue(answer([]));
 
@@ -69,7 +69,8 @@ describe('"Responder" in "Mi parqueadero" (#491)', () => {
 
         // Assert
         expect(await screen.findByText('Esta zona todavía no tiene reseñas.')).toBeInTheDocument();
-        expect(screen.getByText('Sin reseñas todavía')).toBeInTheDocument();
+        expect(screen.queryByText('Sin reseñas todavía')).not.toBeInTheDocument();
+        expect(screen.queryByText(/Calificación promedio/)).not.toBeInTheDocument();
     });
 
     test('only a review without a reply has "Responder", closed and with the name of its author', async () => {

@@ -113,7 +113,9 @@ export default function MyParkingReviews({ zoneId }) {
     };
 
     const list = reviews.reviews;
-    const summary = !reviews.loading && !reviews.failure ? <ZoneRating zone={averageOf(list)} /> : null;
+    // The average beside the title only with reviews: without them the
+    // section already says "Esta zona todavía no tiene reseñas."
+    const summary = !reviews.loading && !reviews.failure && list.length > 0 ? <ZoneRating zone={averageOf(list)} /> : null;
 
     const renderAfter = (review) => {
         const open = replyingId === review.id;
