@@ -109,7 +109,7 @@ export default function AdminZoneReviews({ zoneId }) {
                 title="¿Ocultar esta reseña?"
                 message="La reseña dejará de verse en la zona y no contará en el promedio. Quedará en el registro de cambios. No se puede deshacer."
                 confirmLabel="Ocultar reseña"
-                cancelLabel="Cancelar"
+                cancelLabel={final ? 'Cerrar' : 'Cancelar'}
                 onConfirm={hide}
                 onCancel={closeDialog}
                 confirming={hiding}

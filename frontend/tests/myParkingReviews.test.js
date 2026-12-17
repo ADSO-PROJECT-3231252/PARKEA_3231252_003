@@ -230,8 +230,10 @@ describe('"Responder" in "Mi parqueadero" (#491)', () => {
         expect(await within(dialog()).findByRole('alert')).toHaveTextContent('Esta reseña ya no está disponible.');
         await waitFor(() => expect(screen.queryByText('Comentario de Laura M.')).not.toBeInTheDocument());
 
+        expect(within(dialog()).queryByRole('button', { name: 'Seguir editando' })).not.toBeInTheDocument();
+
         // Act
-        await user.click(within(dialog()).getByRole('button', { name: 'Seguir editando' }));
+        await user.click(within(dialog()).getByRole('button', { name: 'Cerrar' }));
 
         // Assert
         expect(screen.queryByRole('form', { name: REPLY_LAURA })).not.toBeInTheDocument();

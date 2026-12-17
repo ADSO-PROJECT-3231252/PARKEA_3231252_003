@@ -264,8 +264,10 @@ describe('"Calificar" in "Mis reservas" (#491)', () => {
         await user.click(within(dialog()).getByRole('button', { name: 'Publicar reseña' }));
         expect(await within(dialog()).findByRole('alert')).toHaveTextContent('No puedes calificar una zona que administras.');
 
+        expect(within(dialog()).queryByRole('button', { name: 'Seguir editando' })).not.toBeInTheDocument();
+
         // Act
-        await user.click(within(dialog()).getByRole('button', { name: 'Seguir editando' }));
+        await user.click(within(dialog()).getByRole('button', { name: 'Cerrar' }));
 
         // Assert
         expect(screen.queryByRole('form', { name: RATE })).not.toBeInTheDocument();

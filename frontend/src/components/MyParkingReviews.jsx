@@ -169,7 +169,7 @@ export default function MyParkingReviews({ zoneId }) {
                 title="¿Publicar tu respuesta?"
                 message="Después de publicarla no podrás editarla ni borrarla."
                 confirmLabel="Publicar respuesta"
-                cancelLabel="Seguir editando"
+                cancelLabel={final ? 'Cerrar' : 'Seguir editando'}
                 onConfirm={publish}
                 onCancel={closeDialog}
                 confirming={publishing}

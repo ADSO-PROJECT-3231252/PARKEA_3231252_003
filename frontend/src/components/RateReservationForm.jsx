@@ -125,7 +125,7 @@ export function PublishReviewDialog({ draft, dialog, onConfirm, onCancel, fallba
             title="¿Publicar tu reseña?"
             message="Después de publicarla no podrás editarla ni borrarla."
             confirmLabel="Publicar reseña"
-            cancelLabel="Seguir editando"
+            cancelLabel={dialog.final ? 'Cerrar' : 'Seguir editando'}
             onConfirm={onConfirm}
             onCancel={onCancel}
             confirming={dialog.publishing}

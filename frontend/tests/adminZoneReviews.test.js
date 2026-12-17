@@ -195,8 +195,10 @@ describe('"Ocultar reseña" (#491)', () => {
         expect(await box.findByRole('alert')).toHaveTextContent('Esta reseña ya no está disponible.');
         await waitFor(() => expect(screen.queryByRole('button', { name: HIDE_SERGIO })).not.toBeInTheDocument());
 
+        expect(box.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument();
+
         // Act
-        await user.click(box.getByRole('button', { name: 'Cancelar' }));
+        await user.click(box.getByRole('button', { name: 'Cerrar' }));
 
         // Assert
         expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
