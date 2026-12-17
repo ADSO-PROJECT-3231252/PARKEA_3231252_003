@@ -370,6 +370,170 @@ describe('A zone that cannot be shown', () => {
     });
 });
 
+// #549: an "Actualizar" that was still waiting when the zone was turned on or
+// off answers with the state from before, so the page keeps the state shown
+describe('An older "Actualizar" after turning the zone on or off (#549)', () => {
+    // An answer that waits until `release` is called
+    function held() {
+        let release;
+        const promise = new Promise((resolve) => {
+            release = resolve;
+        });
+        return { promise, release };
+    }
+
+    // "Actualizar" is pressed and its two readings wait; then the zone is
+    // turned on or off with the dialog, which reads the list again
+    async function changeWhileRefreshing(user, { buttonName, after }) {
+        const zones = held();
+        const summary = held();
+        getAllZones.mockReturnValueOnce(zones.promise);
+        getParkingSummary.mockReturnValueOnce(summary.promise);
+        await user.click(screen.getByRole('button', { name: 'Actualizar' }));
+        expect(await screen.findByRole('button', { name: 'Actualizando…' })).toBeInTheDocument();
+
+        toggleZone.mockResolvedValue({ data: { zone: { ...ZONE, isActive: after } } });
+        await user.click(screen.getByRole('button', { name: buttonName }));
+        const dialog = await screen.findByRole('alertdialog');
+        await user.click(within(dialog).getByRole('button', { name: buttonName }));
+        await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+        return { zones, summary };
+    }
+
+    test('deactivating it while "Actualizar" waits keeps it inactive, and the rest of the answer is used', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        renderZone();
+        await title();
+        const { zones, summary } = await changeWhileRefreshing(user, { buttonName: 'Desactivar zona', after: false });
+
+        // Act: the older answer still says the zone is active
+        zones.release({ data: { zones: [ZONE, OTHER] } });
+        summary.release({ data: { ...SUMMARY, incomeToday: 52000 } });
+
+        // Assert
+        expect(await screen.findByText('$ 52.000')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Actualizar' })).toBeInTheDocument();
+        expect(screen.getByText('Inactiva')).toBeInTheDocument();
+        expect(screen.queryByText('Activa')).not.toBeInTheDocument();
+        expect(screen.getByText(/Esta zona está inactiva: no aparece en la lista pública/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Activar zona' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Desactivar zona' })).not.toBeInTheDocument();
+    });
+
+    test('activating it while "Actualizar" waits keeps it active', async () => {
+        // Arrange
+        const inactive = { ...ZONE, isActive: false };
+        const inactiveSummary = { ...SUMMARY, zone: { ...SUMMARY.zone, isActive: false } };
+        getAllZones.mockResolvedValue({ data: { zones: [inactive, OTHER] } });
+        getParkingSummary.mockResolvedValue({ data: inactiveSummary });
+        const user = userEvent.setup();
+        renderZone();
+        await title();
+        const { zones, summary } = await changeWhileRefreshing(user, { buttonName: 'Activar zona', after: true });
+
+        // Act: the older answer still says the zone is inactive
+        zones.release({ data: { zones: [inactive, OTHER] } });
+        summary.release({ data: { ...inactiveSummary, incomeToday: 52000 } });
+
+        // Assert
+        expect(await screen.findByText('$ 52.000')).toBeInTheDocument();
+        expect(screen.getByText('Activa')).toBeInTheDocument();
+        expect(screen.queryByText('Inactiva')).not.toBeInTheDocument();
+        expect(screen.queryByText(/Esta zona está inactiva/)).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Desactivar zona' })).toBeInTheDocument();
+    });
+
+    test('when only the summary answers, its older state does not come back either', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        renderZone();
+        await title();
+        const { zones, summary } = await changeWhileRefreshing(user, { buttonName: 'Desactivar zona', after: false });
+
+        // Act: the list fails, so the page takes the zone of the summary
+        zones.release(Promise.reject(new Error('Network Error')));
+        summary.release({ data: { ...SUMMARY, incomeToday: 52000 } });
+
+        // Assert
+        expect(await screen.findByText('$ 52.000')).toBeInTheDocument();
+        expect(screen.getByText('Inactiva')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Activar zona' })).toBeInTheDocument();
+    });
+
+    test('when the dialog finds the zone deactivated by someone else, the older answer does not bring it back', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        renderZone();
+        await title();
+        const zones = held();
+        const summary = held();
+        getAllZones.mockReturnValueOnce(zones.promise);
+        getParkingSummary.mockReturnValueOnce(summary.promise);
+        await user.click(screen.getByRole('button', { name: 'Actualizar' }));
+        getAllZones.mockResolvedValueOnce({ data: { zones: [{ ...ZONE, isActive: false }, OTHER] } });
+        await user.click(screen.getByRole('button', { name: 'Desactivar zona' }));
+        const dialog = await screen.findByRole('alertdialog');
+        expect(dialog).toHaveTextContent('Activar zona');
+        await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+
+        // Act: the older answer still says the zone is active
+        zones.release({ data: { zones: [ZONE, OTHER] } });
+        summary.release({ data: { ...SUMMARY, incomeToday: 52000 } });
+
+        // Assert
+        expect(await screen.findByText('$ 52.000')).toBeInTheDocument();
+        expect(screen.getByText('Inactiva')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Activar zona' })).toBeInTheDocument();
+    });
+
+    test('a dialog that finds the same state does not stop an older answer', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        renderZone();
+        await title();
+        const zones = held();
+        const summary = held();
+        getAllZones.mockReturnValueOnce(zones.promise);
+        getParkingSummary.mockReturnValueOnce(summary.promise);
+        await user.click(screen.getByRole('button', { name: 'Actualizar' }));
+        await user.click(screen.getByRole('button', { name: 'Desactivar zona' }));
+        const dialog = await screen.findByRole('alertdialog');
+        await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+
+        // Act: nothing changed on the page, so its answer is used as it comes
+        zones.release({ data: { zones: [{ ...ZONE, isActive: false }, OTHER] } });
+        summary.release({ data: { ...SUMMARY, zone: { ...SUMMARY.zone, isActive: false } } });
+
+        // Assert
+        expect(await screen.findByText('Inactiva')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Activar zona' })).toBeInTheDocument();
+    });
+
+    test('an "Actualizar" asked after the change shows the state as it comes', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        renderZone();
+        await title();
+        toggleZone.mockResolvedValue({ data: { zone: { ...ZONE, isActive: false } } });
+        await user.click(screen.getByRole('button', { name: 'Desactivar zona' }));
+        const dialog = await screen.findByRole('alertdialog');
+        await user.click(within(dialog).getByRole('button', { name: 'Desactivar zona' }));
+        expect(await screen.findByText('Inactiva')).toBeInTheDocument();
+        // Someone else activated it again
+        getAllZones.mockResolvedValue({ data: { zones: [ZONE, OTHER] } });
+        getParkingSummary.mockResolvedValue({ data: { ...SUMMARY, incomeToday: 52000 } });
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'Actualizar' }));
+
+        // Assert
+        expect(await screen.findByText('$ 52.000')).toBeInTheDocument();
+        expect(screen.getByText('Activa')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Desactivar zona' })).toBeInTheDocument();
+    });
+});
+
 describe('The reviews of the zone in "Mi parqueadero" (#491)', () => {
     test('the section "Reseñas" goes under "Reservas de hoy" and reads the reviews of the zone', async () => {
         // Act

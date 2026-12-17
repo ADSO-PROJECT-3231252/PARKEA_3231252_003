@@ -28,6 +28,7 @@ import {
     AVAILABILITY_BAR,
     AVAILABILITY_TEXT,
     countOf,
+    keepShownState,
     reservationsTodayText,
     takenPercent,
     typesOf,
@@ -247,9 +248,14 @@ export default function MyParkingZone() {
     // HU-35 AC-05 (#489): each photo saved or removed counts here. A list of
     // zones asked before it keeps the photo shown now, also when it is none
     const photoChanges = useRef(0);
+    // #549: each time the state shown changes on this page counts here: when
+    // the zone is turned on or off, and when the dialog finds that someone
+    // else changed it. An "Actualizar" asked before keeps the state shown now
+    const stateChanges = useRef(0);
 
     const fetchPage = useCallback((isRefresh = false) => {
         const asked = photoChanges.current;
+        const askedState = stateChanges.current;
         Promise.allSettled([getAllZones(), getParkingSummary(id)])
             .then(([all, summary]) => {
                 const result = pageDataOf(all, summary, id);
@@ -260,7 +266,11 @@ export default function MyParkingZone() {
                     else setFetchError(result.failure);
                 } else {
                     const changed = asked !== photoChanges.current;
-                    setData((prev) => ({ ...result.data, zone: keepShownPhoto(changed, result.data.zone, prev?.zone) }));
+                    const stateChanged = askedState !== stateChanges.current;
+                    setData((prev) => {
+                        const next = keepShownState(stateChanged, result.data, prev);
+                        return { ...next, zone: keepShownPhoto(changed, next.zone, prev?.zone) };
+                    });
                     setFetchError(null);
                     setRefreshFailure(null);
                     setUpdatedAt(new Date());
@@ -315,6 +325,9 @@ export default function MyParkingZone() {
             failure = loadFailure(err);
         }
         const changed = asked !== photoChanges.current;
+        // #549: the dialog reads the state again. If someone else changed it,
+        // an "Actualizar" asked before does not bring back the one from before
+        if (current && current.isActive !== data.zone.isActive) stateChanges.current += 1;
         if (current) setData((prev) => ({ ...prev, zone: keepShownPhoto(changed, { ...prev.zone, ...current }, prev.zone) }));
         setActiveReservations(current ? Number(current.activeReservations) || 0 : null);
         setCountFailure(failure);
@@ -339,6 +352,7 @@ export default function MyParkingZone() {
         try {
             const { data: answer } = await toggleZone(zoneId, !data.zone.isActive);
             const isActive = answer.zone.isActive;
+            stateChanges.current += 1;
             setData((prev) => ({
                 ...prev,
                 zone: { ...prev.zone, isActive },

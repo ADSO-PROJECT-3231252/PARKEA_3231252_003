@@ -1,6 +1,7 @@
 import {
     SEARCH_MAX_LENGTH,
     countOf,
+    keepShownState,
     reservationHours,
     reservationState,
     reservationsTodayText,
@@ -114,5 +115,35 @@ describe('The search (AC-04)', () => {
 
     test('says nothing without a search', () => {
         expect(searchResultText('  ', 0)).toBe('');
+    });
+});
+
+// #549: an older reading of the list and the summary after turning the zone
+// on or off
+describe('The state shown of the zone after turning it on or off (#549)', () => {
+    const shown = {
+        zone: { id: 'zone-1', name: 'Centro', isActive: false },
+        summary: { zone: { id: 'zone-1', isActive: false }, incomeToday: 1000 },
+    };
+    const older = {
+        zone: { id: 'zone-1', name: 'Centro Norte', isActive: true },
+        summary: { zone: { id: 'zone-1', isActive: true }, incomeToday: 2000 },
+        zoneCount: 2,
+    };
+
+    test('a reading asked before the change keeps the state shown, in the zone and in the summary', () => {
+        expect(keepShownState(true, older, shown)).toEqual({
+            zone: { id: 'zone-1', name: 'Centro Norte', isActive: false },
+            summary: { zone: { id: 'zone-1', isActive: false }, incomeToday: 2000 },
+            zoneCount: 2,
+        });
+    });
+
+    test('a reading asked after the change is used as it comes', () => {
+        expect(keepShownState(false, older, shown)).toBe(older);
+    });
+
+    test('without data on screen the reading is used as it comes', () => {
+        expect(keepShownState(true, older, null)).toBe(older);
     });
 });

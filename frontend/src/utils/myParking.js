@@ -76,3 +76,18 @@ export function searchResultText(search, count) {
     if (count === 0) return 'No hay reservas de hoy con esa placa o serial.';
     return `${countOf(count, 'reserva encontrada', 'reservas encontradas')}.`;
 }
+
+// #549: when the state shown changed while the list of zones and the summary
+// of today were read (the zone was turned on or off, or the dialog found it
+// changed), they are older than the state shown, so the page keeps the state
+// shown (in the zone and in the summary) and takes the rest of the data.
+// `changed` says if it changed since they were asked.
+export function keepShownState(changed, data, shown) {
+    if (!changed || !shown) return data;
+    const { isActive } = shown.zone;
+    return {
+        ...data,
+        zone: { ...data.zone, isActive },
+        summary: { ...data.summary, zone: { ...data.summary.zone, isActive } },
+    };
+}
