@@ -119,7 +119,7 @@ function LockedPlaceFields({ zoneForm }) {
 
 // HU-33 AC-02 and AC-09: the public phone of the parking lot, optional. It
 // shows only when the form has `contactPhone` (see EMPTY_ZONE_FORM): a
-// parking request and the form of a zone administrator (HU-34 AC-06).
+// parking request, "Crear zona" and "Editar zona" (HU-34 AC-06, #531).
 function ContactPhoneField({ zoneForm, hints }) {
     const { form, errors, setField, fieldRef } = zoneForm;
     return (

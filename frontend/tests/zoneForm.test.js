@@ -399,8 +399,9 @@ describe('The zone form of a zone administrator (#487)', () => {
         expect([typed.contactPhone, deleted.contactPhone]).toEqual(['3001234567', null]);
     });
 
-    test('the form of the super admin opens without the phone, so it does not send it and the API keeps the saved one', () => {
-        // Act: the zone opened by the super admin in "Editar zona"
+    test('zoneToForm leaves the phone to each screen, and a form without it does not send it', () => {
+        // Act: a zone with a phone, as zoneToForm gives it. "Editar zona" adds
+        // the saved phone itself, for the zone admin and the super admin (#531)
         const form = zoneToForm({ ...validForm(), contactPhone: '3001234567' });
 
         // Assert

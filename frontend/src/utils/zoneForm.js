@@ -71,10 +71,10 @@ export const EMPTY_ZONE_FORM = {
     // "Horario personalizado" (false); neither is chosen by default
     open24h: null,
     schedule: emptyWeek(),
-    // HU-33: the form of a parking request adds `contactPhone`, and so does
-    // the form of a zone administrator (HU-34 AC-06). A form without it
-    // (create a zone, and the edit of the super admin) neither shows nor sends
-    // the phone, so that edit never removes the phone a zone already has.
+    // HU-33: each screen adds `contactPhone`, which starts in its own way:
+    // empty in "Crear zona" (#531), the saved one in "Editar zona" (HU-34
+    // AC-06, #531) and the phone of the account in a parking request (AC-02).
+    // A form without it neither shows nor sends the phone.
 };
 
 // HU-33 AC-02: the phone of a parking lot is optional; when it is written it
