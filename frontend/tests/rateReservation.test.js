@@ -308,6 +308,25 @@ describe('"Calificar" in "Mis reservas" (#491)', () => {
         expect(buttons[1]).toHaveFocus();
         expect(buttons[1]).toHaveAttribute('aria-expanded', 'false');
     });
+
+    test('"Calificar" again starts an empty form, without the stars or the text of before', async () => {
+        // Arrange
+        const { user, form } = await openForm();
+        await user.click(form.getByRole('radio', { name: '4 estrellas' }));
+        await user.type(form.getByLabelText('Comentario (opcional)'), 'Borrador');
+        await user.click(form.getByRole('button', { name: 'Cancelar' }));
+
+        // Act
+        const buttons = screen.getAllByRole('button', { name: RATE });
+        await user.click(buttons[buttons.length - 1]);
+
+        // Assert
+        const forms = screen.getAllByRole('form', { name: RATE });
+        const again = within(forms[forms.length - 1]);
+        expect(again.getByRole('radio', { name: '4 estrellas' })).not.toBeChecked();
+        expect(again.getByLabelText('Comentario (opcional)')).toHaveValue('');
+        expect(again.getByText('0 de 500 caracteres')).toBeInTheDocument();
+    });
 });
 
 describe('The table and the cards share one draft and one dialog (#491)', () => {
@@ -364,12 +383,13 @@ describe('The table and the cards share one draft and one dialog (#491)', () => 
     });
 
     test('closing the dialog puts the focus on "Revisar reseña" of the form that is shown', async () => {
-        // Arrange: at this width the row of the table is the one shown
-        const { user, row } = await openBoth();
-        await user.click(row.getByRole('radio', { name: '4 estrellas' }));
+        // Arrange: the dialog opens from the card, then the width changes and
+        // the row of the table is the one shown
+        const { user, row, card } = await openBoth();
+        await user.click(card.getByRole('radio', { name: '4 estrellas' }));
+        await user.click(card.getByRole('button', { name: 'Revisar reseña' }));
         const shown = row.getByRole('button', { name: 'Revisar reseña' });
         shown.getClientRects = () => [{ width: 120, height: 40 }];
-        await user.click(shown);
 
         // Act
         await user.keyboard('{Escape}');
