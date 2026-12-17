@@ -94,6 +94,7 @@ counted only per network, so everyone on that network shares their count
 | `/auth/reset-password` | 10 every 15 minutes per network | Only failed tries (a link that is not valid, used or expired, a password that is not valid). Not the ones that work, not server errors |
 | `/users/me/password` | 5 every 15 minutes per account, from any network | Only failed changes (a wrong current password, a new password that is not valid or is the same). Not the ones that work, not server errors |
 | `/reservations/:reservationId/review` | 30 every hour per account, from any network | Every attempt to publish a review after authentication and session checks, including invalid ratings, offensive comments and duplicate reviews (#490) |
+| `/pqrs` | 30 every hour per account, from any network | Every attempt after authentication and session checks, including invalid fields and an unknown zone (HU-37, #492) |
 
 ## Vehicles
 
