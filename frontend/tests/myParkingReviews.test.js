@@ -97,6 +97,7 @@ describe('"Responder" in "Mi parqueadero" (#491)', () => {
         const field = form.getByRole('textbox', { name: 'Tu respuesta' });
         expect(field).toHaveFocus();
         expect(field).toBeRequired();
+        expect(field).toHaveClass('focus:ring-2', 'focus:ring-parkea-600', 'border-neutral-200');
         expect(field).toHaveAccessibleDescription('Solo puedes responder una vez. Después no podrás editar la respuesta. 0 de 500 caracteres');
     });
 

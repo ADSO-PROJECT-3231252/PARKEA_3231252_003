@@ -2,6 +2,8 @@ import { AlertCircle, Star } from 'lucide-react';
 import ConfirmDialog from './ConfirmDialog';
 import StarRating from './StarRating';
 import { reviewCounter, reviewText } from '../utils/reviews';
+// The fields of the forms of the app, with the green ring of the focus
+import { zoneInputClass as inputClass } from '../utils/zoneForm';
 
 const STARS = [1, 2, 3, 4, 5];
 const starText = (star) => (star === 1 ? '1 estrella' : `${star} estrellas`);
@@ -84,7 +86,7 @@ export default function RateReservationForm({ idPrefix, label, draft, onRating, 
                     onChange={(event) => onComment(event.target.value)}
                     aria-invalid={errors.comment ? true : undefined}
                     aria-describedby={describedBy}
-                    className={`w-full rounded-md border px-3 py-2 text-body text-neutral-900 ${errors.comment ? 'border-danger' : 'border-neutral-300'}`}
+                    className={`resize-y ${inputClass(errors.comment)}`}
                 />
                 {errors.comment && (
                     <p id={ids.commentError} className="flex items-center gap-1.5 text-caption text-danger">

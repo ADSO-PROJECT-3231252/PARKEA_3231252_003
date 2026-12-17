@@ -1,5 +1,7 @@
 import { AlertCircle } from 'lucide-react';
 import { reviewCounter } from '../utils/reviews';
+// The fields of the forms of the app, with the green ring of the focus
+import { zoneInputClass as inputClass } from '../utils/zoneForm';
 
 // HU-36 AC-06 (#491): the form of the only reply of an administrator of the
 // zone. The text, its error and the dialog live in the screen, so they stay
@@ -35,7 +37,7 @@ export default function ReplyForm({ idPrefix, label, value, error, onChange, onS
                 onChange={(event) => onChange(event.target.value)}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={describedBy}
-                className={`w-full rounded-md border px-3 py-2 text-body text-neutral-900 ${error ? 'border-danger' : 'border-neutral-300'}`}
+                className={`resize-y ${inputClass(error)}`}
             />
             {error && (
                 <p id={ids.error} className="flex items-center gap-1.5 text-caption text-danger">

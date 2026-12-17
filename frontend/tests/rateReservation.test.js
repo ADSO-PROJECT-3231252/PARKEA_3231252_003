@@ -104,6 +104,8 @@ describe('"Calificar" in "Mis reservas" (#491)', () => {
         expect(form.getByRole('group', { name: 'Calificación' })).toBeInTheDocument();
         form.getAllByRole('radio').forEach((radio) => expect(radio).toBeRequired());
         expect(form.getByText('(opcional)')).toHaveClass('text-neutral-600', 'font-normal');
+        // The field looks like the others of the app: the green ring of the focus
+        expect(form.getByLabelText('Comentario (opcional)')).toHaveClass('focus:ring-2', 'focus:ring-parkea-600', 'border-neutral-200');
     });
 
     test('before choosing nothing is said under the stars, and after "4 de 5 estrellas"', async () => {
