@@ -600,8 +600,8 @@ Instead of the photo, each request has `hasPhoto` (`true` or `false`) in
 
 - They are private: they need the token and answer `Cache-Control:
   no-store`, so the browser never keeps them. The web asks for them with
-  axios (`responseType: 'blob'`) and shows them with
-  `URL.createObjectURL`, so its CSP needs `blob:` in `img-src`.
+  axios (`responseType: 'blob'`) and shows them as a `data:` address
+  (`FileReader`), which the CSP of the web already allows in `img-src`.
 - The request of someone else answers 404 `PHOTO_NOT_FOUND` (`This request
   has no photo`), like a request without one.
 - A request keeps its photo only while it is `Pending`. Approving moves it to
