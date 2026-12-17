@@ -583,8 +583,8 @@ export default function ReserveSpot() {
                 <div className="min-w-0">
                     <h2 className="break-words text-subtitle-sm font-display uppercase text-neutral-900">{zone.name}</h2>
                     {zone.address && <p className="break-words text-body text-neutral-600">{zone.address}</p>}
-                        {/* HU-36 (#491): the average of its visible reviews */}
-                        <ZoneRating zone={zone} />
+                    {/* HU-36 (#491): the average of its visible reviews */}
+                    <ZoneRating zone={zone} />
                     {/* HU-33 AC-09: the public phone of the parking lot, never
                         the personal phone of its owner */}
                     {zone.contactPhone && (

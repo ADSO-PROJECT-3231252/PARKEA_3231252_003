@@ -744,54 +744,54 @@ bg-white lg:block"
                                 <tbody>
                                     {reservations.map((r) => (
                                         <Fragment key={r.id}>
-                                        <tr
-                                            ref={trackReservationRow}
-                                            className={`border-t border-l-4 border-t-neutral-200
+                                            <tr
+                                                ref={trackReservationRow}
+                                                className={`border-t border-l-4 border-t-neutral-200
 align-middle ${(RESERVATION_STATUS[shownStatus(r, now)] ?? FALLBACK_STATUS).border}`}
-                                        >
-                                            <td
-                                                className="px-5 py-4 font-mono text-label
-text-neutral-900"
                                             >
-                                                {shortCode(r.id)}
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <ZoneInfo reservation={r} />
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <VehicleInfo vehicle={r.vehicle} />
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <DateInfo reservation={r} now={now} />
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <AmountInfo reservation={r} now={now} />
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <StatusInfo reservation={r} now={now} />
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <Actions
-                                                    reservation={r}
-                                                    now={now}
-                                                    onViewDetails={handleViewDetails}
-                                                    onPay={handlePay}
-                                                    onCancel={handleCancel}
-                                                    onFinish={handleFinish}
-                                                    onExtend={handleExtend}
-                                                    onRate={handleRate}
-                                                    rateOpen={ratingId === r.id}
-                                                />
-                                            </td>
-                                        </tr>
-                                        {/* HU-36 AC-01 (#491): the form takes the 7 columns and keeps the color of the reservation */}
-                                        {ratingId === r.id && (
-                                            <tr className={`border-l-4 ${(RESERVATION_STATUS[shownStatus(r, now)] ?? FALLBACK_STATUS).border}`}>
-                                                <td colSpan={7} className="px-5 pb-5">
-                                                    <div className="rounded-lg border border-parkea-600 bg-white p-5">{rateForm(r, false)}</div>
+                                                <td
+                                                    className="px-5 py-4 font-mono text-label
+    text-neutral-900"
+                                                >
+                                                    {shortCode(r.id)}
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <ZoneInfo reservation={r} />
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <VehicleInfo vehicle={r.vehicle} />
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <DateInfo reservation={r} now={now} />
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <AmountInfo reservation={r} now={now} />
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <StatusInfo reservation={r} now={now} />
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <Actions
+                                                        reservation={r}
+                                                        now={now}
+                                                        onViewDetails={handleViewDetails}
+                                                        onPay={handlePay}
+                                                        onCancel={handleCancel}
+                                                        onFinish={handleFinish}
+                                                        onExtend={handleExtend}
+                                                        onRate={handleRate}
+                                                        rateOpen={ratingId === r.id}
+                                                    />
                                                 </td>
                                             </tr>
-                                        )}
+                                            {/* HU-36 AC-01 (#491): the form takes the 7 columns and keeps the color of the reservation */}
+                                            {ratingId === r.id && (
+                                                <tr className={`border-l-4 ${(RESERVATION_STATUS[shownStatus(r, now)] ?? FALLBACK_STATUS).border}`}>
+                                                    <td colSpan={7} className="px-5 pb-5">
+                                                        <div className="rounded-lg border border-parkea-600 bg-white p-5">{rateForm(r, false)}</div>
+                                                    </td>
+                                                </tr>
+                                            )}
                                         </Fragment>
                                     ))}
                                 </tbody>
