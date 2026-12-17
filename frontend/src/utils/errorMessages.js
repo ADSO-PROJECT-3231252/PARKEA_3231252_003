@@ -65,6 +65,8 @@ const errorMessages = {
     // so this only shows if a request sends them anyway.
     ZONE_FIELD_LOCKED: 'Solo el administrador de PARKEA puede cambiar el nombre, la dirección y la ubicación de la zona',
     ZONE_INACTIVE: 'Esta zona ya no acepta reservas',
+    // HU-35: removing a photo that someone removed meanwhile
+    PHOTO_NOT_FOUND: 'Esta zona ya no tiene foto',
     MISSING_REQUIRED_FIELDS: 'Completa todos los campos obligatorios',
     NEGATIVE_VALUE: 'Los valores no pueden ser negativos',
     INVALID_CAPACITY: 'La capacidad debe ser un número entero entre 1 y 500',

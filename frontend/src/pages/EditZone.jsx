@@ -11,6 +11,7 @@ import useZoneForm from '../hooks/useZoneForm';
 import ZoneFormFields from '../components/ZoneFormFields';
 import ZoneStatusBadge from '../components/ZoneStatusBadge';
 import ConfirmDialog from '../components/ConfirmDialog';
+import AdminZonePhoto from '../components/AdminZonePhoto';
 import { MY_PARKING_PATH } from '../utils/sessionKind';
 import { zonePagePath } from '../utils/myParking';
 import AdminZoneReviews from '../components/AdminZoneReviews';
@@ -369,6 +370,12 @@ function EditZoneForm({ initialZone, adminTypes, forZoneAdmin }) {
                     </div>
                 </div>
             </form>
+
+            {/* HU-35 AC-01: the super admin can remove the photo of the zone;
+                its administrator changes it in "Mi parqueadero" */}
+            {!forZoneAdmin && (
+                <AdminZonePhoto zone={zone} onRemoved={() => setZone((prev) => ({ ...prev, photoVersion: null }))} />
+            )}
 
             {/* HU-36 AC-08 (#491): only the super admin hides reviews; the
                 administrator of a zone answers them in "Mi parqueadero" */}

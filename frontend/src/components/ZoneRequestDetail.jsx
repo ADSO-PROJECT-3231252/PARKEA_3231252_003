@@ -1,5 +1,8 @@
 import { lazy, Suspense } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, ImageOff } from 'lucide-react';
+import RequestPhoto from './RequestPhoto';
+import { getZoneRequestPhoto } from '../services/adminService';
+import { PHOTO_HINT } from '../utils/zonePhoto';
 import { formatCurrency, formatPhone } from '../utils/format';
 import { groupedWeekHours } from '../utils/zoneHours';
 import { vehicleTypeLabel } from '../utils/vehicleTypes';
@@ -39,6 +42,7 @@ function MapLoading() {
 
 const SECTION_TITLE = 'mb-2 text-caption font-medium uppercase tracking-wide text-neutral-600';
 const TERM = 'text-caption text-neutral-600';
+const PHOTO_BOX = 'aspect-[4/3] w-full max-w-sm';
 
 // A term and its value; on a phone the value goes under the term
 function Item({ term, children }) {
@@ -161,6 +165,35 @@ export default function ZoneRequestDetail({ id, request, actions = null }) {
             </div>
 
             <div className="flex min-w-0 flex-col gap-4">
+                {/* HU-35 AC-01 and AC-02 (#489): the optional photo, read only
+                    while the request is Pending (it moves to the zone when it
+                    is approved, and it is removed when it is rejected) */}
+                {request.status === 'Pending' && request.hasPhoto && (
+                    <section aria-labelledby={`${id}-photo`} className="flex flex-col items-start gap-3">
+                        <h3 id={`${id}-photo`} className={SECTION_TITLE}>Foto</h3>
+                        <RequestPhoto
+                            requestId={request.id}
+                            name={request.name}
+                            load={getZoneRequestPhoto}
+                            className={PHOTO_BOX}
+                            loading={
+                                <p role="status" className={`${PHOTO_BOX} flex items-center justify-center rounded-md bg-neutral-100 text-caption text-neutral-600`}>
+                                    Cargando la foto…
+                                </p>
+                            }
+                            fallback={
+                                <p className="flex items-start gap-2 text-body text-neutral-600">
+                                    <ImageOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                                    No pudimos cargar la foto. Cierra el detalle y ábrelo de nuevo para intentarlo otra vez.
+                                </p>
+                            }
+                        />
+                        <p className="text-caption text-neutral-600">
+                            {PHOTO_HINT} Si apruebas la solicitud, será la foto de la zona, y puedes quitarla después en "Editar zona".
+                        </p>
+                    </section>
+                )}
+
                 <section aria-labelledby={`${id}-place`} className="flex flex-col items-start gap-3">
                     <h3 id={`${id}-place`} className={SECTION_TITLE}>Ubicación</h3>
                     {/* Above the map: when its tiles do not load, the map says the
