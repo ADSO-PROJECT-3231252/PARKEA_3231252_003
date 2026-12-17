@@ -128,6 +128,20 @@ describe('Invisible and control characters, like the API (#491)', () => {
         expect(buildReviewPayload({ rating: 5, comment: ' Hola\u0001\nmundo\tbien ' })).toEqual({ rating: 5, comment: 'Hola\nmundo\tbien' });
     });
 
+    test('501 invisible characters alone count as none, like the API, so the stars can be published without a comment', () => {
+        // Arrange
+        const text = '\u2800'.repeat(501);
+
+        // Act
+        const errors = validateReviewForm({ rating: 4, comment: text });
+
+        // Assert
+        expect(reviewCounter(text)).toBe('0 de 500 caracteres');
+        expect(errors).toEqual({});
+        expect(buildReviewPayload({ rating: 4, comment: text })).toEqual({ rating: 4, comment: null });
+        expect(validateReply(text)).toBe('Escribe una respuesta.');
+    });
+
     test('an emoji or a letter is visible text', () => {
         expect(hasVisibleText('🛵')).toBe(true);
         expect(hasVisibleText('\u200Ba')).toBe(true);

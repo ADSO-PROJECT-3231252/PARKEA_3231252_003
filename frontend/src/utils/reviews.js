@@ -30,8 +30,12 @@ export function reviewText(text) {
     return hasVisibleText(clean) ? clean : null;
 }
 
+// The characters the API counts: invisible characters alone are no text, so
+// they count as none
+const reviewLength = (text) => countText(reviewText(text) ?? '');
+
 // "68 de 500 caracteres", counted like the API
-export const reviewCounter = (text) => `${countText(text)} de ${REVIEW_MAX} caracteres`;
+export const reviewCounter = (text) => `${reviewLength(text)} de ${REVIEW_MAX} caracteres`;
 
 const isRating = (rating) => Number.isInteger(rating) && rating >= 1 && rating <= 5;
 
@@ -40,14 +44,14 @@ const isRating = (rating) => Number.isInteger(rating) && rating >= 1 && rating <
 export function validateReviewForm({ rating, comment }) {
     const errors = {};
     if (!isRating(rating)) errors.rating = REVIEW_MESSAGES.rating;
-    if (countText(comment) > REVIEW_MAX) errors.comment = REVIEW_MESSAGES.commentLong;
+    if (reviewLength(comment) > REVIEW_MAX) errors.comment = REVIEW_MESSAGES.commentLong;
     return errors;
 }
 
 // The error of "Responder" before the dialog, or null
 export function validateReply(reply) {
     if (!hasVisibleText(reply)) return REVIEW_MESSAGES.replyRequired;
-    if (countText(reply) > REVIEW_MAX) return REVIEW_MESSAGES.replyLong;
+    if (reviewLength(reply) > REVIEW_MAX) return REVIEW_MESSAGES.replyLong;
     return null;
 }
 
