@@ -105,4 +105,18 @@ async function enviarCorreoSolicitudRechazada(destinatario, primerNombre, zoneNa
     });
 }
 
-module.exports = { enviarCorreoRecuperacion, enviarCorreoVerificacion, enviarCorreoSolicitudAprobada, enviarCorreoSolicitudRechazada };
+async function enviarRespuestaPqrs(to, firstName, subject, answer, url) {
+    const email = buildEmail({
+        title: 'Respuesta a tu PQRS',
+        preview: 'El equipo de PARKEA respondió tu solicitud.',
+        firstName,
+        message: `Asunto: ${subject}\n\n${answer}`,
+        buttonLabel: 'Ver mi PQRS',
+        url,
+        note: 'Puedes consultar esta respuesta en **Mis PQRS** en PARKEA.',
+        notYou: 'Si no enviaste esta solicitud, contacta al equipo de PARKEA.',
+    });
+    await transporter.sendMail({ from: remitente, to, subject: 'Respuesta a tu PQRS en PARKEA', ...email });
+}
+
+module.exports = { enviarRespuestaPqrs, enviarCorreoRecuperacion, enviarCorreoVerificacion, enviarCorreoSolicitudAprobada, enviarCorreoSolicitudRechazada };

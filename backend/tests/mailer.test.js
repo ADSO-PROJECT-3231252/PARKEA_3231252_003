@@ -228,3 +228,38 @@ describe('Verification email (HU-30)', () => {
         await expect(sending).rejects.toThrow('550 domain not verified');
     });
 });
+
+test('sends the PQRS answer in text and safely escaped in the PARKEA email (#492)', async () => {
+    // Arrange
+    const { enviarRespuestaPqrs } = loadMailer({});
+    const answer = 'Usa <entrada B>\r\n\r\nGracias.\nPARKEA';
+
+    // Act
+    await enviarRespuestaPqrs('ana@correo.test', 'Ana', '**Urgente** cobro <A>', answer, 'https://example.test/pqrs');
+
+    // Assert
+    const [email] = sendMail.mock.calls[0];
+    expect(email.to).toBe('ana@correo.test');
+    expect(email.text).toContain('Asunto: **Urgente** cobro <A>');
+    expect(email.html).toContain('Asunto: **Urgente** cobro &lt;A&gt;');
+    expect(email.text).toContain(answer);
+    expect(email.html).toContain('Usa &lt;entrada B&gt;<br><br>Gracias.<br>PARKEA');
+    expect(email.attachments[0].cid).toBe('parkea-logo');
+});
+
+test.each([['Ana', 'Hola, Ana:'], ['', 'Hola:']])('the PQRS email greets %j and links to the request list in both formats', async (name, greeting) => {
+    // Arrange
+    const { enviarRespuestaPqrs } = loadMailer({});
+    const url = 'https://example.test/pqrs';
+
+    // Act
+    await enviarRespuestaPqrs('ana@correo.test', name, 'Acceso', 'Listo', url);
+
+    // Assert
+    const [email] = sendMail.mock.calls[0];
+    expect(email.html).toContain(greeting);
+    expect(email.text).toContain(greeting);
+    expect(email.html).toMatch(/<a href="https:\/\/example\.test\/pqrs"[^>]*>Ver mi PQRS<\/a>/);
+    expect(email.text).toContain(`Ver mi PQRS:
+${url}`);
+});

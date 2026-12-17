@@ -48,7 +48,7 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
         pagoId = (await Pago.findOne({ where: { reservationId: reservaId } })).id;
     });
 
-    test('after db:migrate the database lists the thirty checks (two of them of #428, one of HU-32, ten of HU-33, six of HU-35, three of HU-36)', async () => {
+    test('after db:migrate the database lists the thirty-one checks (two of them of #428, one of HU-32, ten of HU-33, six of HU-35, three of HU-36, one of HU-37)', async () => {
         // Act
         const [rows] = await run(`
             SELECT CONSTRAINT_NAME AS name FROM information_schema.CHECK_CONSTRAINTS
@@ -59,6 +59,7 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
         expect(rows.map((row) => row.name)).toEqual([
             'admin_action_logs_has_target',
             'payments_amount_not_negative',
+            'pqrs_status_fields',
             'users_terms_version_with_date',
             'vehicles_frame_serial_only_bicycle',
             'vehicles_plate_unless_bicycle',
@@ -420,5 +421,23 @@ describe('The vehicle types of the zones and of the spots in the database (HU-31
 
         // Assert
         expect(left).toEqual({ spots: 0, types: 0 });
+    });
+});
+
+describe('The PQRS in the database (HU-37)', () => {
+    test.each([
+        ['New', 'unexpected', null],
+        ['InReview', null, new Date()],
+        ['Answered', null, new Date()],
+        ['Answered', 'done', null],
+    ])('pqrs_status_fields rejects inconsistent %s records', async (status, answer, answeredAt) => {
+        // Arrange
+        const { usuario } = await createUser();
+        const sql = `INSERT INTO pqrs (id,user_id,type,subject,message,status,answer,answered_at)
+                     VALUES (UUID(), ?, 'Claim', 'Asunto', 'Mensaje', ?, ?, ?)`;
+        // Act
+        const error = await errnoOf(sql, [usuario.id, status, answer, answeredAt]);
+        // Assert
+        expect(error).toBe(CHECK_VIOLATED);
     });
 });

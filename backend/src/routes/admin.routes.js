@@ -1,6 +1,9 @@
 const router = require('express').Router();
 const { verificarToken, verificarRol, verificarTipoSesion } = require('../middlewares/auth.middleware');
 const { validarCambiarRol, validarCambiarEstado } = require('../middlewares/admin.validator');
+const pqrs = require('../controllers/pqrs.controller');
+const validatePqrs = require('../middlewares/pqrs.validator');
+
 const adminController = require('../controllers/admin.controller');
 const { verFotoDeSolicitud, verMiniaturaDeSolicitud } = require('../controllers/zonePhoto.controller');
 const zoneRequestController = require('../controllers/zoneRequest.controller');
@@ -20,6 +23,11 @@ router.get('/users', adminController.getUsuarios);
 router.get('/users/logs', adminController.getRegistroDeCambios);
 router.patch('/users/:id/role', validarCambiarRol, adminController.cambiarRol);
 router.patch('/users/:id/status', validarCambiarEstado, adminController.cambiarEstado);
+
+// HU-37: the inbox of the PQRS
+router.get('/pqrs', validatePqrs.filter, pqrs.inbox);
+router.patch('/pqrs/:id/review', validatePqrs.review, pqrs.review);
+router.patch('/pqrs/:id/answer', validatePqrs.answer, pqrs.answer);
 
 // HU-33: the requests to register a parking lot
 router.get('/zone-requests', zoneRequestController.listarSolicitudes);
