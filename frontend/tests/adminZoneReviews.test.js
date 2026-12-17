@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AdminZoneReviews from '../src/components/AdminZoneReviews';
@@ -201,6 +201,28 @@ describe('"Ocultar reseña" (#491)', () => {
         // Assert
         expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Reseñas' })).toHaveFocus();
+    });
+
+    test('if the dialog closes before the list is read again, the focus is on the title and stays there', async () => {
+        // Arrange
+        const user = await renderSection();
+        const box = await openDialog(user);
+        hideReview.mockRejectedValue(apiError({ code: 'REVIEW_ALREADY_HIDDEN' }));
+        let resolveList;
+        getZoneReviews.mockReturnValue(new Promise((resolve) => { resolveList = resolve; }));
+        await user.click(box.getByRole('button', { name: 'Ocultar reseña' }));
+        expect(await box.findByRole('alert')).toHaveTextContent('Esta reseña ya estaba oculta.');
+
+        // Act: closed while the list is still loading, then the list arrives
+        await user.keyboard('{Escape}');
+        const heading = screen.getByRole('heading', { name: 'Reseñas' });
+        expect(heading).toHaveFocus();
+        await act(async () => resolveList({ data: { reviews: WITHOUT_SERGIO } }));
+
+        // Assert
+        await waitFor(() => expect(screen.queryByText('Comentario que se va a ocultar')).not.toBeInTheDocument());
+        expect(heading).toHaveFocus();
+        expect(document.body).not.toHaveFocus();
     });
 
     test('too many tries can be tried again: the button stays on', async () => {

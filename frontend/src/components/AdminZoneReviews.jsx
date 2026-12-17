@@ -36,6 +36,13 @@ export default function AdminZoneReviews({ zoneId }) {
         if (notice) noticeRef.current?.focus();
     }, [notice, noticeCount]);
 
+    // After an answer that cannot be fixed, the review leaves the list when it
+    // is read again, maybe after the dialog closed: its button would vanish
+    // with the focus on it, so the focus goes to the title (as in #485)
+    useEffect(() => {
+        if (!target && final) headingRef.current?.focus();
+    }, [target, final]);
+
     const openDialog = (review) => {
         setNotice('');
         setDialogError('');
