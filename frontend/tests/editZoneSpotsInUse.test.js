@@ -11,6 +11,8 @@ jest.mock('../src/services/zoneService', () => ({
     updateZone: jest.fn(),
     toggleZone: jest.fn(),
 }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 // #373: a spot keeps several reservations at different hours, so the spots in
 // use are not the reservations. HU-31: they are counted for each vehicle

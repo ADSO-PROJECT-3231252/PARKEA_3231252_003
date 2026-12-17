@@ -9,6 +9,8 @@ import { formatPhone, phoneHref } from '../src/utils/format';
 jest.mock('../src/services/zoneService', () => ({ getZone: jest.fn(), getAvailabilityForHours: jest.fn() }));
 jest.mock('../src/services/vehicleService', () => ({ getVehicles: jest.fn(), createVehicle: jest.fn(), getVehicleBrands: jest.fn() }));
 jest.mock('../src/services/reservationService', () => ({ createReservation: jest.fn() }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 // HU-33 AC-09: "Reservar cupo" shows the phone of the parking lot, with a link
 // to call it, when the zone has one. The zone of the API never carries the
@@ -56,7 +58,10 @@ describe('The phone of the parking lot in "Reservar cupo" (HU-33 AC-09)', () => 
         const link = screen.getByRole('link', { name: '320 987 6543' });
         expect(link).toHaveAttribute('href', 'tel:+573209876543');
         expect(link.closest('p')).toHaveTextContent('Teléfono del parqueadero: 320 987 6543');
-        expect(screen.getByText('Calle 1 # 2-3').nextElementSibling).toBe(link.closest('p'));
+        // #491: the average of the reviews goes between the address and the phone
+        const average = screen.getByText('Calle 1 # 2-3').nextElementSibling;
+        expect(average).toHaveTextContent('Sin reseñas todavía');
+        expect(average.nextElementSibling).toBe(link.closest('p'));
     });
 
     test('the label and the number wrap together beside the icon, so the icon never stays alone on a line', async () => {

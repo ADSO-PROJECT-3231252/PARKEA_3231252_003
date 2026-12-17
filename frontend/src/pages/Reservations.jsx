@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
     CalendarDays,
@@ -13,11 +13,15 @@ import {
     Flag,
     Wallet,
     ClockPlus,
+    Star,
+    Check,
 } from 'lucide-react';
 import { getReservations } from '../services/reservationService';
 import CancelReservationDialog from '../components/CancelReservationDialog';
 import FinishStayDialog from '../components/FinishStayDialog';
 import ExtendStayDialog from '../components/ExtendStayDialog';
+import RateReservationForm, { PublishReviewDialog } from '../components/RateReservationForm';
+import useRateReservation, { rateFormId } from '../hooks/useRateReservation';
 import { formatCurrency, formatDateTime, formatDuration, formatReservationCode as shortCode } from '../utils/format';
 import { RESERVATION_STATUS, FALLBACK_STATUS, canCancelReservation, canPayReservation, shownStatus } from '../utils/reservationStatus';
 import { canFinishStay, isRunningStay, pendingBalanceOf, stayEndSoFar } from '../utils/openStay';
@@ -163,7 +167,7 @@ function StatusInfo({ reservation, now }) {
         </div>
     );
 }
-function Actions({ reservation, now, onViewDetails, onPay, onCancel, onFinish, onExtend, inline = false }) {
+function Actions({ reservation, now, onViewDetails, onPay, onCancel, onFinish, onExtend, onRate, rateOpen = false, inline = false }) {
     const detailRef = useRef(null);
     const restoreFocusRef = useRef(false);
 
@@ -189,6 +193,12 @@ function Actions({ reservation, now, onViewDetails, onPay, onCancel, onFinish, o
     const canFinish = canFinishStay(reservation, now);
     const canExtend = canExtendStay(reservation, now);
     const hasBalance = pendingBalanceOf(reservation) > 0;
+    // HU-36 AC-01 (#491): a Finished reservation without a review. hasReview
+    // is also true when the review was hidden, which is never said.
+    const finished = reservation.status === 'Finished';
+    const canRate = finished && reservation.hasReview === false;
+    const rated = finished && reservation.hasReview === true;
+    const ratePrefix = rateFormId(reservation.id, inline);
     // Used in aria-labels so a screen reader announces which reservation each
     // repeated action belongs to (AC-13, WCAG 2.1 AA).
     const which = `reserva ${shortCode(reservation.id)} en ${reservation.zone?.name ?? 'la zona'}`;
@@ -277,9 +287,30 @@ font-medium transition-colors ${inline ? 'w-full md:w-auto md:px-5' : 'w-full'}`
                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                 Ver detalle
             </button>
+            {canRate && (
+                <button
+                    type="button"
+                    id={`${ratePrefix}-button`}
+                    onClick={() => onRate(reservation.id)}
+                    aria-expanded={rateOpen}
+                    aria-controls={rateOpen ? ratePrefix : undefined}
+                    aria-label={`Calificar la ${which}`}
+                    className={`${base} border-parkea-600 text-parkea-600 hover:bg-parkea-50 ${rateOpen ? 'bg-parkea-50' : ''}`}
+                >
+                    <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                    Calificar
+                </button>
+            )}
+            {rated && (
+                <p className="flex items-start gap-1.5 text-caption text-parkea-700">
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Ya calificaste esta reserva.
+                </p>
+            )}
         </div>
     );
 }
+
 function ZoneInfo({ reservation }) {
     return (
         <div>
@@ -362,6 +393,9 @@ export default function Reservations() {
     // HU-28: the stay in the extend dialog and when it was opened.
     const [extendTarget, setExtendTarget] = useState(null);
     const [resultMessage, setResultMessage] = useState('');
+    // #491: the same message can come twice in a row ("Publicamos tu
+    // reseña…"), so each one is counted to move the focus to it again
+    const [resultCount, setResultCount] = useState(0);
     const resultMessageRef = useRef(null);
     // #307: the filter lives in the URL, so a link can change it too ("Mis
     // reservas" in the header shows all of them again). Like a click on a
@@ -493,12 +527,40 @@ export default function Reservations() {
         setResultMessage(message);
         setReloadKey((k) => k + 1);
     };
+    // HU-36 AC-01 (#491): the review being written. Its draft and its dialog
+    // are one for the table and the cards. An answer that trying again cannot
+    // fix reads the list again behind the dialog.
+    const rate = useRateReservation({
+        onPublished: () => {
+            setResultMessage('Publicamos tu reseña. Gracias por contarnos cómo te fue.');
+            setResultCount((count) => count + 1);
+            setReloadKey((k) => k + 1);
+        },
+        onStale: () => setReloadKey((k) => k + 1),
+    });
+    const ratingId = rate.ratingId;
+    // "Calificar" opens its form, or closes it when it is open
+    const handleRate = (id) => {
+        setResultMessage('');
+        rate.toggle(id);
+    };
+    const rateForm = (r, inline) => (
+        <RateReservationForm
+            idPrefix={rateFormId(r.id, inline)}
+            label={`Calificar la reserva ${shortCode(r.id)} en ${r.zone?.name ?? 'la zona'}`}
+            draft={rate.draft}
+            onRating={rate.setRating}
+            onComment={rate.setComment}
+            onSubmit={rate.submit}
+            onCancel={rate.cancel}
+        />
+    );
     // The "Cancelar" or "Terminar estadía" button disappears after the
     // action, so the focus goes to the message, which also makes sure it is
     // read aloud.
     useEffect(() => {
         if (resultMessage) resultMessageRef.current?.focus();
-    }, [resultMessage]);
+    }, [resultMessage, resultCount]);
     const isFiltered = statusFilter !== 'All';
     const isEmpty = !loading && !error && reservations.length === 0;
     const showList = !loading && !error && reservations.length > 0;
@@ -681,45 +743,56 @@ bg-white lg:block"
                                 </thead>
                                 <tbody>
                                     {reservations.map((r) => (
-                                        <tr
-                                            key={r.id}
-                                            ref={trackReservationRow}
-                                            className={`border-t border-l-4 border-t-neutral-200
+                                        <Fragment key={r.id}>
+                                            <tr
+                                                ref={trackReservationRow}
+                                                className={`border-t border-l-4 border-t-neutral-200
 align-middle ${(RESERVATION_STATUS[shownStatus(r, now)] ?? FALLBACK_STATUS).border}`}
-                                        >
-                                            <td
-                                                className="px-5 py-4 font-mono text-label
-text-neutral-900"
                                             >
-                                                {shortCode(r.id)}
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <ZoneInfo reservation={r} />
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <VehicleInfo vehicle={r.vehicle} />
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <DateInfo reservation={r} now={now} />
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <AmountInfo reservation={r} now={now} />
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <StatusInfo reservation={r} now={now} />
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <Actions
-                                                    reservation={r}
-                                                    now={now}
-                                                    onViewDetails={handleViewDetails}
-                                                    onPay={handlePay}
-                                                    onCancel={handleCancel}
-                                                    onFinish={handleFinish}
-                                                    onExtend={handleExtend}
-                                                />
-                                            </td>
-                                        </tr>
+                                                <td
+                                                    className="px-5 py-4 font-mono text-label
+text-neutral-900"
+                                                >
+                                                    {shortCode(r.id)}
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <ZoneInfo reservation={r} />
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <VehicleInfo vehicle={r.vehicle} />
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <DateInfo reservation={r} now={now} />
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <AmountInfo reservation={r} now={now} />
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <StatusInfo reservation={r} now={now} />
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <Actions
+                                                        reservation={r}
+                                                        now={now}
+                                                        onViewDetails={handleViewDetails}
+                                                        onPay={handlePay}
+                                                        onCancel={handleCancel}
+                                                        onFinish={handleFinish}
+                                                        onExtend={handleExtend}
+                                                        onRate={handleRate}
+                                                        rateOpen={ratingId === r.id}
+                                                    />
+                                                </td>
+                                            </tr>
+                                            {/* HU-36 AC-01 (#491): the form takes the 7 columns and keeps the color of the reservation */}
+                                            {ratingId === r.id && (
+                                                <tr className={`border-l-4 ${(RESERVATION_STATUS[shownStatus(r, now)] ?? FALLBACK_STATUS).border}`}>
+                                                    <td colSpan={7} className="px-5 pb-5">
+                                                        <div className="rounded-lg border border-parkea-600 bg-white p-5">{rateForm(r, false)}</div>
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </Fragment>
                                     ))}
                                 </tbody>
                             </table>
@@ -758,9 +831,15 @@ p-4 ${(RESERVATION_STATUS[shownStatus(r, now)] ?? FALLBACK_STATUS).border}`}
                                             onCancel={handleCancel}
                                             onFinish={handleFinish}
                                             onExtend={handleExtend}
+                                            onRate={handleRate}
+                                            rateOpen={ratingId === r.id}
                                             inline
                                         />
                                     </div>
+                                    {/* HU-36 AC-01 (#491): the form inside the card */}
+                                    {ratingId === r.id && (
+                                        <div className="mt-4 border-t border-neutral-200 pt-4">{rateForm(r, true)}</div>
+                                    )}
                                 </li>
                             ))}
                         </ul>
@@ -830,6 +909,15 @@ text-center text-caption font-medium text-white"
                     </>
                 )}
             </div>
+            {/* #491: outside the table and the cards, so it stays when the width changes.
+                When its button is gone, the focus goes to the title. */}
+            <PublishReviewDialog
+                draft={rate.draft}
+                dialog={rate.dialog}
+                onConfirm={rate.publish}
+                onCancel={rate.closeDialog}
+                fallbackFocusRef={headingRef}
+            />
             <CancelReservationDialog
                 fallbackFocusRef={actionFallbackRef}
                 reservation={cancelTarget}
