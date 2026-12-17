@@ -8,7 +8,7 @@
 const request = require('supertest');
 const { Rol, Usuario, EmailVerificationToken } = require('../../src/models');
 const { TERMS_VERSION } = require('../../src/constants/terms');
-const { app, unique, inMinutes } = require('./helpers');
+const { app, unique, inMinutes, holdCreatesUntil, neighborIds } = require('./helpers');
 
 const PASSWORD = 'Parkea#2026';
 
@@ -42,33 +42,6 @@ function signUp(person, network) {
     return request(app).post('/api/auth/register').set('X-Forwarded-For', network).send(person);
 }
 
-// Holds every new link until `count` of them are waiting (or 5 seconds
-// passed), so every request has done the rest of its transaction before any
-// of them saves its link: the order that ended in a deadlock before #502.
-// waiting() says how many were held when they were let go.
-function holdLinksUntil(count) {
-    const create = EmailVerificationToken.create.bind(EmailVerificationToken);
-    let held = 0;
-    let heldWhenReleased = 0;
-    let release;
-    const released = new Promise((resolve) => { release = resolve; });
-    const letGo = () => {
-        heldWhenReleased = held;
-        release();
-    };
-    const timer = setTimeout(letGo, 5000);
-    jest.spyOn(EmailVerificationToken, 'create').mockImplementation(async (...args) => {
-        held += 1;
-        if (held === count) {
-            clearTimeout(timer);
-            letGo();
-        }
-        await released;
-        return create(...args);
-    });
-    return { waiting: () => heldWhenReleased };
-}
-
 // An account that signed up more than 24 hours ago and never opened its
 // link: its only link expired without being used, so a new sign-up with its
 // email takes its place (HU-30). `ids` can choose the id of the account and
@@ -96,22 +69,10 @@ async function expiredAccount(ids = {}) {
     return { usuario, oldLink, person };
 }
 
-// `count` expired accounts whose ids come one after the other in the user_id
-// index of email_verification_tokens. The old link of every other account
-// sorts before any new link and the rest sort after, so every new link goes
-// into the gap between two neighbors. With an update by user_id, two
-// neighbors each locked the gap where the other one then inserted its link:
-// the deadlock of #502 for accounts that already had links, in every run.
-function neighborAccounts(count) {
-    const prefix = unique();
-    const number = (i, length) => String(i).padStart(length, '0');
-    return Promise.all(Array.from({ length: count }, (_, i) => expiredAccount({
-        userId: `${prefix}-0000-4000-8000-${number(i, 12)}`,
-        linkId: i % 2 === 0
-            ? `00000000-0000-4000-8000-${prefix}${number(i, 4)}`
-            : `ffffffff-ffff-4fff-bfff-${prefix}${number(i, 4)}`,
-    })));
-}
+// `count` expired accounts next to each other in the user_id index of
+// email_verification_tokens (neighborIds in helpers.js): the deadlock of
+// #502 for accounts that already had links
+const neighborAccounts = (count) => Promise.all(neighborIds(count).map((ids) => expiredAccount(ids)));
 
 const unusedLinksOf = (userId) => EmailVerificationToken.count({ where: { userId, usedAt: null } });
 
@@ -122,7 +83,7 @@ describe('Sign-ups at the same time (#502)', () => {
         // Arrange
         const people = Array.from({ length: 10 }, () => newPerson());
         const network = fromNewNetwork();
-        const links = holdLinksUntil(10);
+        const links = holdCreatesUntil(EmailVerificationToken, 10);
 
         // Act
         const answers = await Promise.all(people.map((person) => signUp(person, network)));
@@ -181,7 +142,7 @@ describe('Sign-ups at the same time (#502)', () => {
         const account = await expiredAccount();
         const people = Array.from({ length: 10 }, () => newPerson());
         const network = fromNewNetwork();
-        const links = holdLinksUntil(11);
+        const links = holdCreatesUntil(EmailVerificationToken, 11);
 
         // Act
         const [expiring, ...answers] = await Promise.all([
@@ -209,7 +170,7 @@ describe('Sign-ups at the same time (#502)', () => {
         // Arrange
         const accounts = await neighborAccounts(10);
         const network = fromNewNetwork();
-        const links = holdLinksUntil(10);
+        const links = holdCreatesUntil(EmailVerificationToken, 10);
 
         // Act
         const answers = await Promise.all(accounts.map((account) => send(account, network)));
