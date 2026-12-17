@@ -305,3 +305,72 @@ describe('"Calificar" in "Mis reservas" (#491)', () => {
         expect(buttons[1]).toHaveAttribute('aria-expanded', 'false');
     });
 });
+
+describe('The table and the cards share one draft and one dialog (#491)', () => {
+    async function openBoth() {
+        answer([TO_RATE]);
+        const user = userEvent.setup();
+        render(<MemoryRouter><Reservations /></MemoryRouter>);
+        const buttons = await screen.findAllByRole('button', { name: RATE });
+        await user.click(buttons[0]);
+        const [row, card] = screen.getAllByRole('form', { name: RATE });
+        return { user, row: within(row), card: within(card) };
+    }
+
+    test('what is written in the table is in the card too, so a change of width loses nothing', async () => {
+        // Arrange
+        const { user, row, card } = await openBoth();
+
+        // Act
+        await user.click(row.getByRole('radio', { name: '3 estrellas' }));
+        await user.type(row.getByLabelText('Comentario (opcional)'), 'Bien ubicado');
+
+        // Assert
+        expect(card.getByRole('radio', { name: '3 estrellas' })).toBeChecked();
+        expect(card.getByLabelText('Comentario (opcional)')).toHaveValue('Bien ubicado');
+        expect(card.getByText('12 de 500 caracteres')).toBeInTheDocument();
+    });
+
+    test('the errors are in both forms too', async () => {
+        // Arrange
+        const { user, row, card } = await openBoth();
+
+        // Act
+        await user.click(row.getByRole('button', { name: 'Revisar reseña' }));
+
+        // Assert
+        expect(row.getByText('Elige de 1 a 5 estrellas.')).toBeInTheDocument();
+        expect(card.getByText('Elige de 1 a 5 estrellas.')).toBeInTheDocument();
+    });
+
+    test('there is only one dialog, outside the table and the cards', async () => {
+        // Arrange
+        const { user, row } = await openBoth();
+        await user.click(row.getByRole('radio', { name: '4 estrellas' }));
+
+        // Act
+        await user.click(row.getByRole('button', { name: 'Revisar reseña' }));
+
+        // Assert
+        const dialogs = screen.getAllByRole('alertdialog', { name: '¿Publicar tu reseña?' });
+        expect(dialogs).toHaveLength(1);
+        expect(dialogs[0].closest('table')).toBeNull();
+        expect(dialogs[0].closest('ul')).toBeNull();
+        expect(dialogs[0].closest('form')).toBeNull();
+    });
+
+    test('closing the dialog puts the focus on "Revisar reseña" of the form that is shown', async () => {
+        // Arrange: at this width the row of the table is the one shown
+        const { user, row } = await openBoth();
+        await user.click(row.getByRole('radio', { name: '4 estrellas' }));
+        const shown = row.getByRole('button', { name: 'Revisar reseña' });
+        shown.getClientRects = () => [{ width: 120, height: 40 }];
+        await user.click(shown);
+
+        // Act
+        await user.keyboard('{Escape}');
+
+        // Assert
+        expect(shown).toHaveFocus();
+    });
+});

@@ -20,8 +20,8 @@ import { getReservations } from '../services/reservationService';
 import CancelReservationDialog from '../components/CancelReservationDialog';
 import FinishStayDialog from '../components/FinishStayDialog';
 import ExtendStayDialog from '../components/ExtendStayDialog';
-import RateReservationForm from '../components/RateReservationForm';
-import usePendingFocus from '../hooks/usePendingFocus';
+import RateReservationForm, { PublishReviewDialog } from '../components/RateReservationForm';
+import useRateReservation, { rateFormId } from '../hooks/useRateReservation';
 import { formatCurrency, formatDateTime, formatDuration, formatReservationCode as shortCode } from '../utils/format';
 import { RESERVATION_STATUS, FALLBACK_STATUS, canCancelReservation, canPayReservation, shownStatus } from '../utils/reservationStatus';
 import { canFinishStay, isRunningStay, pendingBalanceOf, stayEndSoFar } from '../utils/openStay';
@@ -311,8 +311,6 @@ font-medium transition-colors ${inline ? 'w-full md:w-auto md:px-5' : 'w-full'}`
     );
 }
 
-// #491: the table and the cards are both in the page, so each form has its own ids
-const rateFormId = (id, inline) => `rate-${inline ? 'card' : 'row'}-${id}`;
 function ZoneInfo({ reservation }) {
     return (
         <div>
@@ -399,10 +397,6 @@ export default function Reservations() {
     // reseña…"), so each one is counted to move the focus to it again
     const [resultCount, setResultCount] = useState(0);
     const resultMessageRef = useRef(null);
-    // HU-36 AC-01 (#491): the reservation with "Calificar" open (null = none),
-    // and the focus that goes back to its button after "Cancelar"
-    const [ratingId, setRatingId] = useState(null);
-    const pendingFocusRef = usePendingFocus(resultMessageRef);
     // #307: the filter lives in the URL, so a link can change it too ("Mis
     // reservas" in the header shows all of them again). Like a click on a
     // filter, a new filter starts on its first page, shows the loading state
@@ -533,37 +527,32 @@ export default function Reservations() {
         setResultMessage(message);
         setReloadKey((k) => k + 1);
     };
-    // HU-36 (#491): "Calificar" opens its form, or closes it when it is open
+    // HU-36 AC-01 (#491): the review being written. Its draft and its dialog
+    // are one for the table and the cards. An answer that trying again cannot
+    // fix reads the list again behind the dialog.
+    const rate = useRateReservation({
+        onPublished: () => {
+            setResultMessage('Publicamos tu reseña. Gracias por contarnos cómo te fue.');
+            setResultCount((count) => count + 1);
+            setReloadKey((k) => k + 1);
+        },
+        onStale: () => setReloadKey((k) => k + 1),
+    });
+    const ratingId = rate.ratingId;
+    // "Calificar" opens its form, or closes it when it is open
     const handleRate = (id) => {
         setResultMessage('');
-        setRatingId((open) => (open === id ? null : id));
+        rate.toggle(id);
     };
-    // "Cancelar": the form closes and the focus goes back to "Calificar"
-    const handleRateClose = (id, inline) => {
-        setRatingId(null);
-        pendingFocusRef.current = `${rateFormId(id, inline)}-button`;
-    };
-    const handleReviewPublished = () => {
-        setRatingId(null);
-        setResultMessage('Publicamos tu reseña. Gracias por contarnos cómo te fue.');
-        setResultCount((count) => count + 1);
-        setReloadKey((k) => k + 1);
-    };
-    // An answer that trying again cannot fix: the list is read again behind
-    // the dialog, and when it closes the form closes too. Its button may be
-    // gone, so the focus goes to the title (fallbackFocusRef).
-    const handleReviewStale = () => setReloadKey((k) => k + 1);
-    const handleReviewGone = () => setRatingId(null);
     const rateForm = (r, inline) => (
         <RateReservationForm
-            reservation={r}
             idPrefix={rateFormId(r.id, inline)}
             label={`Calificar la reserva ${shortCode(r.id)} en ${r.zone?.name ?? 'la zona'}`}
-            fallbackFocusRef={headingRef}
-            onClose={() => handleRateClose(r.id, inline)}
-            onPublished={handleReviewPublished}
-            onStale={handleReviewStale}
-            onGone={handleReviewGone}
+            draft={rate.draft}
+            onRating={rate.setRating}
+            onComment={rate.setComment}
+            onSubmit={rate.submit}
+            onCancel={rate.cancel}
         />
     );
     // The "Cancelar" or "Terminar estadía" button disappears after the
@@ -920,6 +909,15 @@ text-center text-caption font-medium text-white"
                     </>
                 )}
             </div>
+            {/* #491: outside the table and the cards, so it stays when the width changes.
+                When its button is gone, the focus goes to the title. */}
+            <PublishReviewDialog
+                draft={rate.draft}
+                dialog={rate.dialog}
+                onConfirm={rate.publish}
+                onCancel={rate.closeDialog}
+                fallbackFocusRef={headingRef}
+            />
             <CancelReservationDialog
                 fallbackFocusRef={actionFallbackRef}
                 reservation={cancelTarget}
