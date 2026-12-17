@@ -224,34 +224,3 @@ describe('"Editar zona" of a zone administrator (#487)', () => {
         expect(await screen.findByLabelText(/Teléfono del parqueadero/)).toBeInTheDocument();
     });
 });
-
-// HU-33: the phone of the parking lot is changed by its zone administrator.
-// "Editar zona" of the super admin neither shows it nor sends it, so saving
-// there keeps the phone the zone has.
-describe('"Editar zona" of the super admin keeps the phone of the parking lot (#487)', () => {
-    test('a zone with a phone opens without its field, and saving does not send it', async () => {
-        // Arrange
-        getZone.mockResolvedValue({ data: { zone: ZONE } });
-        getAllZones.mockResolvedValue({ data: { zones: [LISTED] } });
-        updateZone.mockResolvedValue({ data: { zone: ZONE } });
-        const user = userEvent.setup();
-        render(
-            <MemoryRouter initialEntries={['/admin/zones/zone-1/edit']}>
-                <Routes>
-                    <Route path="/admin/zones/:id/edit" element={<EditZone />} />
-                    <Route path="/admin/zones" element={<p>Lista de zonas</p>} />
-                </Routes>
-            </MemoryRouter>,
-        );
-        await screen.findByLabelText(/Nombre de la zona/);
-
-        // Act
-        await user.click(save());
-
-        // Assert
-        expect(screen.queryByLabelText(/Teléfono del parqueadero/)).not.toBeInTheDocument();
-        expect(updateZone).toHaveBeenCalledTimes(1);
-        expect(updateZone.mock.calls[0][1]).not.toHaveProperty('contactPhone');
-        expect(updateZone.mock.calls[0][1]).toHaveProperty('name', 'Parqueadero La Pradera');
-    });
-});
