@@ -1,6 +1,6 @@
 const request = require('supertest');
 const { app, createUser, adminToken, createZone } = require('./helpers');
-const { Pqrs, Rol } = require('../../src/models');
+const { Pqrs, Rol, Usuario } = require('../../src/models');
 const { createSessionToken } = require('../../src/utils/sessionToken');
 const mailer = require('../../src/utils/mailer');
 
@@ -86,7 +86,10 @@ describe('PQRS (#492)', () => {
         const stored = await Pqrs.findByPk(item.id);
         expect(stored).toMatchObject({ status: 'Answered', answeredBy: expect.any(String), answeredAt: expect.any(Date) });
         expect(mailer.enviarRespuestaPqrs).toHaveBeenCalledTimes(1);
-        expect(mailer.enviarRespuestaPqrs).toHaveBeenCalledWith(owner.usuario.email, owner.usuario.fullName, payload.subject, stored.answer);
+        expect(mailer.enviarRespuestaPqrs).toHaveBeenCalledWith(
+            owner.usuario.email, 'Usuario', payload.subject, stored.answer,
+            `${(process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '')}/pqrs`,
+        );
         await api('patch', `admin/pqrs/${item.id}/review`, admin).expect(409);
         const mine = await api('get', 'pqrs/mine', owner.token).expect(200);
         expect(mine.body.pqrs).toContainEqual(expect.objectContaining({ id: item.id, answer: stored.answer }));
@@ -228,10 +231,31 @@ describe('PQRS content and list projections (#492)', () => {
     });
 });
 
+test.each(['ACCOUNT_DEACTIVATED', 'FORBIDDEN_ROLE'])('creation returns 403 %s if the account changes after authentication', async code => {
+    // Arrange
+    const { usuario, token } = await createUser();
+    const admin = await Rol.findOne({ where: { name: 'admin' } });
+    Usuario.addHook('afterFind', 'changePqrsSender', async (account, options) => {
+        if (options.transaction || !account?.role) return;
+        await usuario.update(code === 'ACCOUNT_DEACTIVATED' ? { isActive: false } : { roleId: admin.id });
+    });
+
+    try {
+        // Act
+        const response = await api('post', 'pqrs', token).send(payload);
+
+        // Assert
+        expect(response.status).toBe(403);
+        expect(response.body.code).toBe(code);
+        expect(await Pqrs.count({ where: { userId: usuario.id } })).toBe(0);
+    } finally {
+        Usuario.removeHook('afterFind', 'changePqrsSender');
+    }
+});
+
 describe.each(['review', 'answer'])('account change during %s (#492)', action => {
     test.each(['ACCOUNT_DEACTIVATED', 'FORBIDDEN_ROLE'])('returns 403 %s after authentication', async code => {
         // Arrange
-        const { Usuario } = require('../../src/models');
         const actor = (await createUser()).usuario;
         const userRoleId = actor.roleId;
         const role = await Rol.findOne({ where: { name: 'admin' } });

@@ -7,13 +7,37 @@ const zone = { model: Zona, as: 'zone', attributes: ['id', 'name'] };
 const missing = { code: codes.PQRS_NOT_FOUND, message: 'PQRS not found' };
 const closed = { code: codes.PQRS_ALREADY_ANSWERED, message: 'PQRS already answered' };
 
+const primerNombre = (fullName) => (fullName || '').trim().split(/\s+/)[0];
+const frontendUrl = () => (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+
+// Authentication happens before the transaction. Lock and recheck the actor
+// before writing a request or deciding on one.
+async function checkAccount(actor, transaction) {
+    const account = await Usuario.findByPk(actor.id, {
+        attributes: ['isActive', 'roleId'], transaction, lock: transaction.LOCK.UPDATE,
+    });
+    if (!account?.isActive) {
+        return { status: 403, body: { code: codes.ACCOUNT_DEACTIVATED, message: 'This account has been deactivated' } };
+    }
+    if (account.roleId !== actor.roleId) {
+        return { status: 403, body: { code: codes.FORBIDDEN_ROLE, message: 'You do not have permission for this action' } };
+    }
+    return null;
+}
+
 async function create(req, res) {
     const { type, subject, message, zoneId = null } = req.body;
-    if (zoneId && !await Zona.findByPk(zoneId, { attributes: ['id'] })) {
-        return res.status(404).json({ code: codes.ZONE_NOT_FOUND, message: 'Zone not found' });
-    }
-    const pqrs = await Pqrs.create({ userId: req.usuario.id, type, subject, message, zoneId });
-    return res.status(201).json({ pqrs });
+    const result = await sequelize.transaction(async (transaction) => {
+        const denied = await checkAccount(req.usuario, transaction);
+        if (denied) return denied;
+
+        if (zoneId && !await Zona.findByPk(zoneId, { attributes: ['id'], transaction })) {
+            return { status: 404, body: { code: codes.ZONE_NOT_FOUND, message: 'Zone not found' } };
+        }
+        const pqrs = await Pqrs.create({ userId: req.usuario.id, type, subject, message, zoneId }, { transaction });
+        return { status: 201, body: { pqrs } };
+    });
+    return res.status(result.status).json(result.body);
 }
 
 async function mine(req, res) {
@@ -35,17 +59,9 @@ async function inbox(req, res) {
 // the answer back so the administrator can retry it.
 async function decide(req, res, answer) {
     const result = await sequelize.transaction(async (transaction) => {
-        // Authentication read the role before this transaction. Lock the account
-        // first so deactivation or a role change cannot race the decision.
-        const admin = await Usuario.findByPk(req.usuario.id, {
-            attributes: ['isActive', 'roleId'], transaction, lock: transaction.LOCK.UPDATE,
-        });
-        if (!admin?.isActive) {
-            return { status: 403, body: { code: codes.ACCOUNT_DEACTIVATED, message: 'This account has been deactivated' } };
-        }
-        if (admin.roleId !== req.usuario.roleId) {
-            return { status: 403, body: { code: codes.FORBIDDEN_ROLE, message: 'Administrator role required' } };
-        }
+        const denied = await checkAccount(req.usuario, transaction);
+        if (denied) return denied;
+
         const pqrs = await Pqrs.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
         if (!pqrs) return { status: 404, body: missing };
         if (pqrs.status === 'Answered') return { status: 409, body: closed };
@@ -55,7 +71,7 @@ async function decide(req, res, answer) {
         } else {
             const user = await Usuario.findByPk(pqrs.userId, { attributes: ['fullName', 'email'], transaction });
             await pqrs.update({ status: 'Answered', answer, answeredBy: req.usuario.id, answeredAt: new Date() }, { transaction });
-            await mailer.enviarRespuestaPqrs(user.email, user.fullName, pqrs.subject, answer);
+            await mailer.enviarRespuestaPqrs(user.email, primerNombre(user.fullName), pqrs.subject, answer, `${frontendUrl()}/pqrs`);
         }
         return { status: 200, body: { pqrs } };
     });
