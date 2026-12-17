@@ -16,6 +16,8 @@ jest.mock('../src/services/reservationService', () => ({
     createReservation: jest.fn(),
     hasPendingBalance: jest.fn(),
 }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 // HU-29: the reserve screen checks the hours of the zone before sending.
 // The dates are "tomorrow" in Colombia (UTC-5), so they are always in the

@@ -12,6 +12,8 @@ jest.mock('../src/services/zoneService', () => ({
     updateZone: jest.fn(),
     toggleZone: jest.fn(),
 }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 // #487 (HU-34 AC-06): "Editar zona" of a zone administrator, in "Mi
 // parqueadero". They change the hours, the vehicle types with their spots

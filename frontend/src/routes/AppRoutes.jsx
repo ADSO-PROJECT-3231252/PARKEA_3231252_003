@@ -64,6 +64,8 @@ const Terms = lazyPage(() => import('../pages/Terms'));
 const MyParking = lazyPage(() => import('../pages/MyParking'));
 const MyParkingZone = lazyPage(() => import('../pages/MyParkingZone'));
 const ParkingRequest = lazyPage(() => import('../pages/ParkingRequest'));
+const Pqrs = lazyPage(() => import('../pages/Pqrs'));
+const AdminPqrs = lazyPage(() => import('../pages/AdminPqrs'));
 const AdminParkingRequests = lazyPage(() => import('../pages/AdminParkingRequests'));
 
 // Shown while the file of a page is being downloaded
@@ -117,6 +119,7 @@ export default function AppRoutes() {
                     <Route path="/reservations/:id/payment" element={<ProtectedRoute view="user"><PayReservation /></ProtectedRoute>} />
                     {/* HU-33: a user (or a zone administrator in a user session) asks to register a parking lot */}
                     <Route path="/parking-request" element={<ProtectedRoute view="user"><ParkingRequest /></ProtectedRoute>} />
+                    <Route path="/pqrs" element={<ProtectedRoute view="user"><Pqrs /></ProtectedRoute>} />
 
                     <Route path="/admin/dashboard" element={<ProtectedRoute view="admin"><Home /></ProtectedRoute>} />
                     <Route path="/admin/panel" element={<ProtectedRoute view="admin"><AdminPanel /></ProtectedRoute>} />
@@ -124,6 +127,7 @@ export default function AppRoutes() {
                     <Route path="/admin/zones/new" element={<ProtectedRoute view="admin"><CreateZone /></ProtectedRoute>} />
                     <Route path="/admin/zones/:id/edit" element={<ProtectedRoute view="admin"><EditZone /></ProtectedRoute>} />
                     <Route path="/admin/users" element={<ProtectedRoute view="admin"><AdminUsers /></ProtectedRoute>} />
+                    <Route path="/admin/pqrs" element={<ProtectedRoute view="admin"><AdminPqrs /></ProtectedRoute>} />
                     {/* #485 (HU-32 AC-09): only the super admin answers the requests */}
                     <Route path="/admin/parking-requests" element={<ProtectedRoute view="admin"><AdminParkingRequests /></ProtectedRoute>} />
 

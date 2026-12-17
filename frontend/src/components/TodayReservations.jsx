@@ -123,7 +123,7 @@ function EmptyList({ icon: Icon, title, children }) {
 // or by the serial of a bicycle. The API searches (it cleans the spaces and
 // the hyphens). refreshKey grows when the page asks to read it again.
 // The answer of a search that is no longer the last one is cancelled.
-export default function TodayReservations({ zoneId, refreshKey = 0 }) {
+export default function TodayReservations({ zoneId, refreshKey = 0, className = '' }) {
     const [search, setSearch] = useState('');
     // The search sent, a moment after the person stops typing
     const [term, setTerm] = useState('');
@@ -211,7 +211,7 @@ export default function TodayReservations({ zoneId, refreshKey = 0 }) {
     }
 
     return (
-        <section aria-labelledby="today-reservations-title" className="min-w-0 rounded-lg border border-neutral-200 bg-white">
+        <section aria-labelledby="today-reservations-title" className={`min-w-0 rounded-lg border border-neutral-200 bg-white ${className}`}>
             <div className="flex flex-col gap-4 border-b border-neutral-200 p-5 sm:px-6 md:flex-row md:items-end md:justify-between">
                 <div className="min-w-0">
                     <h2 id="today-reservations-title" className="text-title font-display uppercase text-neutral-900">

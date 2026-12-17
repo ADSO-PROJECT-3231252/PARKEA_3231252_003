@@ -285,6 +285,17 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-res
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr));
 }
 
+/* #551: "Detalles de la reserva" puts the zone and "Cupo asignado", and
+   "Entrada" and "Salida", in two columns from 27rem. With a bigger text or
+   more spacing two dates side by side need up to 37.5rem (150 % with more
+   spacing), so below 40rem each datum goes under the other, as on a phone,
+   instead of squeezing the zone and the dates into narrow columns */
+@container (width < 40rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-reservation-rows] {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 /* Below 1024 px "Editar" and "Eliminar" of the card share a row; when they
    no longer fit side by side, they go one under the other instead of breaking
    their words (from 1024 px they are already one under the other) */
@@ -330,6 +341,19 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-res
     html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-header-mobile-nav] {
         display: block;
     }
+
+    /* #493: only the super admin has six links, even at normal text size. */
+    [data-admin-header] [data-header-nav] {
+        display: none;
+    }
+
+    [data-admin-header] [data-header-menu-button] {
+        display: flex;
+    }
+
+    [data-admin-header] [data-header-mobile-nav] {
+        display: block;
+    }
 }
 
 /* At 150 % with more spacing the header of the administrator still does not
@@ -349,29 +373,19 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-res
     }
 }
 
-/* #485: the menu of the super admin has five items ("Solicitudes"). Only
-   there (data-admin-header): at 150 % with more spacing it still did not fit
-   at 1088 px, so its menu of a phone stays up to 1103 px */
-@media (68rem <= width < 69rem) {
-    html.a11y-text-150.a11y-spacing [data-admin-header] [data-header-nav] {
+/* #493: the six links need the mobile menu through 1359 px with
+   enlarged text or extra spacing. Other roles keep their usual menu. */
+@media (64rem <= width < 85rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-admin-header] [data-header-nav] {
         display: none;
     }
 
-    html.a11y-text-150.a11y-spacing [data-admin-header] [data-header-menu-button] {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-admin-header] [data-header-menu-button] {
         display: flex;
     }
 
-    html.a11y-text-150.a11y-spacing [data-admin-header] [data-header-mobile-nav] {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-admin-header] [data-header-mobile-nav] {
         display: block;
-    }
-}
-
-/* #485: and from 1024 px a bigger text or more spacing did not fit those five
-   items with their icons (the page scrolled sideways up to 1207 px). The
-   icons only go with the words, so they are left out there */
-@media (64rem <= width < 80rem) {
-    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-admin-header] [data-header-nav] svg {
-        display: none;
     }
 }
 

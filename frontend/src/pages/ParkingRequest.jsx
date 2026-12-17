@@ -5,6 +5,8 @@ import useZoneForm from '../hooks/useZoneForm';
 import { useAuth } from '../hooks/useAuth';
 import ZoneFormFields from '../components/ZoneFormFields';
 import Field from '../components/ZoneField';
+import RequestPhotoField from '../components/RequestPhotoField';
+import RequestPhoto from '../components/RequestPhoto';
 import { getProfile } from '../services/userService';
 import { getMyZoneRequests, sendZoneRequest } from '../services/zoneRequestService';
 import { COLOMBIA_TIME_ZONE, formatCurrency, formatDate } from '../utils/format';
@@ -68,6 +70,10 @@ function RequestCard({ request, email, isZoneAdmin }) {
                             Enviada el {formatDate(request.created_at, COLOMBIA_TIME_ZONE)}
                         </p>
                     )}
+                    {/* HU-35: the photo it carries, only while it is Pending */}
+                    {request.status === 'Pending' && request.hasPhoto && (
+                        <RequestPhoto requestId={request.id} name={request.name} className="mt-3 aspect-[4/3] w-40" />
+                    )}
                 </div>
                 <span className={`flex w-fit shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-label font-medium ${status.badge}`}>
                     <Icon className="h-4 w-4" aria-hidden="true" />
@@ -110,6 +116,12 @@ function RequestCard({ request, email, isZoneAdmin }) {
     );
 }
 
+// HU-35: the API refused the photo or its small version (a body too large
+// can only be the photo)
+const isPhotoError = (data) =>
+    data?.code === 'PAYLOAD_TOO_LARGE'
+    || (data?.code === 'VALIDATION_ERROR' && Array.isArray(data.errors) && data.errors.some((e) => e.path === 'photo' || e.path === 'thumbnail'));
+
 // AC-01 to AC-03: the form of a request. Each draft has its own key, so the
 // form is mounted again for each one and starts from `initialForm`.
 function RequestForm({ initialForm, fromRejected, canCancel, onCancel, onSent, onPending }) {
@@ -123,11 +135,31 @@ function RequestForm({ initialForm, fromRejected, canCancel, onCancel, onSent, o
     const { form, errors, setField, setServerError, showErrors, showApiError, fieldRef } = zoneForm;
     const [sending, setSending] = useState(false);
     const descriptionLength = lengthOf(form.description);
+    // HU-35: the photo chosen (see utils/photoResize.js), and what the API
+    // said about it
+    const [photo, setPhoto] = useState(null);
+    const [photoError, setPhotoError] = useState('');
+    // While a photo is being made the request waits for it: "Enviar
+    // solicitud" does nothing, so it is never sent without the photo
+    const [photoPreparing, setPhotoPreparing] = useState(false);
+    const photoPickerRef = useRef(null);
+    // The field is disabled while the request is sent, so it takes the focus
+    // after the render that enables it again
+    const focusPhoto = useRef(false);
+    useEffect(() => {
+        if (sending || !focusPhoto.current) return;
+        focusPhoto.current = false;
+        photoPickerRef.current?.focus();
+    }, [sending, photoError]);
+    const choosePhoto = (chosen) => {
+        setPhoto(chosen);
+        setPhotoError('');
+    };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         // #412: the button is aria-disabled while it waits, so a second Enter or click still arrives here
-        if (sending) return;
+        if (sending || photoPreparing) return;
         setServerError('');
 
         const newErrors = validateRequestForm(form);
@@ -137,13 +169,19 @@ function RequestForm({ initialForm, fromRejected, canCancel, onCancel, onSent, o
         }
 
         setSending(true);
+        setPhotoError('');
         try {
-            await sendZoneRequest(buildRequestPayload(form));
+            await sendZoneRequest({ ...buildRequestPayload(form), ...(photo && { photo: photo.photo, thumbnail: photo.thumbnail }) });
             onSent();
         } catch (err) {
             setSending(false);
-            if (err.response?.data?.code === 'ZONE_REQUEST_PENDING') onPending();
-            else showApiError(err, mapRequestApiError);
+            const data = err.response?.data;
+            if (data?.code === 'ZONE_REQUEST_PENDING') onPending();
+            else if (photo && isPhotoError(data)) {
+                // The API checks the photo after the other fields
+                setPhotoError('No pudimos enviar esa foto. Elige otra en JPG, PNG o WebP, o envía la solicitud sin foto.');
+                focusPhoto.current = true;
+            } else showApiError(err, mapRequestApiError);
         }
     };
 
@@ -217,6 +255,12 @@ function RequestForm({ initialForm, fromRejected, canCancel, onCancel, onSent, o
                 </div>
             </div>
 
+            {/* HU-35 AC-01: an optional photo, which moves to the zone when
+                the request is approved */}
+            <div className="border-t border-neutral-200 p-5 sm:p-8">
+                <RequestPhotoField value={photo} onChange={choosePhoto} onPreparing={setPhotoPreparing} error={photoError} pickerRef={photoPickerRef} disabled={sending} />
+            </div>
+
             <div className={`flex flex-col-reverse gap-3 border-t border-neutral-200 px-5 py-4 sm:flex-row sm:items-center sm:px-8 ${canCancel ? 'sm:justify-between' : 'sm:justify-end'}`}>
                 {canCancel && (
                     <button
@@ -230,7 +274,7 @@ function RequestForm({ initialForm, fromRejected, canCancel, onCancel, onSent, o
                 )}
                 <button
                     type="submit"
-                    aria-disabled={sending || undefined}
+                    aria-disabled={sending || photoPreparing || undefined}
                     className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                 >
                     <Send className="h-4 w-4" aria-hidden="true" />

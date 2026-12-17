@@ -10,6 +10,8 @@ import { SPOTS_WAIT_MS } from '../src/hooks/useSpotsForHours';
 jest.mock('../src/services/zoneService', () => ({ getZone: jest.fn(), getAvailabilityForHours: jest.fn() }));
 jest.mock('../src/services/vehicleService', () => ({ getVehicles: jest.fn() }));
 jest.mock('../src/services/reservationService', () => ({ createReservation: jest.fn() }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 // #375: the reserve screen says whether there is room for the chosen hours
 // before sending (GET /zones/:id/availability). The fields take the local

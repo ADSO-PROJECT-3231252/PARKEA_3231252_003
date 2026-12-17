@@ -19,6 +19,7 @@ jest.mock('../src/pages/Reservations', () => ({ __esModule: true, default: () =>
 jest.mock('../src/pages/AdminZones', () => ({ __esModule: true, default: () => 'Page AdminZones' }));
 jest.mock('../src/pages/AdminUsers', () => ({ __esModule: true, default: () => 'Page AdminUsers' }));
 jest.mock('../src/pages/AdminParkingRequests', () => ({ __esModule: true, default: () => 'Page AdminParkingRequests' }));
+jest.mock('../src/pages/AdminPqrs', () => ({ __esModule: true, default: () => 'Page AdminPqrs' }));
 jest.mock('../src/pages/MyParking', () => ({ __esModule: true, default: () => 'Page MyParking' }));
 // #487: the pages of one zone say which zone they opened, and the edit form
 // whose form it is
@@ -41,6 +42,7 @@ jest.mock('../src/pages/EditZone', () => {
     };
 });
 jest.mock('../src/pages/ParkingRequest', () => ({ __esModule: true, default: () => 'Page ParkingRequest' }));
+jest.mock('../src/pages/Pqrs', () => ({ __esModule: true, default: () => 'Page Pqrs' }));
 jest.mock('../src/pages/Login', () => {
     const { useLocation: useRouterLocation } = jest.requireActual('react-router-dom');
     return {
@@ -71,6 +73,8 @@ jest.mock('../src/services/api', () => ({
     default: {},
     endSession: jest.fn(),
 }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})), replyToReview: jest.fn() }));
 
 const USER = { id: 'user-1', fullName: 'Laura Gómez', email: 'laura@example.com', role: 'user', session: 'user' };
 const ZONE_ADMIN_USER = { id: 'zone-admin-1', fullName: 'Pedro Ruiz', email: 'pedro@example.com', role: 'zone_admin', session: 'user' };
@@ -119,12 +123,14 @@ const USER_SCREENS = [
     ['/reservations', 'Reservations'],
     // HU-33: "Registrar mi parqueadero"
     ['/parking-request', 'ParkingRequest'],
+    ['/pqrs', 'Pqrs'],
 ];
 const ADMIN_SCREENS = [
     ['/admin/zones', 'AdminZones'],
     ['/admin/users', 'AdminUsers'],
     // #485: only the super admin answers the requests (HU-32 AC-09)
     ['/admin/parking-requests', 'AdminParkingRequests'],
+    ['/admin/pqrs', 'AdminPqrs'],
 ];
 
 describe('A user (#482)', () => {

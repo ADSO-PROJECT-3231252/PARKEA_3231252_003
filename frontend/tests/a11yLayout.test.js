@@ -153,14 +153,17 @@ describe('the exit of a reservation', () => {
         return (await screen.findByText('Salida')).parentElement.parentElement;
     };
 
-    test('with an exit time, it does not shrink but never gets wider than the page', async () => {
+    // #551: the exit is the second column of its row, which takes the columns
+    // of the box, and it never grows wider than that column
+    test('with an exit time, it never gets wider than its column of the box', async () => {
         const block = await exitBlock();
-        expect(block).toHaveClass('max-w-full', 'shrink-0');
+        expect(block).toHaveClass('min-w-0');
+        expect(block.parentElement).toHaveClass('grid-cols-subgrid');
     });
 
     test('without an exit time, it can shrink and wrap', async () => {
         const block = await exitBlock({ endTime: null, openEnded: true });
-        expect(block).toHaveClass('max-w-full', 'min-w-0');
+        expect(block).toHaveClass('min-w-0');
         expect(block).not.toHaveClass('shrink-0');
     });
 });

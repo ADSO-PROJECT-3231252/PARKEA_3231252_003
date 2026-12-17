@@ -65,6 +65,8 @@ const errorMessages = {
     // so this only shows if a request sends them anyway.
     ZONE_FIELD_LOCKED: 'Solo el administrador de PARKEA puede cambiar el nombre, la dirección y la ubicación de la zona',
     ZONE_INACTIVE: 'Esta zona ya no acepta reservas',
+    // HU-35: removing a photo that someone removed meanwhile
+    PHOTO_NOT_FOUND: 'Esta zona ya no tiene foto',
     MISSING_REQUIRED_FIELDS: 'Completa todos los campos obligatorios',
     NEGATIVE_VALUE: 'Los valores no pueden ser negativos',
     INVALID_CAPACITY: 'La capacidad debe ser un número entero entre 1 y 500',
@@ -85,6 +87,19 @@ const errorMessages = {
     ZONE_REQUEST_NOT_FOUND: 'Esta solicitud ya no existe.',
     ZONE_REQUEST_ACCOUNT_DEACTIVATED: 'La cuenta que envió esta solicitud está desactivada. Actívala en "Gestión de usuarios" para aprobarla, o recházala.',
     ZONE_REQUEST_ACCOUNT_IS_ADMIN: 'La cuenta que envió esta solicitud ahora es administrador de PARKEA y no puede administrar una zona. Solo se puede rechazar.',
+
+    // Reviews (HU-36, #491). The screens read the list again after each one,
+    // so they do not ask to update it
+    RESERVATION_NOT_FINISHED: 'Solo puedes calificar una reserva finalizada.',
+    REVIEW_ALREADY_EXISTS: 'Esta reserva ya tiene una reseña.',
+    REVIEW_OWN_ZONE: 'No puedes calificar una zona que administras.',
+    REVIEW_ALREADY_ANSWERED: 'Esta reseña ya tiene una respuesta.',
+    REVIEW_ALREADY_HIDDEN: 'Esta reseña ya estaba oculta.',
+    REVIEW_NOT_FOUND: 'Esta reseña ya no está disponible.',
+
+    // PQRS (#493)
+    PQRS_NOT_FOUND: 'Esta PQRS ya no está disponible.',
+    PQRS_ALREADY_ANSWERED: 'Otro administrador ya respondió esta PQRS.',
 
     // Reservations
     INVALID_DATE: 'La fecha u hora no es válida',
