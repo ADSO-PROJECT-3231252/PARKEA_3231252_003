@@ -8,6 +8,7 @@ const { hasOffensiveWord } = require('../utils/offensiveWords');
 const { crearZonaCompleta, filasHorario } = require('../services/zoneCreation');
 const { safeRollback } = require('../utils/transaction');
 const { photoOf } = require('../utils/photoUpload');
+const { visibleLength } = require('../utils/visibleText');
 const mailer = require('../utils/mailer');
 
 // HU-33: the requests to register a parking lot as a zone. A user (or a zone
@@ -341,10 +342,12 @@ async function aprobarSolicitud(req, res, next) {
 }
 
 // POST /api/admin/zone-requests/:id/reject — HU-33 AC-07: with a reason of
-// 20 to 500 characters, which the email sends
+// 20 to 500 characters, which the email sends. #544: like the form (#526),
+// the characters that show nothing do not count for the 20, and the 500 are
+// counted on the text received, without the spaces around it
 async function rechazarSolicitud(req, res, next) {
     const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
-    if (largo(reason) < REASON_MIN || largo(reason) > REASON_MAX) {
+    if (visibleLength(reason) < REASON_MIN || largo(reason) > REASON_MAX) {
         return res.status(400).json({
             code: ErrorCodes.VALIDATION_ERROR,
             errors: [{ path: 'reason', msg: `reason must be ${REASON_MIN} to ${REASON_MAX} characters` }],

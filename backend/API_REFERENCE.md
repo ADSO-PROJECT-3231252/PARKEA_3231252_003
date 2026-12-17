@@ -619,7 +619,7 @@ Instead of the photo, each request has `hasPhoto` (`true` or `false`) in
 | GET | `/zone-requests/mine` | User (a zone admin too) | My requests, newest first, each with its `status` and its `rejectionReason` |
 | GET | `/admin/zone-requests?status=&page=&limit=` | Admin | The requests, newest first (at most 100 per page), each with `user` (`{ id, fullName, email, phone }`), and `total` and `pendingCount`. `status` is `Pending`, `Approved` or `Rejected`; another value is left out |
 | POST | `/admin/zone-requests/:id/approve` | Admin | Approve it: creates the zone |
-| POST | `/admin/zone-requests/:id/reject` | Admin | Reject it with `{ reason }`, 20 to 500 characters (400 `VALIDATION_ERROR` otherwise) |
+| POST | `/admin/zone-requests/:id/reject` | Admin | Reject it with `{ reason }`, 20 to 500 characters without the spaces around, and at least 20 that show something: zero width and control characters (line breaks too) and blank braille do not count for the 20, like in the form (#544). 400 `VALIDATION_ERROR` otherwise, and the request stays `Pending` |
 
 The body of a request is the one of `POST /zones` (`name`, `address`, `latitude`, `longitude`, `vehicleTypes`, `open24h`, `schedule`, with the same rules and errors), plus:
 

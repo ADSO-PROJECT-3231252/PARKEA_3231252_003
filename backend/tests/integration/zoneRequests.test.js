@@ -478,14 +478,24 @@ describe('Approving a request (HU-33 AC-06 and AC-08)', () => {
 });
 
 describe('Rejecting a request (HU-33 AC-07 and AC-08)', () => {
+    // #544: like the form (#526), the characters that show nothing do not
+    // count for the 20 (utils/visibleText.js), and the 500 are counted on the
+    // text received, without the spaces around it
     test.each([
         ['without a reason', undefined],
         ['with 19 characters', 'a'.repeat(19)],
         ['with 501 characters', 'a'.repeat(501)],
         ['with 19 characters and spaces around', `  ${'a'.repeat(19)}  `],
-    ])('%s answers 400, and the request stays Pending', async (_, reason) => {
+        ['with 20 zero width spaces (#544)', '\u200B'.repeat(20)],
+        ['with 20 blank braille characters (#544)', '\u2800'.repeat(20)],
+        ['with 20 Hangul fillers (#544)', '\u3164'.repeat(20)],
+        ['with 19 letters and a control character (#544)', `${'a'.repeat(19)}\u0007`],
+        ['with 19 letters joined by zero width joiners (#544)', 'a\u200D'.repeat(19)],
+        ['with 19 letters on two lines (#544)', `${'a'.repeat(10)}\n\n${'a'.repeat(9)}`],
+        ['with 481 letters and 20 zero width spaces, 501 characters received (#544)', `${'a'.repeat(481)}${'\u200B'.repeat(20)}`],
+    ])('%s answers 400, and the request stays Pending, with no log and no email', async (_, reason) => {
         // Arrange
-        const { id } = await conSolicitud();
+        const { cuenta, id, name } = await conSolicitud();
 
         // Act
         const res = await rechazar(id, reason);
@@ -493,7 +503,32 @@ describe('Rejecting a request (HU-33 AC-07 and AC-08)', () => {
         // Assert
         expect(res.status).toBe(400);
         expect(res.body).toEqual({ code: 'VALIDATION_ERROR', errors: [{ path: 'reason', msg: 'reason must be 20 to 500 characters' }] });
-        expect((await ZoneRequest.findByPk(id)).status).toBe('Pending');
+        expect(await ZoneRequest.findByPk(id)).toMatchObject({ status: 'Pending', rejectionReason: null, reviewedBy: null });
+        expect(await AdminActionLog.count({ where: { targetUserId: cuenta.usuario.id } })).toBe(0);
+        // No email of this request (an email of an earlier test can still arrive late)
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(rechazada.mock.calls.filter(([, , zone]) => zone === name)).toEqual([]);
+    });
+
+    test.each([
+        ['20 letters with zero width spaces between them', 'b\u200B'.repeat(20)],
+        ['20 letters on two lines', `${'b'.repeat(10)}\n${'b'.repeat(10)}`],
+        ['500 letters', 'c'.repeat(500)],
+        ['500 emojis, one character each', '\u{1F600}'.repeat(500)],
+        ['480 letters and 20 zero width spaces, 500 characters received', `${'d'.repeat(480)}${'\u200B'.repeat(20)}`],
+    ])('#544: a reason of %s is accepted and saved as it came', async (_, reason) => {
+        // Arrange
+        const { cuenta, id, name } = await conSolicitud();
+
+        // Act
+        const res = await rechazar(id, `  ${reason}  `);
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.request).toEqual({ id, status: 'Rejected', rejectionReason: reason });
+        expect((await ZoneRequest.findByPk(id)).rejectionReason).toBe(reason);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(rechazada).toHaveBeenCalledWith(cuenta.usuario.email, 'Usuario', name, reason, 'http://localhost:5173/parking-request');
     });
 
     test('with 20 characters it is rejected, logged and emailed with the reason', async () => {
