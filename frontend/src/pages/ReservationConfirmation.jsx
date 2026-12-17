@@ -516,21 +516,35 @@ export default function ReservationConfirmation() {
             )}
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-                <div className="rounded-lg border border-neutral-200 bg-white p-6">
+                {/* #551: @container, so the rows below choose their columns by
+                    the width of this box, not of the screen */}
+                <div className="@container rounded-lg border border-neutral-200 bg-white p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <h2 className="text-title font-display uppercase text-neutral-900">Detalles de la reserva</h2>
+                        {/* #551: max-w-full, so at 320 px with a bigger text the state
+                            wraps inside the card instead of being cut at its edge */}
                         <span
                             ref={statusRef}
                             tabIndex={-1}
-                            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-label font-medium ${statusBadge}`}
+                            className={`flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-label font-medium ${statusBadge}`}
                         >
-                            <StatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                            <StatusIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             {statusLabel}
                         </span>
                     </div>
 
-                    <div className="mt-4 divide-y divide-neutral-100">
-                        <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+                    {/* #551: the rows of the zone and of the dates share two columns
+                        (subgrid), so "Cupo asignado" starts where "Salida" starts.
+                        The right column is as wide as the widest of the two, and
+                        at most half of the box, so a long text (the latest end of
+                        an open stay) wraps inside it. Below 27rem each datum goes
+                        under the other, and with a bigger text or more spacing
+                        below 40rem too (data-reservation-rows in index.css) */}
+                    <div
+                        data-reservation-rows
+                        className="mt-4 grid grid-cols-1 gap-x-6 divide-y divide-neutral-100 @min-[27rem]:grid-cols-[minmax(0,1fr)_fit-content(50%)]"
+                    >
+                        <div className="col-span-full flex flex-wrap items-center justify-between gap-3 pb-4">
                             <div className="flex min-w-0 items-start gap-3">
                                 <span className={ICON_CIRCLE}>
                                     <CalendarCheck className="h-4 w-4" aria-hidden="true" />
@@ -572,7 +586,7 @@ export default function ReservationConfirmation() {
                             </span>
                         </div>
 
-                        <div className="flex flex-wrap items-start justify-between gap-3 py-4">
+                        <div className="col-span-full grid grid-cols-subgrid items-start gap-y-3 py-4">
                             <div className="flex min-w-0 items-start gap-3">
                                 <span className={ICON_CIRCLE}>
                                     <MapPin className="h-4 w-4" aria-hidden="true" />
@@ -585,23 +599,24 @@ export default function ReservationConfirmation() {
                                     )}
                                 </div>
                             </div>
-                            {/* #465: max-w-full, as the exit below: with a bigger text the
-                                spot went up to 67 px out of the card at 320 px */}
-                            <div className="flex max-w-full shrink-0 items-center gap-3">
+                            {/* #551: in the right column, with its icon at the top, as
+                                "Salida". #465: min-w-0, so with a bigger text it never goes
+                                out of the card (it went up to 67 px out at 320 px) */}
+                            <div className="flex min-w-0 items-start gap-3">
                                 <span className={ICON_CIRCLE}>
                                     <SquareParking className="h-4 w-4" aria-hidden="true" />
                                 </span>
-                                <div>
+                                <div className="min-w-0">
                                     <p className="text-caption text-neutral-600">Cupo asignado</p>
                                     {/* HU-31 AC-03 */}
-                                    <p className="font-mono text-body font-medium text-neutral-900">
+                                    <p className="break-words font-mono text-body font-medium text-neutral-900">
                                         {spotText(reservation.spotNumber, reservation.spotVehicleType)}
                                     </p>
                                 </div>
                             </div>
                         </div>
 
-                        <div className="flex items-start gap-3 py-4">
+                        <div className="col-span-full flex items-start gap-3 py-4">
                             <span className={ICON_CIRCLE}>
                                 {/* #428: the icon of its type, a bicycle or a motocarro too */}
                                 <VehicleTypeIcon type={reservation.vehicle?.vehicleType} />
@@ -615,7 +630,7 @@ export default function ReservationConfirmation() {
                             </div>
                         </div>
 
-                        <div className="flex flex-wrap items-start justify-between gap-3 py-4">
+                        <div className="col-span-full grid grid-cols-subgrid items-start gap-y-3 py-4">
                             <div className="flex min-w-0 items-start gap-3">
                                 <span className={ICON_CIRCLE}>
                                     <LogIn className="h-4 w-4" aria-hidden="true" />
@@ -629,9 +644,10 @@ export default function ReservationConfirmation() {
                                     </p>
                                 </div>
                             </div>
-                            {/* HU-29: without an exit time, the text of its latest end can wrap.
-                                #431: max-w-full, so with a bigger text it never gets wider than the page */}
-                            <div className={`flex max-w-full items-start gap-3 ${hasExit ? 'shrink-0' : 'min-w-0'}`}>
+                            {/* HU-29: without an exit time, the text of its latest end wraps
+                                inside the right column (#551). #431: min-w-0, so with a bigger
+                                text it never gets wider than the page */}
+                            <div className="flex min-w-0 items-start gap-3">
                                 <span className={ICON_CIRCLE}>
                                     <LogOut className="h-4 w-4" aria-hidden="true" />
                                 </span>
@@ -669,7 +685,7 @@ export default function ReservationConfirmation() {
                             </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+                        <div className="col-span-full flex flex-wrap items-center justify-between gap-3 pt-4">
                             <div className="flex min-w-0 items-center gap-3">
                                 <span className={ICON_CIRCLE}>
                                     <Clock className="h-4 w-4" aria-hidden="true" />

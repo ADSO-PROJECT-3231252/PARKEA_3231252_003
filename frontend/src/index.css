@@ -285,6 +285,17 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-res
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr));
 }
 
+/* #551: "Detalles de la reserva" puts the zone and "Cupo asignado", and
+   "Entrada" and "Salida", in two columns from 27rem. With a bigger text or
+   more spacing two dates side by side need up to 37.5rem (150 % with more
+   spacing), so below 40rem each datum goes under the other, as on a phone,
+   instead of squeezing the zone and the dates into narrow columns */
+@container (width < 40rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-reservation-rows] {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 /* Below 1024 px "Editar" and "Eliminar" of the card share a row; when they
    no longer fit side by side, they go one under the other instead of breaking
    their words (from 1024 px they are already one under the other) */
