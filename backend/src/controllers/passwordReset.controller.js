@@ -4,6 +4,7 @@ const { Usuario, PasswordResetToken, EmailVerificationToken, sequelize } = requi
 const { enviarCorreoRecuperacion } = require('../utils/mailer');
 const ErrorCodes = require('../constants/errorCodes');
 const { hashToken, createSecureToken } = require('../utils/secureToken');
+const { expireUnusedLinks } = require('../utils/expireLinks');
 
 const TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 const SALT_ROUNDS = 10;
@@ -46,12 +47,10 @@ async function crearYEnviarEnlace(usuario) {
 
     await sequelize.transaction(async (transaction) => {
         // Same order as everywhere else: first the account (locked), then
-        // its links
+        // its links. #546: the old ones are expired by their id, so that two
+        // requests of neighbor accounts do not deadlock (utils/expireLinks.js)
         await Usuario.findByPk(usuario.id, { transaction, lock: transaction.LOCK.UPDATE });
-        await PasswordResetToken.update(
-            { usedAt: new Date() },
-            { where: { userId: usuario.id, usedAt: null }, transaction }
-        );
+        await expireUnusedLinks(PasswordResetToken, usuario.id, transaction);
         await PasswordResetToken.create({
             userId: usuario.id,
             tokenHash,
