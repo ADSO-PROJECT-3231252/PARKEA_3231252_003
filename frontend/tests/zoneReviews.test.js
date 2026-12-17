@@ -3,6 +3,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ZoneReviews from '../src/components/ZoneReviews';
 import useZoneReviews from '../src/hooks/useZoneReviews';
+import { inUtc } from './helpers/pqrsTime';
 import { getZoneReviews } from '../src/services/reviewService';
 
 // #491 (HU-36): the section "Reseñas", with the real hook and the service
@@ -74,6 +75,26 @@ describe('The section "Reseñas" (#491)', () => {
         expect(item.getByText('Laura M.')).toBeInTheDocument();
         expect(item.getByText('13 de dic de 2026')).toBeInTheDocument();
         expect(item.getByText('Comentario 1')).toHaveClass('whitespace-pre-line', 'break-words');
+    });
+
+    test('the dates are in the time of Colombia, also on a computer in UTC', async () => {
+        await inUtc(async () => {
+            // Arrange: 10 p. m. of the 13th and of the 14th in Colombia are the
+            // 14th and the 15th in UTC
+            getZoneReviews.mockReturnValue(answer([review(1, {
+                createdAt: '2026-12-14T03:00:00.000Z',
+                ownerReply: 'Gracias.',
+                repliedAt: '2026-12-15T03:00:00.000Z',
+            })]));
+
+            // Act
+            render(<Section />);
+
+            // Assert
+            const item = within(await screen.findByRole('listitem'));
+            expect(item.getByText('13 de dic de 2026')).toBeInTheDocument();
+            expect(item.getByText('· 14 de dic de 2026')).toBeInTheDocument();
+        });
     });
 
     test('a review without a comment shows only its stars, author and date', async () => {

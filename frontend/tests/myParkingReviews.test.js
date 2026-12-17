@@ -225,6 +225,25 @@ describe('"Responder" in "Mi parqueadero" (#491)', () => {
         expect(await screen.findByText('Respuesta del otro dueño.')).toBeInTheDocument();
     });
 
+    test('after a reply of another administrator, closing the dialog closes the form', async () => {
+        // Arrange: the review stays in the list, now with the other reply
+        const user = await renderSection();
+        const form = await openReply(user, 'Gracias');
+        await user.click(form.getByRole('button', { name: 'Revisar respuesta' }));
+        replyToReview.mockRejectedValue(apiError({ code: 'REVIEW_ALREADY_ANSWERED' }));
+        getZoneReviews.mockReturnValue(answer([{ ...LAURA, ownerReply: 'Respuesta del otro dueño.', repliedAt: '2026-12-16T15:00:00.000Z' }, ANDRES, CAMILA]));
+        await user.click(within(dialog()).getByRole('button', { name: 'Publicar respuesta' }));
+        expect(await screen.findByText('Respuesta del otro dueño.')).toBeInTheDocument();
+
+        // Act
+        await user.click(within(dialog()).getByRole('button', { name: 'Cerrar' }));
+
+        // Assert
+        expect(screen.queryByRole('form', { name: REPLY_LAURA })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: REPLY_LAURA })).not.toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Reseñas' })).toHaveFocus();
+    });
+
     test('closing that dialog closes the form and leaves the focus on the title "Reseñas"', async () => {
         // Arrange
         const user = await renderSection();
