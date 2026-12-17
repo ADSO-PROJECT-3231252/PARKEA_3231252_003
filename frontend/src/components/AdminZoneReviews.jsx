@@ -10,7 +10,9 @@ import { hideReview } from '../services/reviewService';
 import { averageOf } from '../utils/rating';
 import { mapReviewApiError } from '../utils/reviews';
 
-const hideLabel = (review) => (review.author ? `Ocultar la reseña de ${review.author}` : 'Ocultar la reseña');
+// The name starts with the visible text "Ocultar reseña" (WCAG 2.5.3), so a
+// person who says what they see with voice control reaches the button
+const hideLabel = (review) => (review.author ? `Ocultar reseña de ${review.author}` : 'Ocultar reseña');
 
 // HU-36 AC-08 (#491): the section "Reseñas" of "Editar zona", only for the
 // super admin (like "Foto de la zona", #489). Hiding a review cannot be

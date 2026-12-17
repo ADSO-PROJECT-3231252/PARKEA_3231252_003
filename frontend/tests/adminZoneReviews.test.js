@@ -33,7 +33,7 @@ const WITHOUT_SERGIO = SEVEN.filter((r) => r.id !== SERGIO.id);
 
 const answer = (reviews) => Promise.resolve({ data: { reviews } });
 const apiError = (data, status = 409) => Object.assign(new Error('fail'), { response: { status, data } });
-const HIDE_SERGIO = 'Ocultar la reseña de Sergio T.';
+const HIDE_SERGIO = 'Ocultar reseña de Sergio T.';
 const dialog = () => screen.getByRole('alertdialog', { name: '¿Ocultar esta reseña?' });
 
 // Sergio is the sixth review: "Ver más reseñas" shows it
@@ -91,7 +91,7 @@ describe('The reviews in "Editar zona" (#491)', () => {
 
         // Assert
         const section = await screen.findByRole('region', { name: 'Reseñas' });
-        expect(await within(section).findByRole('button', { name: 'Ocultar la reseña de Laura M.' })).toBeInTheDocument();
+        expect(await within(section).findByRole('button', { name: 'Ocultar reseña de Laura M.' })).toBeInTheDocument();
         const form = screen.getByRole('button', { name: /Guardar cambios/ }).closest('form');
         expect(form.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(getZoneReviews).toHaveBeenCalledWith('zone-1');
@@ -113,8 +113,10 @@ describe('"Ocultar reseña" (#491)', () => {
         // Act
         await renderSection();
 
-        // Assert
-        expect(screen.getAllByRole('button', { name: /^Ocultar la reseña de/ })).toHaveLength(7);
+        // Assert: the name starts with the visible text (WCAG 2.5.3)
+        const buttons = screen.getAllByRole('button', { name: /^Ocultar reseña de/ });
+        expect(buttons).toHaveLength(7);
+        buttons.forEach((button) => expect(button.getAttribute('aria-label').startsWith(button.textContent.trim())).toBe(true));
         expect(screen.getByText('Calificación promedio: 3,9 de 5, 7 reseñas')).toBeInTheDocument();
     });
 
