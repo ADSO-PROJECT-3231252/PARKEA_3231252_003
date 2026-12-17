@@ -83,3 +83,30 @@ test('a failed second index leaves no partial table and the next migration succe
     expect(table['Create Table']).toContain('KEY `pqrs_status_created`');
     expect(table['Create Table']).toContain('CONSTRAINT `pqrs_status_fields` CHECK');
 }, 120000);
+
+test('the table gets the name pqrs only after its indexes and check are in place', async () => {
+    // Arrange
+    cli('db:migrate', ['--to', '20261213200000-create-zone-photos.js']);
+    const migration = require('../../src/migrations/20261215100000-create-pqrs');
+    const qi = db.getQueryInterface();
+    const addIndex = qi.addIndex.bind(qi);
+    const visible = [];
+    const spy = jest.spyOn(qi, 'addIndex').mockImplementation(async (...args) => {
+        visible.push(await qi.tableExists('pqrs'));
+        return addIndex(...args);
+    });
+
+    // Act
+    try {
+        await migration.up(qi, Sequelize);
+    } finally {
+        spy.mockRestore();
+    }
+
+    // Assert
+    expect(visible).toEqual([false, false]);
+    const [[table]] = await db.query('SHOW CREATE TABLE pqrs');
+    expect(table['Create Table']).toContain('CONSTRAINT `pqrs_status_fields` CHECK');
+    const [left] = await db.query("SHOW TABLES LIKE 'pqrs\\_stage\\_%'");
+    expect(left).toHaveLength(0);
+}, 120000);
