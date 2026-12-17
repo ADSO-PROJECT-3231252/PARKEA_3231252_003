@@ -751,7 +751,7 @@ align-middle ${(RESERVATION_STATUS[shownStatus(r, now)] ?? FALLBACK_STATUS).bord
                                             >
                                                 <td
                                                     className="px-5 py-4 font-mono text-label
-    text-neutral-900"
+text-neutral-900"
                                                 >
                                                     {shortCode(r.id)}
                                                 </td>
