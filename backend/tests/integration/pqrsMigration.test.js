@@ -55,3 +55,31 @@ test('an existing pqrs table is rejected before changing its schema or data', as
     const [rows] = await db.query('SELECT * FROM pqrs');
     expect(rows).toEqual([{ marker: 42 }]);
 });
+
+test('a failed second index leaves no partial table and the next migration succeeds', async () => {
+    // Arrange
+    cli('db:migrate', ['--to', '20261213200000-create-zone-photos.js']);
+    const migration = require('../../src/migrations/20261215100000-create-pqrs');
+    const qi = db.getQueryInterface();
+    const addIndex = qi.addIndex.bind(qi);
+    const failure = new Error('Second index failed');
+    const spy = jest.spyOn(qi, 'addIndex')
+        .mockImplementationOnce(addIndex)
+        .mockRejectedValueOnce(failure);
+
+    // Act
+    try {
+        await expect(migration.up(qi, Sequelize)).rejects.toBe(failure);
+    } finally {
+        spy.mockRestore();
+    }
+    const [left] = await db.query("SHOW TABLES LIKE 'pqrs%'");
+    cli('db:migrate', ['--to', file]);
+
+    // Assert
+    expect(left).toHaveLength(0);
+    const [[table]] = await db.query('SHOW CREATE TABLE pqrs');
+    expect(table['Create Table']).toContain('KEY `pqrs_user_created`');
+    expect(table['Create Table']).toContain('KEY `pqrs_status_created`');
+    expect(table['Create Table']).toContain('CONSTRAINT `pqrs_status_fields` CHECK');
+}, 120000);

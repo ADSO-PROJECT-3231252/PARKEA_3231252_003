@@ -1,12 +1,16 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
+
 module.exports = {
     async up(queryInterface, Sequelize) {
         if (await queryInterface.tableExists('pqrs')) {
             throw new Error('The pqrs table already exists. Check its schema before migrating.');
         }
 
-        await queryInterface.createTable('pqrs', {
+        // MySQL commits each DDL statement. Publish only the finished table.
+        const staging = `pqrs_stage_${randomUUID().replaceAll('-', '')}`;
+        await queryInterface.createTable(staging, {
             id: { type: Sequelize.UUID, primaryKey: true, allowNull: false },
             user_id: {
                 type: Sequelize.UUID, allowNull: false,
@@ -29,14 +33,20 @@ module.exports = {
             created_at: { type: Sequelize.DATE(3), allowNull: false, defaultValue: Sequelize.literal('(UTC_TIMESTAMP(3))') },
             updated_at: { type: Sequelize.DATE, allowNull: false, defaultValue: Sequelize.literal('(UTC_TIMESTAMP())') },
         }, { engine: 'InnoDB' });
-        await queryInterface.addIndex('pqrs', ['user_id', 'created_at'], { name: 'pqrs_user_created' });
-        await queryInterface.addIndex('pqrs', ['status', 'created_at'], { name: 'pqrs_status_created' });
-        await queryInterface.sequelize.query(`
-            ALTER TABLE pqrs ADD CONSTRAINT pqrs_status_fields CHECK (
-                (status IN ('New','InReview') AND answer IS NULL AND answered_at IS NULL)
-                OR (status = 'Answered' AND answer IS NOT NULL AND answered_at IS NOT NULL)
-            )
-        `);
+        try {
+            await queryInterface.addIndex(staging, ['user_id', 'created_at'], { name: 'pqrs_user_created' });
+            await queryInterface.addIndex(staging, ['status', 'created_at'], { name: 'pqrs_status_created' });
+            await queryInterface.sequelize.query(`
+                ALTER TABLE ${queryInterface.quoteIdentifier(staging)} ADD CONSTRAINT pqrs_status_fields CHECK (
+                    (status IN ('New','InReview') AND answer IS NULL AND answered_at IS NULL)
+                    OR (status = 'Answered' AND answer IS NOT NULL AND answered_at IS NOT NULL)
+                )
+            `);
+            await queryInterface.renameTable(staging, 'pqrs');
+        } catch (error) {
+            await queryInterface.dropTable(staging);
+            throw error;
+        }
     },
     async down(queryInterface) {
         await queryInterface.dropTable('pqrs');
