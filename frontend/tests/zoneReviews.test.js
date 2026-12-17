@@ -100,6 +100,10 @@ describe('The section "Reseñas" (#491)', () => {
         expect(item.getByText('Respuesta del administrador')).toBeInTheDocument();
         expect(item.getByText('· 12 de dic de 2026')).toBeInTheDocument();
         expect(item.getByText('Gracias por venir.')).toHaveClass('whitespace-pre-line');
+        // Indented only from 640 px, so it keeps its width at 320 px
+        const box = item.getByText('Gracias por venir.').parentElement;
+        expect(box).toHaveClass('sm:ml-6');
+        expect(box).not.toHaveClass('ml-6');
     });
 
     test('shows 5 reviews and "Ver más reseñas" shows 5 more, with the focus on the first new one', async () => {

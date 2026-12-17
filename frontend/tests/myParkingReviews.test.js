@@ -98,6 +98,10 @@ describe('"Responder" in "Mi parqueadero" (#491)', () => {
         expect(field).toHaveFocus();
         expect(field).toBeRequired();
         expect(field).toHaveClass('focus:ring-2', 'focus:ring-parkea-600', 'border-neutral-200');
+        // Indented only from 640 px, so the field keeps its width at 320 px
+        const replyForm = screen.getByRole('form', { name: REPLY_LAURA });
+        expect(replyForm).toHaveClass('sm:ml-6');
+        expect(replyForm).not.toHaveClass('ml-6');
         expect(field).toHaveAccessibleDescription('Solo puedes responder una vez. Después no podrás editar la respuesta. 0 de 500 caracteres');
     });
 

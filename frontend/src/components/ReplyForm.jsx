@@ -24,7 +24,9 @@ export default function ReplyForm({ idPrefix, label, value, error, onChange, onS
                 event.preventDefault();
                 onSubmit();
             }}
-            className="ml-6 flex flex-col gap-1.5 rounded-lg border border-parkea-600 p-4"
+            // Indented only from 640 px: at 320 px with large text the field
+            // would be too narrow
+            className="flex flex-col gap-1.5 rounded-lg border border-parkea-600 p-4 sm:ml-6"
         >
             <label htmlFor={ids.text} className="text-label font-medium text-neutral-900">
                 Tu respuesta <span className="text-danger" aria-hidden="true">*</span>

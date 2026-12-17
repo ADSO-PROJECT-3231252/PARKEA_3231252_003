@@ -23,7 +23,8 @@ export default function ReviewItem({ review, itemRef, actions = null, children =
                 <p className="whitespace-pre-line break-words text-body text-neutral-900">{review.comment}</p>
             )}
             {review.ownerReply && (
-                <div className="ml-6 rounded-md bg-neutral-50 px-4 py-3">
+                // Indented only from 640 px, like the form of the reply
+                <div className="rounded-md bg-neutral-50 px-4 py-3 sm:ml-6">
                     <p className="text-caption font-medium text-parkea-700">
                         Respuesta del administrador{' '}
                         <span className="font-normal text-neutral-600">· {formatDate(review.repliedAt, COLOMBIA_TIME_ZONE)}</span>
