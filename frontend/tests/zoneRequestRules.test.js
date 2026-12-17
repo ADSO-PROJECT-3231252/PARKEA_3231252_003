@@ -88,7 +88,7 @@ describe('The phone of a parking lot in the zone form (AC-02, AC-09)', () => {
         expect(contactPhoneError('30012345678')).toBe(PHONE_RULE_MESSAGE);
     });
 
-    test('a form without the phone (create and edit a zone) neither checks it nor sends it', () => {
+    test('a form without the phone neither checks it nor sends it', () => {
         // Arrange: the zone of validForm, without the fields of a request
         const { contactPhone, nit, description, ...zone } = validForm({ contactPhone: '123' });
         expect([contactPhone, nit, description]).toEqual(['123', '', 'Cubierto, con vigilancia.']);
@@ -97,7 +97,8 @@ describe('The phone of a parking lot in the zone form (AC-02, AC-09)', () => {
         const errors = validateZoneForm(zone);
         const payload = buildZonePayload(zone);
 
-        // Assert: an edit never removes the phone of a zone
+        // Assert: a body without it keeps the saved phone. Each screen adds
+        // its phone to EMPTY_ZONE_FORM (#531)
         expect(errors).toEqual({});
         expect(payload).not.toHaveProperty('contactPhone');
         expect(EMPTY_ZONE_FORM).not.toHaveProperty('contactPhone');
