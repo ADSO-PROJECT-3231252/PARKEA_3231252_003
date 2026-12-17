@@ -8,6 +8,22 @@ import { zoneInputClass as inputClass } from '../utils/zoneForm';
 const STARS = [1, 2, 3, 4, 5];
 const starText = (star) => (star === 1 ? '1 estrella' : `${star} estrellas`);
 
+// #491: the row of the table and the card are both in the page and only one
+// is shown. When the width changes, the field with the focus is hidden and
+// the browser leaves the focus on the page: it goes to the same field of the
+// form that is shown, and the comment keeps the place of its cursor.
+function keepFocusOnResize({ target, relatedTarget }) {
+    if (relatedTarget || !target.id || target.getClientRects().length) return;
+    const other = document.getElementById(
+        target.id.replace(/^rate-(card|row)-/, (_, layout) => (layout === 'card' ? 'rate-row-' : 'rate-card-')),
+    );
+    if (!other?.getClientRects().length) return;
+    other.focus();
+    if (target.tagName === 'TEXTAREA') {
+        other.setSelectionRange(target.selectionStart, target.selectionEnd, target.selectionDirection);
+    }
+}
+
 // HU-36 AC-01 (#491): "Calificar" opens this form inside the card (or the row)
 // of a Finished reservation: five radios drawn as stars, so the arrows of the
 // keyboard choose them and a screen reader reads them, and an optional comment.
@@ -29,6 +45,7 @@ export default function RateReservationForm({ idPrefix, label, draft, onRating, 
     return (
         <form
             id={idPrefix}
+            onBlur={keepFocusOnResize}
             aria-label={label}
             noValidate
             onSubmit={(event) => {
@@ -100,6 +117,7 @@ export default function RateReservationForm({ idPrefix, label, draft, onRating, 
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end md:col-span-2">
                 <button
                     type="button"
+                    id={`${idPrefix}-cancel`}
                     onClick={onCancel}
                     className="rounded-md border border-neutral-200 px-4 py-2 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600"
                 >

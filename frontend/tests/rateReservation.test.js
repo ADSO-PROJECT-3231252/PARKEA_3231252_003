@@ -377,4 +377,41 @@ describe('The table and the cards share one draft and one dialog (#491)', () => 
         // Assert
         expect(shown).toHaveFocus();
     });
+
+    test('when the width changes on the stars, the focus goes to the same star of the form that is shown', async () => {
+        // Arrange: a star of the row has the focus; then the width changes,
+        // the row is hidden and the card is shown
+        const { user, row, card } = await openBoth();
+        const focused = row.getByRole('radio', { name: '3 estrellas' });
+        await user.click(focused);
+        card.getByRole('radio', { name: '3 estrellas' }).getClientRects = () => [{ width: 44, height: 44 }];
+
+        // Act
+        focused.blur();
+        await user.keyboard('{ArrowRight}');
+
+        // Assert: the arrows keep working in the card
+        const next = card.getByRole('radio', { name: '4 estrellas' });
+        expect(next).toHaveFocus();
+        expect(next).toBeChecked();
+    });
+
+    test('when the width changes on the comment, the focus and the place of the cursor go to the comment that is shown', async () => {
+        // Arrange
+        const { user, row, card } = await openBoth();
+        const focused = row.getByLabelText('Comentario (opcional)');
+        await user.type(focused, 'Bien ubicado');
+        focused.setSelectionRange(4, 4);
+        const shown = card.getByLabelText('Comentario (opcional)');
+        shown.getClientRects = () => [{ width: 300, height: 100 }];
+
+        // Act
+        focused.blur();
+
+        // Assert
+        expect(shown).toHaveFocus();
+        expect(shown).toHaveValue('Bien ubicado');
+        expect(shown.selectionStart).toBe(4);
+        expect(shown.selectionEnd).toBe(4);
+    });
 });
