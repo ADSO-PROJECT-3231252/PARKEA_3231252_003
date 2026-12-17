@@ -2,6 +2,7 @@ import { translateError } from '../src/utils/errorMessages';
 import {
     REVIEW_MESSAGES,
     buildReviewPayload,
+    hasVisibleText,
     mapReviewApiError,
     reviewCounter,
     validateReply,
@@ -96,6 +97,41 @@ describe('The form "Responder" (#491)', () => {
         // Assert
         expect(at).toBeNull();
         expect(over).toBe('La respuesta puede tener máximo 500 caracteres.');
+    });
+});
+
+describe('Invisible and control characters, like the API (#491)', () => {
+    test('a reply of only invisible characters asks to write one, so the dialog does not open', () => {
+        expect(validateReply('\u200B\u2800')).toBe('Escribe una respuesta.');
+        expect(validateReply(' \u2800 \u200D ')).toBe('Escribe una respuesta.');
+    });
+
+    test('a comment of only invisible characters is sent as null', () => {
+        expect(buildReviewPayload({ rating: 4, comment: '\u2800' })).toEqual({ rating: 4, comment: null });
+        expect(buildReviewPayload({ rating: 4, comment: '\u200B \u0001' })).toEqual({ rating: 4, comment: null });
+    });
+
+    test('500 letters and a control character are allowed: the API takes the control character out', () => {
+        // Arrange
+        const text = `${'a'.repeat(500)}\u0001`;
+
+        // Act
+        const errors = validateReviewForm({ rating: 3, comment: text });
+
+        // Assert
+        expect(errors).toEqual({});
+        expect(reviewCounter(text)).toBe('500 de 500 caracteres');
+        expect(validateReply(text)).toBeNull();
+    });
+
+    test('what is sent has no control characters, and keeps the line breaks and the tabs', () => {
+        expect(buildReviewPayload({ rating: 5, comment: ' Hola\u0001\nmundo\tbien ' })).toEqual({ rating: 5, comment: 'Hola\nmundo\tbien' });
+    });
+
+    test('an emoji or a letter is visible text', () => {
+        expect(hasVisibleText('🛵')).toBe(true);
+        expect(hasVisibleText('\u200Ba')).toBe(true);
+        expect(hasVisibleText('\u200B\u2800\n')).toBe(false);
     });
 });
 

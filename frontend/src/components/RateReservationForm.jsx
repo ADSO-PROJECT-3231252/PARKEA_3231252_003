@@ -1,7 +1,7 @@
 import { AlertCircle, Star } from 'lucide-react';
 import ConfirmDialog from './ConfirmDialog';
 import StarRating from './StarRating';
-import { reviewCounter } from '../utils/reviews';
+import { reviewCounter, reviewText } from '../utils/reviews';
 
 const STARS = [1, 2, 3, 4, 5];
 const starText = (star) => (star === 1 ? '1 estrella' : `${star} estrellas`);
@@ -118,7 +118,7 @@ export default function RateReservationForm({ idPrefix, label, draft, onRating, 
 // HU-36 AC-01 (#491): the only dialog "¿Publicar tu reseña?" of "Mis reservas",
 // outside the table and the cards, so it stays open when the width changes
 export function PublishReviewDialog({ draft, dialog, onConfirm, onCancel, fallbackFocusRef }) {
-    const comment = draft.comment.trim();
+    const comment = reviewText(draft.comment);
     return (
         <ConfirmDialog
             open={dialog.open}
@@ -136,7 +136,7 @@ export function PublishReviewDialog({ draft, dialog, onConfirm, onCancel, fallba
             {/* The review as it will look */}
             <div className="flex flex-col gap-1.5 rounded-md border border-neutral-200 p-3">
                 {draft.rating !== null && <StarRating rating={draft.rating} />}
-                {comment !== '' && <p className="whitespace-pre-line break-words text-body text-neutral-900">{comment}</p>}
+                {comment && <p className="whitespace-pre-line break-words text-body text-neutral-900">{comment}</p>}
             </div>
         </ConfirmDialog>
     );

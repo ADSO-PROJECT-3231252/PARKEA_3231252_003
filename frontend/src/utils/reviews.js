@@ -1,9 +1,11 @@
 import { translateError } from './errorMessages';
-import { lengthOf } from './zoneRequest';
+import { cleanText, countText } from './pqrs';
 
 // HU-36 (#491): the rules of the forms of a review and of its reply, the same
-// as the API (#490): up to 500 characters after the spaces of the ends, an
-// emoji counted as one
+// as the API (#490, zoneReviewValidation.js) and the PQRS (#493): the control
+// characters go out (not tabs and line breaks), then the spaces of the ends;
+// up to 500 characters, an emoji counted as one; and invisible characters
+// alone are no text
 
 export const REVIEW_MAX = 500;
 
@@ -16,8 +18,20 @@ export const REVIEW_MESSAGES = {
     replyWords: 'La respuesta tiene palabras no permitidas.',
 };
 
+// Some text that can be seen: invisible characters (a zero-width space, the
+// blank of braille), spaces and control characters alone are not
+const VISIBLE = /[^\s\p{Default_Ignorable_Code_Point}\p{Cc}\u2800]/u;
+export const hasVisibleText = (text) => VISIBLE.test(text);
+
+// What is sent and shown in the dialogs: the clean text, or null when nothing
+// visible is left
+export function reviewText(text) {
+    const clean = cleanText(text);
+    return hasVisibleText(clean) ? clean : null;
+}
+
 // "68 de 500 caracteres", counted like the API
-export const reviewCounter = (text) => `${lengthOf(text)} de ${REVIEW_MAX} caracteres`;
+export const reviewCounter = (text) => `${countText(text)} de ${REVIEW_MAX} caracteres`;
 
 const isRating = (rating) => Number.isInteger(rating) && rating >= 1 && rating <= 5;
 
@@ -26,21 +40,20 @@ const isRating = (rating) => Number.isInteger(rating) && rating >= 1 && rating <
 export function validateReviewForm({ rating, comment }) {
     const errors = {};
     if (!isRating(rating)) errors.rating = REVIEW_MESSAGES.rating;
-    if (lengthOf(comment) > REVIEW_MAX) errors.comment = REVIEW_MESSAGES.commentLong;
+    if (countText(comment) > REVIEW_MAX) errors.comment = REVIEW_MESSAGES.commentLong;
     return errors;
 }
 
 // The error of "Responder" before the dialog, or null
 export function validateReply(reply) {
-    if (reply.trim() === '') return REVIEW_MESSAGES.replyRequired;
-    if (lengthOf(reply) > REVIEW_MAX) return REVIEW_MESSAGES.replyLong;
+    if (!hasVisibleText(reply)) return REVIEW_MESSAGES.replyRequired;
+    if (countText(reply) > REVIEW_MAX) return REVIEW_MESSAGES.replyLong;
     return null;
 }
 
-// Body of POST /reservations/:id/review: an empty comment goes as null
+// Body of POST /reservations/:id/review: a comment without visible text goes as null
 export function buildReviewPayload({ rating, comment }) {
-    const text = comment.trim();
-    return { rating, comment: text === '' ? null : text };
+    return { rating, comment: reviewText(comment) };
 }
 
 // The answers that trying again cannot fix: the dialog keeps the message and

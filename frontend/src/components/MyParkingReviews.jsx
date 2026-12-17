@@ -8,7 +8,7 @@ import ZoneReviews from './ZoneReviews';
 import useZoneReviews from '../hooks/useZoneReviews';
 import usePendingFocus from '../hooks/usePendingFocus';
 import { replyToReview } from '../services/reviewService';
-import { mapReviewApiError, validateReply } from '../utils/reviews';
+import { mapReviewApiError, reviewText, validateReply } from '../utils/reviews';
 // "Mi parqueadero" reads the zone with GET /zones/all, which does not bring
 // averageRating, so the average comes from the list of reviews
 import { averageOf } from '../utils/rating';
@@ -82,7 +82,7 @@ export default function MyParkingReviews({ zoneId }) {
         if (publishing || final) return;
         setPublishing(true);
         setDialogError('');
-        replyToReview(replyingId, text.trim())
+        replyToReview(replyingId, reviewText(text))
             .then(() => {
                 setReviewing(false);
                 setReplyingId(null);
@@ -180,7 +180,7 @@ export default function MyParkingReviews({ zoneId }) {
                 {/* The reply as it will look */}
                 <div className="rounded-md bg-neutral-50 px-4 py-3">
                     <p className="text-caption font-medium text-parkea-700">Respuesta del administrador</p>
-                    <p className="mt-1 whitespace-pre-line break-words text-body text-neutral-900">{text.trim()}</p>
+                    <p className="mt-1 whitespace-pre-line break-words text-body text-neutral-900">{reviewText(text)}</p>
                 </div>
             </ConfirmDialog>
         </>

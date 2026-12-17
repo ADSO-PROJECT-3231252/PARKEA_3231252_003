@@ -113,6 +113,38 @@ describe('"Responder" in "Mi parqueadero" (#491)', () => {
         expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     });
 
+    test('a reply of only invisible characters asks to write one, like the API', async () => {
+        // Arrange
+        const user = await renderSection();
+        const form = await openReply(user);
+        await user.click(form.getByRole('textbox', { name: 'Tu respuesta' }));
+        await user.paste('\u200B\u2800');
+
+        // Act
+        await user.click(form.getByRole('button', { name: 'Revisar respuesta' }));
+
+        // Assert
+        expect(form.getByText('Escribe una respuesta.')).toBeInTheDocument();
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    test('the reply is sent and shown without control characters', async () => {
+        // Arrange
+        const user = await renderSection();
+        const form = await openReply(user);
+        await user.click(form.getByRole('textbox', { name: 'Tu respuesta' }));
+        await user.paste(' Gracias\u0001 ');
+        await user.click(form.getByRole('button', { name: 'Revisar respuesta' }));
+        expect(within(dialog()).getByText('Gracias')).toBeInTheDocument();
+        replyToReview.mockResolvedValue({ data: {} });
+
+        // Act
+        await user.click(within(dialog()).getByRole('button', { name: 'Publicar respuesta' }));
+
+        // Assert
+        expect(replyToReview).toHaveBeenCalledWith('rev-laura', 'Gracias');
+    });
+
     test('"Cancelar" closes the form and the focus goes back to "Responder"', async () => {
         // Arrange
         const user = await renderSection();
