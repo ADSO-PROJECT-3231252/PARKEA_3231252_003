@@ -90,21 +90,27 @@ test('the table gets the name pqrs only after its indexes and check are in place
     const migration = require('../../src/migrations/20261215100000-create-pqrs');
     const qi = db.getQueryInterface();
     const addIndex = qi.addIndex.bind(qi);
+    const query = qi.sequelize.query.bind(qi.sequelize);
     const visible = [];
-    const spy = jest.spyOn(qi, 'addIndex').mockImplementation(async (...args) => {
+    const indexSpy = jest.spyOn(qi, 'addIndex').mockImplementation(async (...args) => {
         visible.push(await qi.tableExists('pqrs'));
         return addIndex(...args);
+    });
+    const checkSpy = jest.spyOn(qi.sequelize, 'query').mockImplementation(async (sql, ...args) => {
+        if (String(sql).includes('ADD CONSTRAINT pqrs_status_fields')) visible.push(await qi.tableExists('pqrs'));
+        return query(sql, ...args);
     });
 
     // Act
     try {
         await migration.up(qi, Sequelize);
     } finally {
-        spy.mockRestore();
+        indexSpy.mockRestore();
+        checkSpy.mockRestore();
     }
 
     // Assert
-    expect(visible).toEqual([false, false]);
+    expect(visible).toEqual([false, false, false]);
     const [[table]] = await db.query('SHOW CREATE TABLE pqrs');
     expect(table['Create Table']).toContain('CONSTRAINT `pqrs_status_fields` CHECK');
     const [left] = await db.query("SHOW TABLES LIKE 'pqrs\\_stage\\_%'");
