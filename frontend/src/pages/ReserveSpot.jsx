@@ -23,6 +23,9 @@ import { useSpotsForHours } from '../hooks/useSpotsForHours';
 import SpotsForHours from '../components/SpotsForHours';
 import ZonePhoto from '../components/ZonePhoto';
 import { zonePhotoUrl } from '../utils/zonePhoto';
+import ZoneRating from '../components/ZoneRating';
+import ZoneReviews from '../components/ZoneReviews';
+import useZoneReviews from '../hooks/useZoneReviews';
 import { formatCurrency, formatDuration, formatPhone, phoneHref } from '../utils/format';
 import { acceptedTypesOf, getZoneAvailability, joinTypes, zoneTypeOf } from '../utils/zones';
 import { VEHICLE_TYPES, vehicleTypeLabel, vehicleTypePlural } from '../utils/vehicleTypes';
@@ -158,10 +161,6 @@ function NoVehicleFits({ zone, acceptedTypes, ownTypes, atVehicleLimit, typeTurn
                     Vehículo registrado correctamente.
                 </p>
             )}
-            <h2 className="flex items-center gap-2 break-words text-subtitle-sm font-display uppercase text-neutral-900">
-                <MapPin className="h-4 w-4 shrink-0 text-parkea-600" aria-hidden="true" />
-                {zone.name}
-            </h2>
             <p className="text-body text-neutral-700">
                 {acceptedTypes.length > 0
                     ? `Esta zona recibe ${joinTypes(acceptedTypes)}, y ninguno de tus vehículos es de ${acceptedTypes.length === 1 ? 'ese tipo' : 'esos tipos'}.`
@@ -227,6 +226,9 @@ export default function ReserveSpot() {
     }, [location, navigate]);
 
     const [zone, setZone] = useState(null);
+    // HU-36 AC-05 (#491): the reviews of the zone, read on their own
+    const reviews = useZoneReviews(zoneId);
+    const reviewsHeadingRef = useRef(null);
     const [zoneLoading, setZoneLoading] = useState(true);
     const [zoneError, setZoneError] = useState(false);
 
@@ -572,12 +574,112 @@ export default function ReserveSpot() {
     const typePlural = zoneType ? vehicleTypePlural(zoneType.vehicleType) : null;
     const acceptedTypes = acceptedTypesOf(zone);
 
+    // AC-01: the zone, read-only. #491: also on the screens without a form
+    // (no vehicles, or none the zone accepts), so its reviews help to decide
+    const zoneCard = (
+        <div className="mt-6 flex flex-col gap-4 rounded-lg border border-neutral-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className={`flex min-w-0 gap-3 ${zonePhotoUrl(zone) ? 'flex-col min-[480px]:flex-row min-[480px]:items-start' : 'items-start'}`}>
+                {/* HU-35 AC-03: the small version of its photo, which opens
+                    large, instead of the icon */}
+                <ZonePhoto
+                    zone={zone}
+                    className="aspect-[4/3] w-full max-w-60 shrink-0 min-[480px]:w-32"
+                    fallback={
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600">
+                            <MapPin className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                    }
+                />
+                <div className="min-w-0">
+                    <h2 className="break-words text-subtitle-sm font-display uppercase text-neutral-900">{zone.name}</h2>
+                    {zone.address && <p className="break-words text-body text-neutral-600">{zone.address}</p>}
+                    {/* HU-36 (#491): the average of its visible reviews */}
+                    <ZoneRating zone={zone} />
+                    {/* HU-33 AC-09: the public phone of the parking lot, never
+                        the personal phone of its owner */}
+                    {zone.contactPhone && (
+                        <p className="flex items-start gap-1.5 text-body text-neutral-600">
+                            {/* The icon is centered on the first line, and the text
+                                wraps beside it, also with a bigger text (#465) */}
+                            <span className="flex h-[1.6em] shrink-0 items-center">
+                                <Phone className="h-4 w-4 text-neutral-500" aria-hidden="true" />
+                            </span>
+                            <span className="min-w-0">
+                                Teléfono del parqueadero:{' '}
+                                {phoneHref(zone.contactPhone) ? (
+                                    <a
+                                        href={phoneHref(zone.contactPhone)}
+                                        className="rounded-sm font-medium text-parkea-700 underline hover:text-parkea-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600 focus-visible:ring-offset-2"
+                                    >
+                                        {formatPhone(zone.contactPhone)}
+                                    </a>
+                                ) : (
+                                    formatPhone(zone.contactPhone)
+                                )}
+                            </span>
+                        </p>
+                    )}
+                    {/* HU-31: the types it accepts, so a vehicle that is not
+                        in the list makes sense */}
+                    {acceptedTypes.length > 0 && (
+                        <p className="text-body text-neutral-600">Recibe {joinTypes(acceptedTypes)}.</p>
+                    )}
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full px-2.5 py-1 text-label font-medium ${BADGE_CLASSES[availability.state]}`}>
+                            {availability.text}
+                        </span>
+                        {zone.isActive !== false && (
+                            <span className="flex flex-wrap items-center gap-1 text-body text-neutral-600">
+                                <Users className="h-3.5 w-3.5 shrink-0 text-neutral-500" aria-hidden="true" />
+                                <span className="font-mono tabular-nums">{spotsNow.availableSlots}</span>
+                                <span>de</span>
+                                <span className="font-mono tabular-nums">{spotsNow.totalSlots}</span>
+                                <span>{typePlural ? `cupos de ${typePlural} libres ahora` : 'cupos libres ahora'}</span>
+                            </span>
+                        )}
+                    </div>
+                    {/* #373: the count is the room now; other hours may have room */}
+                    {availability.state === 'full' && (
+                        <p className="mt-1.5 text-caption text-neutral-600">
+                            {typePlural
+                                ? `No hay cupos de ${typePlural} en este momento, pero puedes reservar para otro horario.`
+                                : 'No hay cupos en este momento, pero puedes reservar para otro horario.'}
+                        </p>
+                    )}
+                </div>
+            </div>
+
+            {/* HU-31 AC-10: the rate of the type of the chosen vehicle */}
+            {zoneType && (
+                <div className="flex shrink-0 items-center gap-3 sm:border-l sm:border-neutral-200 sm:pl-6">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600">
+                        <Banknote className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div>
+                        <p className="text-caption text-neutral-600">Tarifa por hora de {typePlural}</p>
+                        <p className="font-mono text-subtitle-sm text-neutral-900">{formatCurrency(hourlyRate)}</p>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+
+    // HU-36 AC-05 (#491): the reviews of the zone, under the form. A failed
+    // load does not stop the reservation.
+    const reviewsSection = (
+        <div className="mt-6">
+            <ZoneReviews reviews={reviews} headingRef={reviewsHeadingRef} />
+        </div>
+    );
+
     // AC-04: no vehicles at all block the flow entirely, don't render the form.
     if (!vehiclesError && vehicles.length === 0) {
         return (
             <div className="mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6">
                 <title>Reservar cupo | PARKEA</title>
                 <h1 className="text-title font-display uppercase text-neutral-900">Reservar cupo</h1>
+                {/* #491: the zone and its reviews also help to decide here */}
+                {zoneCard}
                 <div className="mt-6 flex flex-col items-start gap-3 rounded-lg border border-neutral-200 bg-white p-5">
                     <p className="text-body text-neutral-600">
                         Necesitas registrar un vehículo antes de hacer una reserva.
@@ -592,6 +694,7 @@ export default function ReserveSpot() {
                         Registrar vehículo
                     </Link>
                 </div>
+                {reviewsSection}
             </div>
         );
     }
@@ -604,6 +707,7 @@ export default function ReserveSpot() {
             <div className="mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6">
                 <title>Reservar cupo | PARKEA</title>
                 <h1 className="text-title font-display uppercase text-neutral-900">Reservar cupo</h1>
+                {zoneCard}
                 <NoVehicleFits
                     zone={zone}
                     acceptedTypes={acceptedTypes}
@@ -613,6 +717,7 @@ export default function ReserveSpot() {
                     vehicleAdded={returned.vehicleAdded}
                     turnedOffRef={turnedOffRef}
                 />
+                {reviewsSection}
             </div>
         );
     }
@@ -624,89 +729,7 @@ export default function ReserveSpot() {
             <p className="mt-1 text-body text-neutral-600">Completa la información para asegurar tu cupo de parqueo.</p>
 
             {/* AC-01: zone context, read-only */}
-            <div className="mt-6 flex flex-col gap-4 rounded-lg border border-neutral-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className={`flex min-w-0 gap-3 ${zonePhotoUrl(zone) ? 'flex-col min-[480px]:flex-row min-[480px]:items-start' : 'items-start'}`}>
-                    {/* HU-35 AC-03: the small version of its photo, which opens
-                        large, instead of the icon */}
-                    <ZonePhoto
-                        zone={zone}
-                        className="aspect-[4/3] w-full max-w-60 shrink-0 min-[480px]:w-32"
-                        fallback={
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600">
-                                <MapPin className="h-5 w-5" aria-hidden="true" />
-                            </span>
-                        }
-                    />
-                    <div className="min-w-0">
-                        <h2 className="break-words text-subtitle-sm font-display uppercase text-neutral-900">{zone.name}</h2>
-                        {zone.address && <p className="break-words text-body text-neutral-600">{zone.address}</p>}
-                        {/* HU-33 AC-09: the public phone of the parking lot, never
-                            the personal phone of its owner */}
-                        {zone.contactPhone && (
-                            <p className="flex items-start gap-1.5 text-body text-neutral-600">
-                                {/* The icon is centered on the first line, and the text
-                                    wraps beside it, also with a bigger text (#465) */}
-                                <span className="flex h-[1.6em] shrink-0 items-center">
-                                    <Phone className="h-4 w-4 text-neutral-500" aria-hidden="true" />
-                                </span>
-                                <span className="min-w-0">
-                                    Teléfono del parqueadero:{' '}
-                                    {phoneHref(zone.contactPhone) ? (
-                                        <a
-                                            href={phoneHref(zone.contactPhone)}
-                                            className="rounded-sm font-medium text-parkea-700 underline hover:text-parkea-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600 focus-visible:ring-offset-2"
-                                        >
-                                            {formatPhone(zone.contactPhone)}
-                                        </a>
-                                    ) : (
-                                        formatPhone(zone.contactPhone)
-                                    )}
-                                </span>
-                            </p>
-                        )}
-                        {/* HU-31: the types it accepts, so a vehicle that is not
-                            in the list makes sense */}
-                        {acceptedTypes.length > 0 && (
-                            <p className="text-body text-neutral-600">Recibe {joinTypes(acceptedTypes)}.</p>
-                        )}
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                            <span className={`rounded-full px-2.5 py-1 text-label font-medium ${BADGE_CLASSES[availability.state]}`}>
-                                {availability.text}
-                            </span>
-                            {zone.isActive !== false && (
-                                <span className="flex flex-wrap items-center gap-1 text-body text-neutral-600">
-                                    <Users className="h-3.5 w-3.5 shrink-0 text-neutral-500" aria-hidden="true" />
-                                    <span className="font-mono tabular-nums">{spotsNow.availableSlots}</span>
-                                    <span>de</span>
-                                    <span className="font-mono tabular-nums">{spotsNow.totalSlots}</span>
-                                    <span>{typePlural ? `cupos de ${typePlural} libres ahora` : 'cupos libres ahora'}</span>
-                                </span>
-                            )}
-                        </div>
-                        {/* #373: the count is the room now; other hours may have room */}
-                        {availability.state === 'full' && (
-                            <p className="mt-1.5 text-caption text-neutral-600">
-                                {typePlural
-                                    ? `No hay cupos de ${typePlural} en este momento, pero puedes reservar para otro horario.`
-                                    : 'No hay cupos en este momento, pero puedes reservar para otro horario.'}
-                            </p>
-                        )}
-                    </div>
-                </div>
-
-                {/* HU-31 AC-10: the rate of the type of the chosen vehicle */}
-                {zoneType && (
-                    <div className="flex shrink-0 items-center gap-3 sm:border-l sm:border-neutral-200 sm:pl-6">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600">
-                            <Banknote className="h-5 w-5" aria-hidden="true" />
-                        </span>
-                        <div>
-                            <p className="text-caption text-neutral-600">Tarifa por hora de {typePlural}</p>
-                            <p className="font-mono text-subtitle-sm text-neutral-900">{formatCurrency(hourlyRate)}</p>
-                        </div>
-                    </div>
-                )}
-            </div>
+            {zoneCard}
 
             <ZoneHours zone={zone} entry={startDateTime ?? combineDateTime(form.startDate, '12:00')} />
 
@@ -1011,6 +1034,8 @@ export default function ReserveSpot() {
                     </button>
                 </div>
             </form>
+
+            {reviewsSection}
         </div>
     );
 }

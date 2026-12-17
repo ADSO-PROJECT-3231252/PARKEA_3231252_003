@@ -10,6 +10,7 @@ import { VEHICLE_TYPES, vehicleTypeLabel, vehicleTypePlural } from '../utils/veh
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
 import ZoneTypeSpots from '../components/ZoneTypeSpots';
 import ZonePhoto from '../components/ZonePhoto';
+import ZoneRating from '../components/ZoneRating';
 import { loadErrorText, loadFailure } from '../utils/errorMessages';
 
 // HU-25: Leaflet is only downloaded when the map view is opened. If that
@@ -66,6 +67,9 @@ function ZoneCard({ zone, type, onReserve }) {
             </div>
 
             {zone.address && <p className="mt-1 pl-[22px] text-body text-neutral-600">{zone.address}</p>}
+
+            {/* HU-36 (#491): the average of its visible reviews, or "Sin reseñas todavía" */}
+            <ZoneRating zone={zone} className="mt-1 pl-[22px]" />
 
             {/* HU-29 AC-06: the hours of today */}
             <p className="mt-2 flex items-start gap-1.5 text-body text-neutral-900">

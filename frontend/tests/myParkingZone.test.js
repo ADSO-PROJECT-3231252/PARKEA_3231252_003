@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import MyParkingZone from '../src/pages/MyParkingZone';
 import { getAllZones, toggleZone } from '../src/services/zoneService';
 import { getParkingSummary, getTodaysReservations } from '../src/services/myParkingService';
+import { getZoneReviews } from '../src/services/reviewService';
 
 // The screen does not call the real API
 jest.mock('../src/services/zoneService', () => ({
@@ -14,6 +15,8 @@ jest.mock('../src/services/myParkingService', () => ({
     getParkingSummary: jest.fn(),
     getTodaysReservations: jest.fn(),
 }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})), replyToReview: jest.fn() }));
 
 // #487 (HU-34): the page of one zone in "Mi parqueadero": its summary of
 // today (AC-02), "Reservas de hoy" (AC-03, its own test), the edit form
@@ -364,5 +367,18 @@ describe('A zone that cannot be shown', () => {
 
         // Assert
         await title();
+    });
+});
+
+describe('The reviews of the zone in "Mi parqueadero" (#491)', () => {
+    test('the section "Reseñas" goes under "Reservas de hoy" and reads the reviews of the zone', async () => {
+        // Act
+        renderZone();
+
+        // Assert
+        await title();
+        const section = screen.getByRole('region', { name: 'Reseñas' });
+        expect(within(section).getByText('Cargando reseñas…')).toBeInTheDocument();
+        expect(getZoneReviews).toHaveBeenCalledWith('zone-1');
     });
 });

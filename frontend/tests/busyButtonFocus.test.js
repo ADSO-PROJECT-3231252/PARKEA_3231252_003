@@ -54,6 +54,8 @@ jest.mock('../src/services/userService', () => ({
     changePassword: jest.fn(),
 }));
 jest.mock('../src/services/authService', () => ({ resendVerification: jest.fn() }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 // #412: Chrome moves the focus to <body> when the focused button becomes
 // disabled. While these buttons wait for the API they are aria-disabled

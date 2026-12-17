@@ -92,24 +92,24 @@ test('between 1024 and 1087 px, 150 % with more spacing still shows the menu of 
     expect(rule(`${both} [data-header-mobile-nav]`, narrowDesktop)).toEqual({ display: 'block' });
 });
 
-test('only the five items of the super admin keep the menu of a phone up to 1103 px at 150 % with more spacing (#485)', () => {
+// HU-37 #493: the six links belong only to the super admin.
+test.each([
+    ['(48rem <= width < 64rem)', '[data-admin-header]', 6],
+    ['(64rem <= width < 85rem)', `${BIGGER} [data-admin-header]`, 3],
+])('the super admin uses the mobile menu at %s', (range, admin, expectedCount) => {
     // Arrange
-    const admin = 'html.a11y-text-150.a11y-spacing [data-admin-header]';
-    const upTo1103 = '(68rem <= width < 69rem)';
+    const media = css.nodes.filter((node) => node.type === 'atrule' && node.params === range);
 
-    // Assert: from 1088 px the header of a user or a zone administrator shows its menu, as before
-    expect(rule(`${admin} [data-header-nav]`, upTo1103)).toEqual({ display: 'none' });
-    expect(rule(`${admin} [data-header-menu-button]`, upTo1103)).toEqual({ display: 'flex' });
-    expect(rule(`${admin} [data-header-mobile-nav]`, upTo1103)).toEqual({ display: 'block' });
-    const parent = css.nodes.find((node) => node.type === 'atrule' && node.params === upTo1103);
-    expect(parent.nodes.every((node) => node.selector.includes('[data-admin-header]'))).toBe(true);
-});
+    // Act
+    const selectors = media.flatMap((block) => block.nodes.filter((node) => node.type === 'rule'));
 
-test('between 1024 and 1279 px, a bigger text or more spacing leaves the icons out of the menu of the super admin only (#485)', () => {
-    // Assert: only its five words fit there; the other menus keep their icons
-    expect(rule(`${BIGGER} [data-admin-header] [data-header-nav] svg`, '(64rem <= width < 80rem)')).toEqual({ display: 'none' });
-    const parent = css.nodes.find((node) => node.type === 'atrule' && node.params === '(64rem <= width < 80rem)');
-    expect(parent.nodes.every((node) => node.selector.includes('[data-admin-header]'))).toBe(true);
+    // Assert
+    expect(media).toHaveLength(1);
+    expect(selectors).toHaveLength(expectedCount);
+    expect(rule(`${admin} [data-header-nav]`, range)).toEqual({ display: 'none' });
+    expect(rule(`${admin} [data-header-menu-button]`, range)).toEqual({ display: 'flex' });
+    expect(rule(`${admin} [data-header-mobile-nav]`, range)).toEqual({ display: 'block' });
+    expect(selectors.filter((node) => node.selector.startsWith(admin))).toHaveLength(3);
 });
 
 test('with a bigger text or more spacing, the rate of a vehicle type goes under its name below 32rem, and breaks inside if it does not fit (#465)', () => {

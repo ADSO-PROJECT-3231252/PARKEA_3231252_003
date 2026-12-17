@@ -14,6 +14,7 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import AdminZonePhoto from '../components/AdminZonePhoto';
 import { MY_PARKING_PATH } from '../utils/sessionKind';
 import { zonePagePath } from '../utils/myParking';
+import AdminZoneReviews from '../components/AdminZoneReviews';
 
 const PAGE_CLASS = 'mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6';
 
@@ -374,6 +375,14 @@ function EditZoneForm({ initialZone, adminTypes, forZoneAdmin }) {
                 its administrator changes it in "Mi parqueadero" */}
             {!forZoneAdmin && (
                 <AdminZonePhoto zone={zone} onRemoved={() => setZone((prev) => ({ ...prev, photoVersion: null }))} />
+            )}
+
+            {/* HU-36 AC-08 (#491): only the super admin hides reviews; the
+                administrator of a zone answers them in "Mi parqueadero" */}
+            {!forZoneAdmin && (
+                <div className="mt-6">
+                    <AdminZoneReviews zoneId={zone.id} />
+                </div>
             )}
 
             {/* HU-31 AC-05: the types that stop taking reservations */}

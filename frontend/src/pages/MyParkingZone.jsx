@@ -38,6 +38,7 @@ import VehicleTypeIcon from '../components/VehicleTypeIcon';
 import ConfirmDialog from '../components/ConfirmDialog';
 import TodayReservations from '../components/TodayReservations';
 import ZonePhotoPanel from '../components/ZonePhotoPanel';
+import MyParkingReviews from '../components/MyParkingReviews';
 
 const PAGE_CLASS = 'mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6';
 
@@ -523,6 +524,11 @@ export default function MyParkingZone() {
                 {'photoVersion' in zone && (
                     <ZonePhotoPanel zone={zone} onPhotoVersion={handlePhotoVersion} className="lg:col-start-1 lg:row-start-2" />
                 )}
+            </div>
+
+            {/* HU-36 AC-06 (#491): the reviews of the zone, at the whole width */}
+            <div className="mt-6">
+                <MyParkingReviews zoneId={zone.id} />
             </div>
 
             <ConfirmDialog
