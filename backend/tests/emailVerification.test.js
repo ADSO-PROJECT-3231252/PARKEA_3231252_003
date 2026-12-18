@@ -9,7 +9,7 @@ jest.mock('../src/utils/mailer', () => ({
     enviarCorreoVerificacion: jest.fn(),
 }));
 const { enviarCorreoVerificacion } = require('../src/utils/mailer');
-const { Usuario, Rol, EmailVerificationToken, PasswordResetToken, AdminActionLog, sequelize } = require('../src/models');
+const { Usuario, Rol, EmailVerificationToken, PasswordResetToken, AdminActionLog, TermsAcceptance, sequelize } = require('../src/models');
 const app = require('../src/app');
 const { TERMS_VERSION } = require('../src/constants/terms');
 
@@ -36,6 +36,9 @@ beforeEach(() => {
     enviarCorreoVerificacion.mockReset().mockResolvedValue();
     // Runs the code of each transaction without a database
     jest.spyOn(sequelize, 'transaction').mockImplementation(async (work) => work({ LOCK: { UPDATE: 'UPDATE' } }));
+    // #488: the history of the terms of a sign-up (tests/terms.test.js checks it)
+    jest.spyOn(TermsAcceptance, 'create').mockResolvedValue({});
+    jest.spyOn(TermsAcceptance, 'findAll').mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -125,6 +128,8 @@ describe('Signing up creates the account as not verified (HU-30, AC-01)', () => 
         // #502: a new account has no links, so they are not even looked for
         expect(findLinks).not.toHaveBeenCalled();
         expect(expireTokens).not.toHaveBeenCalled();
+        // #488: nor acceptances of the terms
+        expect(TermsAcceptance.findAll).not.toHaveBeenCalled();
     });
 
     test('if the email provider fails, the account is still created (the user can ask again)', async () => {
@@ -206,6 +211,8 @@ describe('Signing up creates the account as not verified (HU-30, AC-01)', () => 
         const expired = unverifiedAccount({ documentNumber: '1001' });
         existingAccounts({ byEmail: expired, byDocument: expired });
         findLinks.mockResolvedValue([{ id: 'link-old' }]);
+        TermsAcceptance.findAll.mockResolvedValue([{ id: 'acceptance-old' }]);
+        const forget = jest.spyOn(TermsAcceptance, 'destroy').mockResolvedValue(1);
 
         // Act
         const res = await post('/api/auth/register', NEW_USER);
@@ -214,6 +221,14 @@ describe('Signing up creates the account as not verified (HU-30, AC-01)', () => 
         // Assert
         expect(res.status).toBe(201);
         expect(createUser).not.toHaveBeenCalled();
+        // #488: the acceptances of the old account were of another person,
+        // found first and deleted by their id, and the new one is saved
+        expect(TermsAcceptance.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({ where: { userId: 'user-old' } })
+        );
+        expect(forget).toHaveBeenCalledWith(expect.objectContaining({ where: { id: ['acceptance-old'] } }));
+        expect(TermsAcceptance.create.mock.calls[0][0]).toMatchObject({ userId: 'user-old', termsVersion: TERMS_VERSION });
+        expect(forget.mock.invocationCallOrder[0]).toBeLessThan(TermsAcceptance.create.mock.invocationCallOrder[0]);
         const data = expired.update.mock.calls[0][0];
         expect(data.fullName).toBe(NEW_USER.fullName);
         expect(data.roleId).toBe('role-user');

@@ -1,8 +1,13 @@
 // #488: the history of the acceptances of the terms (terms_acceptances)
 // against a real MySQL database: the migration that copies the acceptances
-// that users already has, and the rules of the table.
+// that users already has, the rules of the table, and every way an account
+// accepts the terms through the API.
+const request = require('supertest');
 const { Sequelize } = require('sequelize');
+const { sequelize, Usuario, TermsAcceptance } = require('../../src/models');
+const { TERMS_VERSION } = require('../../src/constants/terms');
 const { testDatabaseUrl, sequelizeCli } = require('./globalSetup');
+const { app, unique, createUser } = require('./helpers');
 
 const MIGRATION = '20261218100000-create-terms-acceptances.js';
 const PREVIOUS = '20261215100000-create-pqrs.js';
@@ -191,5 +196,175 @@ describe('The migration of the history on a database with accounts (#488)', () =
 
         // Assert
         expect((await history()).map((row) => row.email)).not.toContain('adulta@correo.test');
+    });
+});
+
+describe('The history through the API (#488)', () => {
+    // A version from before the current one
+    const OLD = '0.9';
+    const accept = (token, extra = {}) => request(app)
+        .post('/api/users/me/terms').set('Authorization', `Bearer ${token}`).send({ termsVersion: TERMS_VERSION, ...extra });
+    const historyOf = async (userId) => (await TermsAcceptance.findAll({ where: { userId }, order: [['acceptedAt', 'ASC']], raw: true }))
+        .map(({ termsVersion, acceptedAt, guardianConsentAt }) => ({ termsVersion, acceptedAt, guardianConsentAt }));
+    // users as the gate of the terms reads it
+    const termsOf = async (userId) => {
+        const { termsVersion, termsAcceptedAt, guardianConsentAt } = await Usuario.findByPk(userId, { raw: true });
+        return { termsVersion, termsAcceptedAt, guardianConsentAt };
+    };
+
+    // An account that accepted another version before, in users and in the
+    // history, as the migration copies it
+    async function withOldTerms({ documentType = 'CC', guardian = false, inHistory = true } = {}) {
+        const cuenta = await createUser();
+        const acceptedAt = new Date('2026-12-10T15:00:00.000Z');
+        const guardianConsentAt = guardian === 'older' ? new Date('2026-12-01T15:00:00.000Z') : (guardian ? acceptedAt : null);
+        await cuenta.usuario.update({ documentType, termsVersion: OLD, termsAcceptedAt: acceptedAt, guardianConsentAt });
+        if (inHistory) {
+            await TermsAcceptance.create({ userId: cuenta.usuario.id, termsVersion: OLD, acceptedAt, guardianConsentAt: guardian === true ? acceptedAt : null });
+        }
+        return { ...cuenta, acceptedAt, guardianConsentAt };
+    }
+
+    afterEach(() => jest.restoreAllMocks());
+
+    test.each([
+        ['an adult', 'CC', {}, false],
+        ['a person with TI', 'TI', { guardianConsent: true }, true],
+    ])('the sign-up of %s writes its acceptance in the history, the same as users', async (_, documentType, extra, withGuardian) => {
+        // Arrange
+        const id = unique();
+        const person = {
+            fullName: 'Laura Gómez', email: `historia.${id}@correo.test`, password: 'Parkea#2026', confirmPassword: 'Parkea#2026',
+            phone: '3001234567', documentType, documentNumber: `H${id}`, acceptTerms: true, termsVersion: TERMS_VERSION, ...extra,
+        };
+
+        // Act
+        const res = await request(app).post('/api/auth/register').set('X-Forwarded-For', `10.88.${documentType === 'TI' ? 2 : 1}.1`).send(person);
+
+        // Assert
+        expect(res.status).toBe(201);
+        const saved = await termsOf(res.body.user.id);
+        expect(saved.termsVersion).toBe(TERMS_VERSION);
+        expect(await historyOf(res.body.user.id)).toEqual([
+            { termsVersion: TERMS_VERSION, acceptedAt: saved.termsAcceptedAt, guardianConsentAt: withGuardian ? saved.termsAcceptedAt : null },
+        ]);
+    });
+
+    test('accepting a new version keeps the old one and adds the new one with the date of users', async () => {
+        // Arrange
+        const cuenta = await withOldTerms();
+
+        // Act
+        const res = await accept(cuenta.token);
+
+        // Assert
+        expect(res.status).toBe(200);
+        const saved = await termsOf(cuenta.usuario.id);
+        expect(await historyOf(cuenta.usuario.id)).toEqual([
+            { termsVersion: OLD, acceptedAt: cuenta.acceptedAt, guardianConsentAt: null },
+            { termsVersion: TERMS_VERSION, acceptedAt: saved.termsAcceptedAt, guardianConsentAt: null },
+        ]);
+    });
+
+    test('a person with TI saves the declaration with the new acceptance too', async () => {
+        // Arrange
+        const cuenta = await withOldTerms({ documentType: 'TI', guardian: true });
+
+        // Act
+        const res = await accept(cuenta.token, { guardianConsent: true });
+
+        // Assert
+        expect(res.status).toBe(200);
+        const saved = await termsOf(cuenta.usuario.id);
+        expect(await historyOf(cuenta.usuario.id)).toEqual([
+            { termsVersion: OLD, acceptedAt: cuenta.acceptedAt, guardianConsentAt: cuenta.acceptedAt },
+            { termsVersion: TERMS_VERSION, acceptedAt: saved.termsAcceptedAt, guardianConsentAt: saved.termsAcceptedAt },
+        ]);
+    });
+
+    // The API of v0.4 can still save an acceptance between the migration and
+    // the deploy of this one: it is copied before the new one replaces it
+    test.each([
+        ['an adult', 'CC', false, null],
+        ['a person with TI, with the declaration of that moment', 'TI', true, 'accepted'],
+        ['a person who turned 18, whose declaration is older', 'CC', 'older', null],
+    ])('the old acceptance of %s that is not in the history is copied first', async (_, documentType, guardian, expected) => {
+        // Arrange
+        const cuenta = await withOldTerms({ documentType, guardian, inHistory: false });
+
+        // Act
+        const res = await accept(cuenta.token, documentType === 'TI' ? { guardianConsent: true } : {});
+
+        // Assert
+        expect(res.status).toBe(200);
+        const [old, current] = await historyOf(cuenta.usuario.id);
+        expect(old).toEqual({ termsVersion: OLD, acceptedAt: cuenta.acceptedAt, guardianConsentAt: expected ? cuenta.acceptedAt : null });
+        expect(current.termsVersion).toBe(TERMS_VERSION);
+    });
+
+    test('a person who turned 18 (the terms of users were emptied) keeps the acceptance as a minor and adds their own', async () => {
+        // Arrange: the SQL of "A minor who turns 18" in docs/deployment.md
+        const cuenta = await withOldTerms({ documentType: 'TI', guardian: true });
+        await sequelize.query("UPDATE users SET document_type = 'CC', terms_version = NULL, terms_accepted_at = NULL WHERE id = ?", { replacements: [cuenta.usuario.id] });
+
+        // Act
+        const res = await accept(cuenta.token);
+
+        // Assert
+        expect(res.status).toBe(200);
+        const saved = await termsOf(cuenta.usuario.id);
+        expect(saved.guardianConsentAt).toEqual(cuenta.acceptedAt);
+        expect(await historyOf(cuenta.usuario.id)).toEqual([
+            { termsVersion: OLD, acceptedAt: cuenta.acceptedAt, guardianConsentAt: cuenta.acceptedAt },
+            { termsVersion: TERMS_VERSION, acceptedAt: saved.termsAcceptedAt, guardianConsentAt: null },
+        ]);
+    });
+
+    test('accepting again writes nothing more', async () => {
+        // Arrange
+        const cuenta = await withOldTerms();
+        await accept(cuenta.token);
+
+        // Act
+        const again = await accept(cuenta.token);
+
+        // Assert
+        expect(again.status).toBe(200);
+        expect(await historyOf(cuenta.usuario.id)).toHaveLength(2);
+    });
+
+    test('three acceptances at the same time write one row: the others wait for the lock of the account', async () => {
+        // Arrange
+        const cuenta = await withOldTerms();
+        // The first one to write its row waits a moment there, so without
+        // the lock the other two would also reach this point
+        const create = TermsAcceptance.create.bind(TermsAcceptance);
+        let arrived = 0;
+        jest.spyOn(TermsAcceptance, 'create').mockImplementation(async (values, options) => {
+            arrived += 1;
+            await new Promise((resolve) => { setTimeout(resolve, 300); });
+            return create(values, options);
+        });
+
+        // Act
+        const results = await Promise.all([accept(cuenta.token), accept(cuenta.token), accept(cuenta.token)]);
+
+        // Assert
+        expect(results.map((res) => res.status)).toEqual([200, 200, 200]);
+        expect(new Set(results.map((res) => res.body.termsAcceptedAt)).size).toBe(1);
+        expect(arrived).toBe(1);
+        expect(await historyOf(cuenta.usuario.id)).toHaveLength(2);
+    });
+
+    test('an old version changes nothing in the history', async () => {
+        // Arrange
+        const cuenta = await withOldTerms();
+
+        // Act
+        const res = await request(app).post('/api/users/me/terms').set('Authorization', `Bearer ${cuenta.token}`).send({ termsVersion: OLD });
+
+        // Assert
+        expect(res.status).toBe(409);
+        expect(await historyOf(cuenta.usuario.id)).toHaveLength(1);
     });
 });
