@@ -33,23 +33,15 @@ import heroVisitorIllustration from '../assets/hero-visitor.webp';
 import heroUserIllustration from '../assets/hero-user.webp';
 import heroAdminIllustration from '../assets/hero-admin.webp';
 
-// height and right accept a number (px) or any CSS length, e.g. clamp(), so an
-// illustration can shrink with the viewport instead of covering the headline.
-const toCssLength = (value) => (typeof value === 'number' ? `${value}px` : value);
-
-function HeroIllustration({ src, height = 132, right = 32, top }) {
-    if (!src) return null;
-    // Below lg the illustration is hidden, so it is not downloaded either.
+// #497: the image shares the row with the text, so the two cannot overlap.
+// Only the vertical margins let it use the padding above and below the row.
+function HeroIllustration({ src, width }) {
     return (
         <DecorativeImage
             src={src}
             minWidth="64rem"
-            style={
-                top !== undefined
-                    ? { height: toCssLength(height), right: toCssLength(right), top: `${top}px` }
-                    : { height: toCssLength(height), right: toCssLength(right), top: '50%', transform: 'translateY(-50%)' }
-            }
-            className="hidden absolute w-auto lg:block motion-safe:animate-hero-illustration"
+            style={{ width }}
+            className="hidden mx-auto -my-8 h-auto max-w-[38%] shrink-0 lg:block motion-safe:animate-hero-illustration"
         />
     );
 }
@@ -57,7 +49,7 @@ function HeroIllustration({ src, height = 132, right = 32, top }) {
 // #330: the main button of the hero of the three homes. It appears after the
 // title and the text, and on hover it rises a little, with a shadow.
 const HERO_BUTTON =
-    'group mt-6 flex w-full items-center justify-center gap-2 rounded-md bg-parkea-600 px-4 py-3 text-center text-subtitle-sm text-white transition-[background-color,translate,box-shadow] duration-200 hover:bg-parkea-700 hover:shadow-md hover:shadow-parkea-900/20 motion-safe:hover:-translate-y-0.5 motion-safe:animate-fade-up-3 sm:inline-flex sm:w-auto sm:px-12 sm:text-subtitle';
+    'group mt-6 flex w-full max-w-full items-center justify-center gap-2 rounded-md bg-parkea-600 px-4 py-3 text-center text-subtitle-sm text-white transition-[background-color,translate,box-shadow] duration-200 hover:bg-parkea-700 hover:shadow-md hover:shadow-parkea-900/20 motion-safe:hover:-translate-y-0.5 motion-safe:animate-fade-up-3 sm:inline-flex sm:w-auto sm:px-12 sm:text-subtitle';
 // #330: a card with an action (user and admin homes) rises a little on hover,
 // with a shadow, and its arrow moves. The icon of a card without an action
 // (visitor home) only grows a little, so the card does not look like a link.
@@ -142,8 +134,8 @@ function VisitorHome() {
     return (
         <div className="mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6">
             <title>Inicio | PARKEA</title>
-            <section className="relative flex flex-col items-start justify-between gap-6 rounded-lg bg-parkea-50 p-6 sm:p-8 lg:flex-row lg:items-center">
-                <div className="max-w-xl">
+            <section className="flex flex-col items-start justify-between gap-6 rounded-lg bg-parkea-50 p-6 sm:p-8 lg:flex-row lg:items-center">
+                <div className="min-w-0 max-w-xl">
                     <h1 className="text-hero-sm font-display uppercase text-parkea-700 sm:text-hero lg:text-hero-sm xl:text-hero motion-safe:animate-fade-up">
                         Reserva tu parqueo
                         <br />
@@ -160,13 +152,7 @@ function VisitorHome() {
                         Ver zonas disponibles
                     </Link>
                 </div>
-                {/* HU-02 AC-08: the illustration scales with the screen so it never
-                    covers the headline on laptop widths (1024 to 1366 px). */}
-                <HeroIllustration
-                    src={heroVisitorIllustration}
-                    height="clamp(280px, 27vw, 520px)"
-                    right="clamp(32px, 6vw, 110px)"
-                />
+                <HeroIllustration src={heroVisitorIllustration} width="clamp(280px, 27vw, 520px)" />
             </section>
 
             <section className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
@@ -274,8 +260,8 @@ function AuthenticatedHome({ user }) {
     return (
         <div className="mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6">
             <title>Inicio | PARKEA</title>
-            <section className="relative flex flex-col items-start justify-between gap-6 rounded-lg bg-parkea-50 p-6 sm:p-8 lg:flex-row lg:items-center">
-                <div className="max-w-xl">
+            <section className="flex flex-col items-start justify-between gap-6 rounded-lg bg-parkea-50 p-6 sm:p-8 lg:flex-row lg:items-center">
+                <div className="min-w-0 max-w-xl">
                     <h1 className="break-words text-display font-display uppercase text-neutral-900 min-[400px]:text-hero-sm motion-safe:animate-fade-up">
                         ¡Bienvenido, {user.fullName?.split(' ')[0]}!
                     </h1>
@@ -290,7 +276,7 @@ function AuthenticatedHome({ user }) {
                         Ver zonas disponibles
                     </Link>
                 </div>
-                <HeroIllustration src={heroUserIllustration} height={315} right={160} />
+                <HeroIllustration src={heroUserIllustration} width={315} />
             </section>
 
             <section className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -311,7 +297,7 @@ function AuthenticatedHome({ user }) {
                     )}
                     {!cardLoading && !summary.failure && currentReservation && (
                         <div className="rounded-md bg-parkea-50 p-3">
-                            <div className="flex items-start justify-between gap-2">
+                            <div data-whole-words className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                                 {/* #309: a long name goes on to more lines; the pin stays on the first one */}
                                 <p className="flex min-w-0 items-start gap-1 text-label font-medium text-neutral-900">
                                     <span className="flex h-[1lh] shrink-0 items-center">
@@ -444,10 +430,10 @@ function AdminHome() {
     return (
         <div className="mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6">
             <title>Inicio de administrador | PARKEA</title>
-            <section className="relative flex flex-col items-start justify-between gap-6 rounded-lg bg-parkea-50 p-6 sm:p-8 lg:flex-row lg:items-center">
+            <section className="flex flex-col items-start justify-between gap-6 rounded-lg bg-parkea-50 p-6 sm:p-8 lg:flex-row lg:items-center">
                 {/* HU-04 AC-08: on phones the shield goes above the headline so the
                     text and the button get the full width of the card. */}
-                <div className="flex flex-col items-start gap-4 sm:flex-row sm:gap-5">
+                <div className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:gap-5">
                     <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-parkea-800 text-white motion-safe:animate-fade-up">
                         <ShieldCheck className="h-8 w-8" aria-hidden="true" />
                     </span>
@@ -472,13 +458,7 @@ function AdminHome() {
                         </Link>
                     </div>
                 </div>
-                {/* HU-04 AC-08: the illustration scales with the screen so it never
-                    covers the headline on laptop widths (1024 to 1366 px). */}
-                <HeroIllustration
-                    src={heroAdminIllustration}
-                    height="clamp(150px, 16vw, 250px)"
-                    right="clamp(24px, 30vw - 300px, 250px)"
-                />
+                <HeroIllustration src={heroAdminIllustration} width="clamp(150px, 16vw, 250px)" />
             </section>
 
             <section className="mt-8">

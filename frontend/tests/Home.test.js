@@ -54,6 +54,23 @@ describe('Reservation card of the home (#306)', () => {
         getZones.mockReset().mockResolvedValue({ data: { zones: [] } });
     });
 
+    test('the status can move below a long zone name before its words break (#497)', async () => {
+        // Arrange
+        const name = 'Parqueadero Central de la Plaza Principal de Pereira';
+        answerLikeTheApi([reservation('running', name, 'Active', -1, 2)]);
+
+        // Act
+        renderHome();
+        const card = await reservationsCard();
+        const zone = await within(card).findByText(name);
+
+        // Assert
+        const row = within(card).getByText('Confirmada').parentElement;
+        expect(row).toContainElement(zone);
+        expect(row).toHaveClass('flex', 'flex-wrap');
+        expect(row).toHaveAttribute('data-whole-words');
+    });
+
     test('with a stay running now and another one tomorrow, the card shows the one running', async () => {
         // Arrange
         answerLikeTheApi([
@@ -341,6 +358,26 @@ describe('The motion of the three homes (#330)', () => {
         expect(within(hero).getByText(/^(Encuentra|Desde aquí)/)).toHaveClass('motion-safe:animate-fade-up-2');
         expect(within(hero).getByRole('link')).toHaveClass('motion-safe:animate-fade-up-3');
         expect(hero.querySelector('img')).toHaveClass('motion-safe:animate-hero-illustration');
+    });
+
+    test.each([
+        ['visitor', null],
+        ['user', 'user'],
+        ['admin', 'admin'],
+    ])('the %s home reserves space beside the text for the illustration (#497)', async (_, role) => {
+        // Arrange
+        signIn(role);
+
+        // Act
+        renderHome();
+        await act(async () => {});
+
+        // Assert
+        const hero = screen.getByRole('heading', { level: 1 }).closest('section');
+        const image = hero.querySelector('img');
+        expect(hero).toHaveClass('flex', 'lg:flex-row');
+        expect(image).not.toHaveClass('absolute');
+        expect(image).toHaveClass('hidden', 'lg:block', 'max-w-[38%]');
     });
 
     // The headings of the three cards of each home
