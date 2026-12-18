@@ -91,6 +91,7 @@ async function getReservasPorZona(req, res, next) {
     }
     const { inicio, fin } = getRangoFecha(range);
 
+    // HU-22 AC-05 (#501): use the same states and inclusive overlap as activeReservations.
     const zonas = await Zona.findAll({
       where: { isActive: true },
       attributes: [
@@ -100,7 +101,9 @@ async function getReservasPorZona(req, res, next) {
           sequelize.literal(`(
             SELECT COUNT(*) FROM reservations AS r
                 WHERE r.zone_id = \`Zona\`.\`id\`
-                  AND r.start_time BETWEEN :inicio AND :fin
+                  AND r.status IN ('Active', 'Finished')
+                  AND r.start_time <= :fin
+                  AND r.end_time >= :inicio
             )`),
           'reservationCount',
         ],
