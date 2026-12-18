@@ -1,10 +1,10 @@
 const { validationResult } = require('express-validator');
 const bcrypt = require('bcrypt');
-const { Op } = require('sequelize');
 const { Usuario, Rol, PasswordResetToken, sequelize } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
 const { createSessionToken } = require('../utils/sessionToken');
 const { TERMS_VERSION } = require('../constants/terms');
+const { recordAcceptance, keepLastAcceptance } = require('../utils/termsAcceptances');
 
 // #376: what the account accepted of the terms (the proof of the
 // authorization that article 8 of Ley 1581 lets the person ask for)
@@ -152,17 +152,27 @@ async function cambiarPassword(req, res, next) {
 // validateAcceptTerms already checked that the version sent is the current one.
 async function aceptarTerminos(req, res, next) {
     try {
-        // One statement that only changes an account without the current
-        // version: two acceptances at the same time keep the date of the
-        // first one, and accepting again changes nothing
         // With TI, validateAcceptTerms already asked for the declaration of
         // the legal representative, which is saved with the same date
-        const now = new Date();
         const minor = req.usuario.documentType === 'TI';
-        await Usuario.update(
-            { termsVersion: TERMS_VERSION, termsAcceptedAt: now, ...(minor && { guardianConsentAt: now }) },
-            { where: { id: req.usuario.id, [Op.or]: [{ termsVersion: null }, { termsVersion: { [Op.ne]: TERMS_VERSION } }] } }
-        );
+        await sequelize.transaction(async (transaction) => {
+            // The account is locked and read again: two acceptances at the
+            // same time keep the date of the first one and write one row of
+            // the history (#488), and accepting again changes nothing
+            const cuenta = await Usuario.findByPk(req.usuario.id, {
+                attributes: ['id', 'termsVersion', 'termsAcceptedAt', 'guardianConsentAt'],
+                transaction,
+                lock: transaction.LOCK.UPDATE,
+            });
+            if (cuenta.termsVersion === TERMS_VERSION) return;
+            const now = new Date();
+            await keepLastAcceptance(cuenta, transaction);
+            await Usuario.update(
+                { termsVersion: TERMS_VERSION, termsAcceptedAt: now, ...(minor && { guardianConsentAt: now }) },
+                { where: { id: cuenta.id }, transaction }
+            );
+            await recordAcceptance(cuenta.id, { acceptedAt: now, guardianConsentAt: minor ? now : null }, transaction);
+        });
         const usuario = await Usuario.findByPk(req.usuario.id, { attributes: ['termsVersion', 'termsAcceptedAt', 'guardianConsentAt'] });
         return res.status(200).json(termsOf(usuario));
     } catch (error) {

@@ -5,6 +5,7 @@ const ErrorCodes = require('../constants/errorCodes');
 const { crearEnlaceVerificacion, enviarEnlaceVerificacion } = require('./emailVerification.controller');
 const { createSessionToken } = require('../utils/sessionToken');
 const { TERMS_VERSION } = require('../constants/terms');
+const { recordAcceptance, forgetAcceptances } = require('../utils/termsAcceptances');
 const { logServerError } = require('../utils/logServerError');
 
 const SALT_ROUNDS = 10;
@@ -135,6 +136,10 @@ async function register(req, res, next) {
             const usuario = emailAccount
                 ? await emailAccount.update(datos, { transaction })
                 : await Usuario.create(datos, { transaction });
+            // #488: the history of the terms starts with this acceptance. The
+            // ones of the account it replaces were of another person.
+            if (emailAccount) await forgetAcceptances(usuario.id, transaction);
+            await recordAcceptance(usuario.id, { acceptedAt, guardianConsentAt: datos.guardianConsentAt }, transaction);
 
             // #502: an account that takes the place of an expired one still
             // expires its old links; a new account has none

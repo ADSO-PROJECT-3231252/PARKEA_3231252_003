@@ -6,7 +6,7 @@
 // and one of them ended in a deadlock (500). With few links in the table
 // there are few gaps, so it happened most on a new database.
 const request = require('supertest');
-const { Rol, Usuario, EmailVerificationToken } = require('../../src/models');
+const { Rol, Usuario, EmailVerificationToken, TermsAcceptance } = require('../../src/models');
 const { TERMS_VERSION } = require('../../src/constants/terms');
 const { app, unique, inMinutes, holdCreatesUntil, neighborIds } = require('./helpers');
 
@@ -45,7 +45,7 @@ function signUp(person, network) {
 // An account that signed up more than 24 hours ago and never opened its
 // link: its only link expired without being used, so a new sign-up with its
 // email takes its place (HU-30). `ids` can choose the id of the account and
-// of its link.
+// of its link, and the date of its acceptance of the terms (#488).
 async function expiredAccount(ids = {}) {
     const rol = await Rol.findOne({ where: { name: 'user' } });
     const person = newPerson();
@@ -60,6 +60,8 @@ async function expiredAccount(ids = {}) {
         termsVersion: TERMS_VERSION,
         termsAcceptedAt: new Date(),
     });
+    // #488: the acceptance that its sign-up wrote in the history
+    await TermsAcceptance.create({ userId: usuario.id, termsVersion: TERMS_VERSION, acceptedAt: ids.acceptedAt ?? usuario.termsAcceptedAt });
     const oldLink = await EmailVerificationToken.create({
         id: ids.linkId,
         userId: usuario.id,
@@ -75,6 +77,7 @@ async function expiredAccount(ids = {}) {
 const neighborAccounts = (count) => Promise.all(neighborIds(count).map((ids) => expiredAccount(ids)));
 
 const unusedLinksOf = (userId) => EmailVerificationToken.count({ where: { userId, usedAt: null } });
+const acceptancesOf = (userId) => TermsAcceptance.findAll({ where: { userId }, raw: true });
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -126,6 +129,11 @@ describe('Sign-ups at the same time (#502)', () => {
         await oldLink.reload();
         expect(oldLink.usedAt).toBeInstanceOf(Date);
         expect(await unusedLinksOf(usuario.id)).toBe(1);
+        // #488: the acceptance of the old account goes, and the new one stays
+        const [acceptance, ...others] = await acceptancesOf(usuario.id);
+        expect(others).toEqual([]);
+        await usuario.reload();
+        expect(acceptance.acceptedAt).toEqual(usuario.termsAcceptedAt);
     });
 
     // New sign-ups no longer lock a gap of the index, so they and a request
@@ -182,6 +190,32 @@ describe('Sign-ups at the same time (#502)', () => {
             await oldLink.reload();
             expect(oldLink.usedAt).toBeInstanceOf(Date);
             expect(await unusedLinksOf(usuario.id)).toBe(1);
+        }
+    });
+
+    // #488: the acceptances of the old accounts are found first and deleted
+    // by their id. The dates place the new acceptance of every account in the
+    // same gap of the index (user_id, accepted_at) as the one of its
+    // neighbor: an even account accepted in the past, so its new row goes
+    // after its old one; an odd account has a date ahead, so its new row goes
+    // before its old one. A DELETE by user_id would lock that gap.
+    test('10 sign-ups that take the place of expired accounts next to each other in the history, at the same time', async () => {
+        // Arrange
+        const accounts = await Promise.all(neighborIds(10).map((ids, i) => expiredAccount({
+            ...ids, acceptedAt: i % 2 === 0 ? inMinutes(-60 * 24) : inMinutes(60 * 24),
+        })));
+        const network = fromNewNetwork();
+        const acceptances = holdCreatesUntil(TermsAcceptance, 10);
+
+        // Act
+        const answers = await Promise.all(accounts.map(({ person }) => signUp(person, network)));
+
+        // Assert
+        expect(acceptances.waiting()).toBe(10);
+        expect(answers.map((res) => res.status)).toEqual(Array(10).fill(201));
+        for (const { usuario } of accounts) {
+            await usuario.reload();
+            expect((await acceptancesOf(usuario.id)).map((row) => row.acceptedAt)).toEqual([usuario.termsAcceptedAt]);
         }
     });
 });
