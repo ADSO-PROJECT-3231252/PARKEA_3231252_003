@@ -48,8 +48,9 @@ export default function TermsText({ headingLevel = 2 }) {
                     Diseño e Innovación Tecnológica Industrial, con domicilio en Dosquebradas, Risaralda.
                 </p>
                 <p className={p}>
-                    Por ser un proyecto académico no tiene dirección ni teléfono propios: el único canal de atención es el correo{' '}
-                    {contact}, donde las solicitudes las atiende el equipo de desarrollo del proyecto.
+                    Por ser un proyecto académico no tiene dirección ni teléfono propios. Puedes escribirnos al correo {contact},
+                    donde el equipo de desarrollo del proyecto atiende las solicitudes, o enviarnos una PQRS desde tu cuenta si ya
+                    aceptaste estos términos.
                 </p>
             </Section>
 
@@ -120,9 +121,10 @@ export default function TermsText({ headingLevel = 2 }) {
             <Section title="Quién ve tus datos" level={level}>
                 <ul className={list}>
                     <Item name="El super administrador de PARKEA">
-                        ve los datos de todas las cuentas, las solicitudes de parqueadero con su NIT o RUT y su foto, las PQRS y el
-                        registro de los cambios que hacen los administradores, para atender las cuentas, los parqueaderos y las
-                        solicitudes. También puede ocultar una reseña.
+                        ve los datos de todas las cuentas, los últimos pagos en su panel (con la reserva, el parqueadero y el nombre de
+                        quien reservó), las solicitudes de parqueadero con su NIT o RUT y su foto, las PQRS y el registro de los
+                        cambios que hacen los administradores. Los usa para atender las cuentas, las reservas, los parqueaderos y las
+                        solicitudes, y también puede ocultar una reseña.
                     </Item>
                     <Item name="El administrador de un parqueadero">
                         ve, de cada reserva pagada para el día de hoy en su parqueadero, tu nombre corto (tu primer nombre y la inicial
@@ -164,7 +166,8 @@ export default function TermsText({ headingLevel = 2 }) {
                     <li>Acceder a tus datos de forma gratuita.</li>
                 </ul>
                 <p className={p}>
-                    Tu nombre y tu teléfono los puedes cambiar tú mismo en tu perfil. Para todo lo demás, escríbenos.
+                    Tu nombre y tu teléfono los puedes cambiar tú mismo en tu perfil. Para todo lo demás, escríbenos o envíanos una
+                    PQRS, como explicamos abajo.
                 </p>
             </Section>
 
@@ -189,8 +192,9 @@ export default function TermsText({ headingLevel = 2 }) {
                     </li>
                 </ul>
                 <p className={p}>
-                    Si tienes sesión en PARKEA, también puedes hacer tu consulta o tu reclamo con una PQRS: la atendemos igual y con
-                    los mismos plazos.
+                    Si ya aceptaste estos términos, también puedes hacer tu consulta o tu reclamo con una PQRS desde tu cuenta: la
+                    atendemos igual y con los mismos plazos. Si no quieres aceptarlos y quieres revocar tu autorización o que
+                    borremos tus datos, escríbenos a {contact}.
                 </p>
             </Section>
 

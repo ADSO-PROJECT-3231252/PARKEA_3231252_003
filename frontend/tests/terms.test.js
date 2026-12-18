@@ -310,6 +310,9 @@ describe('The page /terminos', () => {
         const zoneAdmin = within(who).getByText('El administrador de un parqueadero').closest('li');
         expect(zoneAdmin).toHaveTextContent('tu nombre corto (tu primer nombre y la inicial de tu apellido, como «Laura M.»), tu teléfono y la placa');
         expect(zoneAdmin).toHaveTextContent('No ve tu nombre completo, tu correo ni tu documento.');
+        expect(within(who).getByText('El super administrador de PARKEA').closest('li')).toHaveTextContent(
+            'los últimos pagos en su panel (con la reserva, el parqueadero y el nombre de quien reservó)',
+        );
         expect(within(who).getByText('Cualquier persona,').closest('li')).toHaveTextContent('sus reseñas visibles con el nombre corto');
         expect(screen.getByText(/Al aceptar estos términos te comprometes a no copiarlos/)).toHaveTextContent(
             'no compartirlos y no usarlos para publicidad ni para nada más',
@@ -334,8 +337,13 @@ describe('The page /terminos', () => {
         expect(screen.getByText(/Si pides que borremos tus datos/)).toHaveTextContent(
             'también tus solicitudes de parqueadero, tus reseñas y tus PQRS',
         );
+        // #488: a PQRS needs the current terms accepted, so revoking without
+        // accepting them is done by email
         expect(screen.getByText(/también puedes hacer tu consulta o tu reclamo con una PQRS/)).toHaveTextContent(
-            'la atendemos igual y con los mismos plazos',
+            'la atendemos igual y con los mismos plazos. Si no quieres aceptarlos y quieres revocar tu autorización o que borremos tus datos, escríbenos a ' + CONTACT_EMAIL,
+        );
+        expect(screen.getByText(/no tiene dirección ni teléfono propios/)).toHaveTextContent(
+            'Puedes escribirnos al correo ' + CONTACT_EMAIL + ', donde el equipo de desarrollo del proyecto atiende las solicitudes, o enviarnos una PQRS desde tu cuenta si ya aceptaste estos términos.',
         );
         expect(screen.getByText(/Si pides que borremos tus datos/)).toHaveTextContent(
             'y la prueba de las versiones de estos términos que aceptaste (artículo 17 de la Ley 1581)',
