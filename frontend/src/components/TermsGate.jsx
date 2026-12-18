@@ -19,6 +19,8 @@ export default function TermsGate() {
     const navigate = useNavigate();
     const heading = useRef(null);
     const [minor, setMinor] = useState(null);
+    // #488: the account had accepted another version before
+    const [updated, setUpdated] = useState(false);
     const [loadError, setLoadError] = useState(null);
     const [attempt, setAttempt] = useState(0);
     const [consent, setConsent] = useState({ acceptTerms: false, guardianConsent: false });
@@ -32,11 +34,16 @@ export default function TermsGate() {
     }, []);
 
     // An account with TI also declares the authorization of the legal
-    // representative; the document comes from the profile
+    // representative; the document comes from the profile, and so does the
+    // version it accepted before (#488)
     useEffect(() => {
         let active = true;
         getProfile()
-            .then(({ data }) => active && setMinor(data.user.documentType === 'TI'))
+            .then(({ data }) => {
+                if (!active) return;
+                setMinor(data.user.documentType === 'TI');
+                setUpdated(Boolean(data.user.termsVersion));
+            })
             .catch((err) => active && setLoadError(loadFailure(err)));
         return () => {
             active = false;
@@ -96,6 +103,7 @@ export default function TermsGate() {
             </h1>
             <p className="mb-6 text-body text-neutral-700">
                 Para usar PARKEA necesitamos que leas y aceptes los términos y la política de tratamiento de tus datos personales.
+                {updated && ' Los actualizamos desde la última vez que los aceptaste: lo nuevo está al final, en «Cambios en estos términos».'}
             </p>
 
             <TermsText />
