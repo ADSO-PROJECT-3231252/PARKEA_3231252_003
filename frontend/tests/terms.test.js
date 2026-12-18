@@ -349,6 +349,9 @@ describe('The page /terminos', () => {
             'y la prueba de las versiones de estos términos que aceptaste (artículo 17 de la Ley 1581)',
         );
         expect(within(screen.getByText('La versión 2.0 agrega:').nextElementSibling).getAllByRole('listitem')).toHaveLength(7);
+        expect(screen.getByText(/Tu nombre y tu teléfono los puedes cambiar/)).toHaveTextContent(
+            'Para todo lo demás, escríbenos o envíanos una PQRS, como explicamos abajo.',
+        );
     });
 });
 
