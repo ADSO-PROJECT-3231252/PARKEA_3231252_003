@@ -4,10 +4,12 @@ import { useAuth } from '../hooks/useAuth';
 import { sessionOf } from '../utils/sessionKind';
 import { APP_RELEASE } from '../utils/appVersion';
 
-// Thin separator between the footer items, only when they share a line.
+// #541: measure the space left for the items after the administrator notice.
+// The row needs about 50em, or 63em with extra spacing. Leave room for a
+// patch version and fallback fonts. The dot in the copyright stays with it.
 function Separator() {
     return (
-        <span className="hidden md:inline" aria-hidden="true">
+        <span className="hidden md:@min-[55em]:[html:not(.a11y-spacing)_&]:inline md:@min-[69em]:inline" aria-hidden="true">
             ·
         </span>
     );
@@ -28,7 +30,7 @@ export default function Footer() {
         <div className="border-t border-neutral-200 bg-white pb-16">
             <div className="mx-auto flex w-[92%] max-w-[1800px] flex-col items-center gap-3 px-4 max-[360px]:px-2 py-4 text-center text-caption text-neutral-600 sm:px-6 lg:flex-row lg:justify-between lg:text-left">
                 {/* On phones the items stack centered and the separators are hidden. */}
-                <p className="flex flex-col items-center gap-1 md:flex-row md:flex-wrap md:justify-center md:gap-x-2">
+                <p className="@container flex w-full flex-col items-center gap-1 md:flex-row md:flex-wrap md:justify-center md:gap-x-2 lg:flex-1 lg:justify-start">
                     {/* #508: the release of the site, on the line of the copyright also on
                         phones. The dot is only seen and "versión" only heard, so a screen
                         reader says "PARKEA © 2026 versión v0.5" and not "2026v0.5". */}
