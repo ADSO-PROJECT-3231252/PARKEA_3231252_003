@@ -33,16 +33,21 @@ import heroVisitorIllustration from '../assets/hero-visitor.webp';
 import heroUserIllustration from '../assets/hero-user.webp';
 import heroAdminIllustration from '../assets/hero-admin.webp';
 
-// #497: the image shares the row with the text, so the two cannot overlap.
-// Only the vertical margins let it use the padding above and below the row.
+// #497: the illustration gets its own column beside the text, as wide as the
+// image, so no text goes under it. The image is absolute in that column: it is
+// centered on the card and does not add its height, so the card keeps the
+// height of its text. It is centered with transform and not with translate,
+// because the slide-in and float animations change translate.
 function HeroIllustration({ src, width }) {
     return (
-        <DecorativeImage
-            src={src}
-            minWidth="64rem"
-            style={{ width }}
-            className="hidden mx-auto -my-8 h-auto max-w-[38%] shrink-0 lg:block motion-safe:animate-hero-illustration"
-        />
+        <div className="relative hidden shrink-0 self-stretch lg:block" style={{ width }}>
+            <DecorativeImage
+                src={src}
+                minWidth="64rem"
+                style={{ top: '50%', transform: 'translateY(-50%)' }}
+                className="absolute left-0 hidden h-auto w-full lg:block motion-safe:animate-hero-illustration"
+            />
+        </div>
     );
 }
 
@@ -276,7 +281,7 @@ function AuthenticatedHome({ user }) {
                         Ver zonas disponibles
                     </Link>
                 </div>
-                <HeroIllustration src={heroUserIllustration} width={315} />
+                <HeroIllustration src={heroUserIllustration} width={290} />
             </section>
 
             <section className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -297,9 +302,11 @@ function AuthenticatedHome({ user }) {
                     )}
                     {!cardLoading && !summary.failure && currentReservation && (
                         <div className="rounded-md bg-parkea-50 p-3">
-                            <div data-whole-words className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                            {/* #497: the status goes below a name that does not fit beside it, lined up
+                                with the name; the pin hangs in the padding of the row */}
+                            <div data-whole-words className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 pl-[18px]">
                                 {/* #309: a long name goes on to more lines; the pin stays on the first one */}
-                                <p className="flex min-w-0 items-start gap-1 text-label font-medium text-neutral-900">
+                                <p className="-ml-[18px] flex min-w-0 items-start gap-1 text-label font-medium text-neutral-900">
                                     <span className="flex h-[1lh] shrink-0 items-center">
                                         <MapPin className="h-3.5 w-3.5 text-parkea-600" aria-hidden="true" />
                                     </span>

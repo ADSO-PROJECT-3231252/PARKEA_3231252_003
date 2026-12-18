@@ -69,6 +69,8 @@ describe('Reservation card of the home (#306)', () => {
         expect(row).toContainElement(zone);
         expect(row).toHaveClass('flex', 'flex-wrap');
         expect(row).toHaveAttribute('data-whole-words');
+        expect(row).toHaveClass('pl-[18px]');
+        expect(zone.closest('p')).toHaveClass('-ml-[18px]');
     });
 
     test('with a stay running now and another one tomorrow, the card shows the one running', async () => {
@@ -364,7 +366,7 @@ describe('The motion of the three homes (#330)', () => {
         ['visitor', null],
         ['user', 'user'],
         ['admin', 'admin'],
-    ])('the %s home reserves space beside the text for the illustration (#497)', async (_, role) => {
+    ])('the %s home gives the illustration its own column beside the text (#497)', async (_, role) => {
         // Arrange
         signIn(role);
 
@@ -376,8 +378,12 @@ describe('The motion of the three homes (#330)', () => {
         const hero = screen.getByRole('heading', { level: 1 }).closest('section');
         const image = hero.querySelector('img');
         expect(hero).toHaveClass('flex', 'lg:flex-row');
-        expect(image).not.toHaveClass('absolute');
-        expect(image).toHaveClass('hidden', 'lg:block', 'max-w-[38%]');
+        const column = image.closest('picture').parentElement;
+        expect(column.parentElement).toBe(hero);
+        expect(column).toHaveClass('hidden', 'lg:block', 'shrink-0', 'self-stretch', 'relative');
+        expect(column.style.width).not.toBe('');
+        expect(image).toHaveClass('absolute', 'w-full', 'hidden', 'lg:block');
+        expect(image.style.transform).toBe('translateY(-50%)');
     });
 
     // The headings of the three cards of each home
