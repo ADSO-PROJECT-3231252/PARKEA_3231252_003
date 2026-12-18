@@ -5,6 +5,8 @@ import { CONTACT_EMAIL, TERMS_EFFECTIVE_DATE, TERMS_VERSION } from '../constants
 // Decreto 1074 de 2015). The page /terminos and the screen that asks an
 // account to accept them (TermsGate) show the same text. headingLevel lets
 // each one keep its own order of headings.
+// #488: version 2.0 adds the data of Sprint 5 and who sees each one. Every
+// sentence says what the code does: change them together.
 
 function Section({ title, level, children }) {
     const Heading = `h${level}`;
@@ -13,6 +15,14 @@ function Section({ title, level, children }) {
             <Heading className="text-subtitle text-neutral-900">{title}</Heading>
             {children}
         </section>
+    );
+}
+
+function Item({ name, children }) {
+    return (
+        <li>
+            <strong className="font-medium text-neutral-900">{name}</strong> {children}
+        </li>
     );
 }
 
@@ -45,25 +55,37 @@ export default function TermsText({ headingLevel = 2 }) {
 
             <Section title="Qué datos recogemos y para qué" level={level}>
                 <ul className={list}>
-                    <li>
-                        <strong className="font-medium text-neutral-900">Tu cuenta:</strong> nombre completo, correo, teléfono, tipo
-                        y número de documento y la contraseña, que se guarda transformada de una forma que no se puede revertir, así
-                        que nadie puede leerla, ni siquiera los administradores. Sirven para crear tu cuenta, iniciar sesión e
-                        identificarte en tus reservas.
-                    </li>
-                    <li>
-                        <strong className="font-medium text-neutral-900">Tus vehículos:</strong> placa, tipo, marca, modelo y color,
-                        para asignarte un cupo del tipo de tu vehículo.
-                    </li>
-                    <li>
-                        <strong className="font-medium text-neutral-900">Tus reservas y pagos:</strong> la zona, el cupo, las horas,
-                        el valor y el medio de pago. Los pagos son simulados: no se cobra dinero real y de una tarjeta solo se guardan
-                        sus últimos 4 dígitos.
-                    </li>
-                    <li>
-                        <strong className="font-medium text-neutral-900">Los correos de tu cuenta:</strong> usamos tu correo solo
-                        para confirmarlo y para recuperar tu contraseña.
-                    </li>
+                    <Item name="Tu cuenta:">
+                        nombre completo, correo, teléfono, tipo y número de documento y la contraseña, que se guarda transformada de
+                        una forma que no se puede revertir, así que nadie puede leerla, ni siquiera los administradores. Sirven para
+                        crear tu cuenta, iniciar sesión e identificarte en tus reservas.
+                    </Item>
+                    <Item name="Tus vehículos:">
+                        placa (las bicicletas no tienen), tipo, marca, modelo, color, una descripción para distinguirlo, que las
+                        bicicletas siempre llevan, y el serial del marco de una bicicleta, si lo escribes. Sirven para asignarte un
+                        cupo del tipo de tu vehículo, y la placa o el serial también para que el parqueadero te reciba.
+                    </Item>
+                    <Item name="Tus reservas y pagos:">
+                        la zona, el cupo, las horas, el valor y el medio de pago. Los pagos son simulados: no se cobra dinero real y de
+                        una tarjeta solo se guardan sus últimos 4 dígitos.
+                    </Item>
+                    <Item name="Tus reseñas:">
+                        la calificación y el comentario que publicas de una reserva terminada, y la respuesta del parqueadero. Sirven
+                        para que otras personas conozcan el parqueadero.
+                    </Item>
+                    <Item name="Tus PQRS:">
+                        el tipo, el asunto, el mensaje, el parqueadero si eliges uno, y nuestra respuesta. Sirven para atenderlas y
+                        responderte.
+                    </Item>
+                    <Item name="Tu solicitud de parqueadero:">
+                        el nombre, la dirección y la ubicación del parqueadero, la descripción, los tipos de vehículo con sus cupos y
+                        tarifas, el horario y, si los pones, su teléfono, el NIT o RUT y una foto. Sirven para revisar tu solicitud
+                        y, si la aprobamos, para crear la zona de tu parqueadero.
+                    </Item>
+                    <Item name="Los correos de PARKEA:">
+                        usamos tu correo para confirmarlo, para recuperar tu contraseña, para avisarte si tu solicitud de parqueadero
+                        fue aprobada o rechazada (con el motivo) y para enviarte la respuesta a tus PQRS.
+                    </Item>
                 </ul>
                 <p className={p}>
                     No vendemos tus datos ni los usamos para publicidad. Para funcionar, PARKEA usa proveedores que los procesan solo
@@ -91,8 +113,43 @@ export default function TermsText({ headingLevel = 2 }) {
                 <p className={p}>
                     Por eso tus datos se guardan y se procesan fuera de Colombia: en Chile, en Brasil, en Estados Unidos y en los
                     otros países donde Google tiene sus centros de datos. Al aceptar estos términos autorizas que se envíen a esos proveedores
-                    para lo que explica esta página, y no para otra cosa. Los administradores de PARKEA pueden ver tus datos para
-                    atender las zonas, las reservas y las cuentas.
+                    para lo que explica esta página, y no para otra cosa.
+                </p>
+            </Section>
+
+            <Section title="Quién ve tus datos" level={level}>
+                <ul className={list}>
+                    <Item name="El super administrador de PARKEA">
+                        ve los datos de todas las cuentas, las solicitudes de parqueadero con su NIT o RUT y su foto, las PQRS y el
+                        registro de los cambios que hacen los administradores, para atender las cuentas, los parqueaderos y las
+                        solicitudes. También puede ocultar una reseña.
+                    </Item>
+                    <Item name="El administrador de un parqueadero">
+                        ve, de cada reserva pagada para el día de hoy en su parqueadero, tu nombre corto (tu primer nombre y la inicial
+                        de tu apellido, como «Laura M.»), tu teléfono y la placa de tu vehículo o el serial del marco de tu bicicleta,
+                        para recibirte y llamarte por esa reserva. No ve tu nombre completo, tu correo ni tu documento.
+                    </Item>
+                    <Item name="Cualquier persona,">
+                        aunque no tenga cuenta, ve el nombre, la dirección, la ubicación, el horario, las tarifas, el teléfono y la
+                        foto de cada parqueadero, y sus reseñas visibles con el nombre corto de quien las escribió.
+                    </Item>
+                    <Item name="El equipo de desarrollo">
+                        del proyecto puede ver la base de datos para mantenerla y para atender lo que nos escribes a {contact}.
+                    </Item>
+                </ul>
+            </Section>
+
+            <Section title="Si administras un parqueadero" level={level}>
+                <p className={p}>
+                    Los datos de tus clientes son solo para recibirlos y para contactarlos por la reserva de ese día. Al aceptar estos
+                    términos te comprometes a no copiarlos, no compartirlos y no usarlos para publicidad ni para nada más.
+                </p>
+                <p className={p}>
+                    El teléfono y la foto del parqueadero son públicos. En una solicitud, el teléfono empieza con el de tu cuenta (o
+                    con el de la solicitud rechazada que reenvías) y puedes cambiarlo o dejarlo vacío; la foto no debe mostrar
+                    personas ni placas. Después los cambias o los
+                    quitas en «Mi parqueadero». El super administrador también puede cambiar o quitar el teléfono, y quitar la
+                    foto. Tus respuestas a las reseñas también son públicas.
                 </p>
             </Section>
 
@@ -131,6 +188,10 @@ export default function TermsText({ headingLevel = 2 }) {
                         respondemos en máximo 8 días hábiles más (artículo 15 de la Ley 1581).
                     </li>
                 </ul>
+                <p className={p}>
+                    Si tienes sesión en PARKEA, también puedes hacer tu consulta o tu reclamo con una PQRS: la atendemos igual y con
+                    los mismos plazos.
+                </p>
             </Section>
 
             <Section title="Menores de edad" level={level}>
@@ -139,7 +200,8 @@ export default function TermsText({ headingLevel = 2 }) {
                     PARKEA. Para crear su cuenta debe declarar que su madre, padre o representante legal escuchó su opinión y
                     autorizó el tratamiento de sus datos, como piden el artículo 7 de la Ley 1581 y el artículo 12 del Decreto 1377 de
                     2013, que también exigen tratarlos respetando su interés superior y sus derechos fundamentales. Guardamos la fecha
-                    de esa declaración, y su representante puede ejercer los mismos derechos escribiendo a {contact}.
+                    de esa declaración con cada versión de estos términos que acepta, y su representante puede ejercer los mismos
+                    derechos escribiendo a {contact}.
                 </p>
                 <p className={p}>
                     Responder las preguntas sobre los datos de un menor es voluntario (artículo 12 de la Ley 1581): nadie está obligado
@@ -157,17 +219,51 @@ export default function TermsText({ headingLevel = 2 }) {
 
             <Section title="Cuánto tiempo guardamos tus datos" level={level}>
                 <p className={p}>
-                    Mientras tu cuenta exista y el proyecto académico esté en funcionamiento. Si pides que borremos tus datos, la
-                    cuenta se desactiva y tus datos se borran, salvo el registro de tus reservas y pagos que las zonas necesitan
-                    para su historial, del que quitamos tu nombre, tu correo, tu teléfono y tu documento.
+                    Mientras tu cuenta exista y el proyecto académico esté en funcionamiento, con estas diferencias:
+                </p>
+                <ul className={list}>
+                    <li>
+                        Cada versión de estos términos que aceptas, con su fecha y, si tienes tarjeta de identidad, la de la
+                        declaración de tu representante, la guardamos mientras tu cuenta exista, como prueba de tu autorización
+                        (artículo 17 de la Ley 1581).
+                    </li>
+                    <li>
+                        La foto de una solicitud de parqueadero se borra si la rechazamos, y si la aprobamos pasa a ser la foto del
+                        parqueadero.
+                    </li>
+                    <li>
+                        El teléfono y la foto de un parqueadero quedan mientras el parqueadero exista o hasta que su administrador los
+                        cambie o los quite. Si dejas de administrarlo, se quedan con el parqueadero, y puedes escribirnos para que los
+                        cambiemos.
+                    </li>
+                    <li>
+                        Una reseña queda mientras el parqueadero exista. En PARKEA no se edita ni se borra, pero puedes escribirnos
+                        para que borremos la tuya. Una reseña que ocultamos deja de verse, pero se guarda.
+                    </li>
+                </ul>
+                <p className={p}>
+                    Si pides que borremos tus datos, la cuenta se desactiva y tus datos se borran, también tus solicitudes de
+                    parqueadero, tus reseñas y tus PQRS, salvo el registro de tus reservas y pagos que las zonas necesitan para su
+                    historial, del que quitamos tu nombre, tu correo, tu teléfono y tu documento, y la prueba de las versiones de
+                    estos términos que aceptaste (artículo 17 de la Ley 1581).
                 </p>
             </Section>
 
             <Section title="Cambios en estos términos" level={level}>
                 <p className={p}>
                     Si cambiamos estos términos, publicamos una nueva versión en esta página y te la mostramos la próxima vez que
-                    inicies sesión, para que la aceptes antes de seguir usando PARKEA.
+                    uses PARKEA, para que la aceptes antes de seguir.
                 </p>
+                <p className={p}>La versión 2.0 agrega:</p>
+                <ul className={list}>
+                    <li>Los administradores de parqueadero, separados del super administrador, y los datos de sus clientes que ven.</li>
+                    <li>Las solicitudes de parqueadero, con su NIT o RUT y su foto, y los correos que avisan cómo terminó cada una.</li>
+                    <li>El teléfono y la foto públicos de los parqueaderos.</li>
+                    <li>Las reseñas, públicas con tu nombre corto.</li>
+                    <li>Las PQRS, también para tus consultas y reclamos sobre tus datos, y el correo con su respuesta.</li>
+                    <li>La descripción de los vehículos y el serial del marco de las bicicletas.</li>
+                    <li>Que guardamos cada versión de estos términos que aceptas.</li>
+                </ul>
             </Section>
         </div>
     );
