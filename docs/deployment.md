@@ -302,7 +302,7 @@ The primary administrator uses `admin@parkeaweb.me`, so its password recovery em
 
 ### Personal data requests
 
-`contacto@parkeaweb.me` is the only channel of the terms and the personal data policy (`/terminos`, #376): there people ask what data PARKEA has, correct it, ask to delete it or revoke the authorization. Since December 2, 2026, Namecheap forwards it to the same team inbox as `admin@parkeaweb.me` (step 2 of Administrator email). The development team answers from that inbox. Since version 2.0 of the terms (#488), a person with a session can also send these requests as a PQRS (#492): they are handled the same way, with the same deadlines counted from the day the PQRS arrived, and the super admin answers them in "PQRS".
+`contacto@parkeaweb.me` is the main channel of the terms and the personal data policy (`/terminos`, #376): there people ask what data PARKEA has, correct it, ask to delete it or revoke the authorization. Since December 2, 2026, Namecheap forwards it to the same team inbox as `admin@parkeaweb.me` (step 2 of Administrator email). The development team answers from that inbox. Since version 2.0 of the terms (#488), a person with a session who already accepted the current terms can also send these requests as a PQRS (#492): they are handled the same way, with the same deadlines counted from the day the PQRS arrived, and the super admin answers them in "PQRS". An account that has not accepted the current version gets 403 `TERMS_NOT_ACCEPTED` on PQRS too, so to revoke the authorization without accepting it, the person writes to the email, as `/terminos` says.
 
 Deadlines, in business days from the day the email arrives (Ley 1581 de 2012, articles 14 and 15):
 
