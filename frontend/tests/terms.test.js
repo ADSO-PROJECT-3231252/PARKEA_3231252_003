@@ -438,6 +438,27 @@ describe('An account without the current terms sees them before anything else', 
         expect(screen.queryByRole('link', { name: /Leer los términos/ })).toBeNull();
     });
 
+    // #488: the version it accepted before comes with the profile
+    test.each([
+        ['an account that accepted another version is told the terms changed', '1.0', true],
+        ['an account that never accepted them is not told that', null, false],
+    ])('%s', async (_, termsVersion, told) => {
+        // Arrange
+        getProfile.mockResolvedValue({ data: { user: { documentType: 'CC', termsVersion } } });
+
+        // Act
+        renderAt('/vehicles', { ...USER, termsAccepted: false });
+
+        // Assert
+        await screen.findByRole('checkbox', { name: ADULT_TEXT });
+        const intro = screen.getByText(/Para usar PARKEA necesitamos que leas y aceptes/);
+        if (told) {
+            expect(intro).toHaveTextContent('Los actualizamos desde la última vez que los aceptaste: lo nuevo está al final, en «Cambios en estos términos».');
+        } else {
+            expect(intro).not.toHaveTextContent('Los actualizamos');
+        }
+    });
+
     test('accepting sends the version and opens the page that was asked for', async () => {
         // Arrange
         const user = userEvent.setup({ delay: null });
