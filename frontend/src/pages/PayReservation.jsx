@@ -163,7 +163,7 @@ function ProcessingOverlay({ amount }) {
 
     return (
         <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
-            <div className="absolute inset-0 bg-neutral-900/50" aria-hidden="true" />
+            <div className="motion-safe:animate-fade-in absolute inset-0 bg-neutral-900/50" aria-hidden="true" />
             <div
                 ref={boxRef}
                 tabIndex={-1}
@@ -171,7 +171,7 @@ function ProcessingOverlay({ amount }) {
                 aria-modal="true"
                 aria-labelledby="processing-title"
                 aria-describedby="processing-message"
-                className="relative flex w-full max-w-sm flex-col items-center rounded-lg bg-white p-8 text-center shadow-lg focus:outline-none"
+                className="motion-safe:animate-dialog-in relative flex w-full max-w-sm flex-col items-center rounded-lg bg-white p-8 text-center shadow-lg focus:outline-none"
             >
                 <Loader2 className="h-10 w-10 animate-spin text-parkea-600 motion-reduce:animate-none" aria-hidden="true" />
                 <h2 id="processing-title" className="mt-4 text-title font-display uppercase text-neutral-900">

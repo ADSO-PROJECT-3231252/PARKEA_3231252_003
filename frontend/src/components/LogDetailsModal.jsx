@@ -56,13 +56,13 @@ export default function LogDetailsModal({ log, onClose }) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-            <div className="absolute inset-0 bg-neutral-900/50" aria-hidden="true" onClick={onClose} />
+            <div className="motion-safe:animate-fade-in absolute inset-0 bg-neutral-900/50" aria-hidden="true" onClick={onClose} />
             <div
                 ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="log-dialog-title"
-                className="relative w-full max-w-sm rounded-lg bg-white p-6 shadow-lg"
+                className="motion-safe:animate-dialog-in relative w-full max-w-sm rounded-lg bg-white p-6 shadow-lg"
             >
                 <div className="flex items-start justify-between gap-3">
                     <h2 id="log-dialog-title" className="text-title font-display uppercase text-neutral-900">

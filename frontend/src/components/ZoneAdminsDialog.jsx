@@ -185,13 +185,13 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6">
-            <div className="absolute inset-0 bg-neutral-900/50" aria-hidden="true" onClick={close} />
+            <div className="motion-safe:animate-fade-in absolute inset-0 bg-neutral-900/50" aria-hidden="true" onClick={close} />
             <div
                 ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="zone-admins-dialog-title"
-                className="relative flex max-h-full w-full max-w-2xl flex-col overflow-y-auto rounded-lg bg-white p-6 shadow-lg wrap-anywhere"
+                className="motion-safe:animate-dialog-in relative flex max-h-full w-full max-w-2xl flex-col overflow-y-auto rounded-lg bg-white p-6 shadow-lg wrap-anywhere"
             >
                 <div className="flex items-start justify-between gap-3">
                     <h2 id="zone-admins-dialog-title" ref={titleRef} tabIndex={-1} className="text-title font-display uppercase text-neutral-900 focus:outline-none">
