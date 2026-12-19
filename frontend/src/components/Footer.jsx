@@ -7,12 +7,12 @@ import { APP_RELEASE } from '../utils/appVersion';
 // #541: the dots appear only when the whole row fits on one line, in the space
 // left after the administrator notice. The limits are in ch, which follows the
 // font in use: the row needs about 86ch with Barlow (109ch with extra spacing)
-// and up to 92ch (117ch) with fallback fonts such as Arial or Calibri. 97ch and
-// 122ch leave room for a release such as v0.10.12. The dot in the copyright
-// stays with it.
+// and up to 92ch (117ch) with fallback fonts such as Arial or Calibri. 99ch and
+// 124ch leave room for a release such as v0.10.12, also where a font is drawn a
+// little wider. The dot in the copyright stays with it.
 function Separator() {
     return (
-        <span className="hidden md:@min-[97ch]:[html:not(.a11y-spacing)_&]:inline md:@min-[122ch]:inline" aria-hidden="true">
+        <span className="hidden md:@min-[99ch]:[html:not(.a11y-spacing)_&]:inline md:@min-[124ch]:inline" aria-hidden="true">
             ·
         </span>
     );

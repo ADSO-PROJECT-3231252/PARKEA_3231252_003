@@ -109,7 +109,7 @@ describe('Footer separators (#541)', () => {
             expect(dots).toHaveLength(3);
             for (const dot of dots) {
                 expect(dot).toHaveAttribute('aria-hidden', 'true');
-                expect(dot).toHaveClass('hidden', 'md:@min-[97ch]:[html:not(.a11y-spacing)_&]:inline', 'md:@min-[122ch]:inline');
+                expect(dot).toHaveClass('hidden', 'md:@min-[99ch]:[html:not(.a11y-spacing)_&]:inline', 'md:@min-[124ch]:inline');
             }
             expect(textWithout(row, '[aria-hidden="true"]')).not.toContain('·');
             expect(textWithout(copyright, '[aria-hidden="true"]')).toBe(`PARKEA © ${year} versión ${RELEASE}`);
