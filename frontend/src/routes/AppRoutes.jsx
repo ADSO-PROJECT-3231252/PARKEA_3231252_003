@@ -65,6 +65,8 @@ const MyParking = lazyPage(() => import('../pages/MyParking'));
 const MyParkingZone = lazyPage(() => import('../pages/MyParkingZone'));
 const ParkingRequest = lazyPage(() => import('../pages/ParkingRequest'));
 const Pqrs = lazyPage(() => import('../pages/Pqrs'));
+// HU-38 (#494)
+const ZoneInvitations = lazyPage(() => import('../pages/ZoneInvitations'));
 const AdminPqrs = lazyPage(() => import('../pages/AdminPqrs'));
 const AdminParkingRequests = lazyPage(() => import('../pages/AdminParkingRequests'));
 
@@ -120,6 +122,8 @@ export default function AppRoutes() {
                     {/* HU-33: a user (or a zone administrator in a user session) asks to register a parking lot */}
                     <Route path="/parking-request" element={<ProtectedRoute view="user"><ParkingRequest /></ProtectedRoute>} />
                     <Route path="/pqrs" element={<ProtectedRoute view="user"><Pqrs /></ProtectedRoute>} />
+                    {/* HU-38 (#494): the invitations to administer a zone, with a user session */}
+                    <Route path="/zone-invitations" element={<ProtectedRoute view="user"><ZoneInvitations /></ProtectedRoute>} />
 
                     <Route path="/admin/dashboard" element={<ProtectedRoute view="admin"><Home /></ProtectedRoute>} />
                     <Route path="/admin/panel" element={<ProtectedRoute view="admin"><AdminPanel /></ProtectedRoute>} />
