@@ -24,6 +24,11 @@ export const ACTION_LABELS = {
     zone_admin_removed: 'Administrador de zona quitado',
     zone_photo_removed: 'Foto de zona eliminada',
     review_hidden: 'Reseña ocultada',
+    // HU-38 (#494)
+    zone_admin_invited: 'Invitación enviada',
+    zone_admin_invitation_accepted: 'Invitación aceptada',
+    zone_admin_invitation_rejected: 'Invitación rechazada',
+    zone_admin_invitation_approved: 'Invitación aprobada',
 };
 
 // #485: the zone of a line. A rejected request created no zone, so its name
@@ -60,6 +65,18 @@ export function describeLog(log) {
             return startWithCapital(`${adminName} eliminó la foto de ${ofZone}.`);
         case 'review_hidden':
             return startWithCapital(`${adminName} ocultó una reseña de ${ofZone}.`);
+        // HU-38 (#494): in the answers of the invited account, `admin` is
+        // that account
+        case 'zone_admin_invited':
+            return startWithCapital(`${adminName} invitó a ${user} a administrar ${ofZone}.`);
+        case 'zone_admin_invitation_accepted':
+            return startWithCapital(`${user} aceptó la invitación para administrar ${ofZone}.`);
+        case 'zone_admin_invitation_rejected':
+            return log.adminId && log.adminId === log.targetUserId
+                ? startWithCapital(`${user} rechazó la invitación para administrar ${ofZone}.`)
+                : startWithCapital(`${adminName} rechazó que ${user} administre ${ofZone}.`);
+        case 'zone_admin_invitation_approved':
+            return startWithCapital(`${adminName} aprobó que ${user} administre ${ofZone}.`);
         default:
             break;
     }

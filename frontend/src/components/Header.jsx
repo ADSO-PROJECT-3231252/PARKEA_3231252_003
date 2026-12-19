@@ -19,6 +19,7 @@ import {
     ClipboardList,
     MessageSquare,
     Inbox,
+    MailPlus,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { getInitials } from '../utils/format';
@@ -285,6 +286,17 @@ export default function Header() {
                                             >
                                                 <ClipboardList className="h-4 w-4 shrink-0" aria-hidden="true" />
                                                 Registrar mi parqueadero
+                                            </NavLink>
+                                        )}
+                                        {/* HU-38 (#494): the invitations to administer a zone */}
+                                        {view === 'user' && (
+                                            <NavLink
+                                                to="/zone-invitations"
+                                                onClick={() => setMenuOpen(false)}
+                                                className={`flex items-center gap-2 px-4 py-2 text-label text-neutral-900 hover:bg-neutral-50 ${FOCUS_RING}`}
+                                            >
+                                                <MailPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                                Mis invitaciones
                                             </NavLink>
                                         )}
                                         {view === 'user' && (

@@ -11,6 +11,7 @@ import {
     ChevronLeft,
     ChevronRight,
     RefreshCw,
+    Users,
 } from 'lucide-react';
 import { getAllZones, toggleZone } from '../services/zoneService';
 import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
@@ -20,6 +21,7 @@ import { getZoneAvailability, getZoneToggleDialog, getZoneToggleSuccess } from '
 import { getPageWindow } from '../utils/adminUsersHelpers';
 import { vehicleTypeLabel } from '../utils/vehicleTypes';
 import ConfirmDialog from '../components/ConfirmDialog';
+import ZoneAdminsDialog from '../components/ZoneAdminsDialog';
 import ZoneStatusBadge from '../components/ZoneStatusBadge';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
 
@@ -94,9 +96,19 @@ function ZoneTypes({ zone, inTable = false }) {
 // AC-05: edit opens the edit form (HU-21). AC-06: activate or deactivate.
 // #503: `checking` while the reservations of the zone are read again, before
 // its dialog opens
-function ZoneActions({ zone, onToggle, checking = false }) {
+function ZoneActions({ zone, onToggle, onAdmins, checking = false }) {
     return (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+            {/* HU-38 (#494): who administers it, invite and remove */}
+            <button
+                type="button"
+                onClick={() => onAdmins(zone)}
+                aria-label={`Administradores de ${zone.name}`}
+                className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-parkea-600 bg-white px-2.5 py-1 text-caption text-parkea-600 transition-colors hover:bg-parkea-50"
+            >
+                <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                Administradores
+            </button>
             <Link
                 to={`/admin/zones/${zone.id}/edit`}
                 aria-label={`Editar ${zone.name}`}
@@ -146,6 +158,8 @@ export default function AdminZones() {
     const location = useLocation();
     const navigate = useNavigate();
     const [zones, setZones] = useState([]);
+    // HU-38 (#494): the zone whose "Administradores" is open
+    const [adminsZone, setAdminsZone] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
 
@@ -498,7 +512,7 @@ export default function AdminZones() {
                                                 <ZoneStatusBadge isActive={zone.isActive} />
                                             </td>
                                             <td className="px-4 py-3">
-                                                <ZoneActions zone={zone} onToggle={openToggle} checking={checkingId === zone.id} />
+                                                <ZoneActions zone={zone} onToggle={openToggle} onAdmins={setAdminsZone} checking={checkingId === zone.id} />
                                             </td>
                                         </tr>
                                     ))}
@@ -536,7 +550,7 @@ export default function AdminZones() {
                                             </dd>
                                         </div>
                                     </dl>
-                                    <ZoneActions zone={zone} onToggle={openToggle} checking={checkingId === zone.id} />
+                                    <ZoneActions zone={zone} onToggle={openToggle} onAdmins={setAdminsZone} checking={checkingId === zone.id} />
                                 </li>
                             ))}
                         </ul>
@@ -592,6 +606,9 @@ export default function AdminZones() {
                     </>
                 )}
             </div>
+
+            {/* A new one for each zone, so nothing of the last zone stays */}
+            {adminsZone && <ZoneAdminsDialog key={adminsZone.id} zone={adminsZone} onClose={() => setAdminsZone(null)} />}
 
             <ConfirmDialog
                 open={Boolean(pendingZone)}

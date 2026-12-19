@@ -14,6 +14,8 @@ jest.mock('../src/services/zoneService', () => ({
     uploadZonePhoto: jest.fn(),
     removeZonePhoto: jest.fn(),
 }));
+// HU-38 (#494): the section "Administradores" has its own tests
+jest.mock('../src/services/zoneInvitationService', () => ({ getZoneAdminsForPanel: jest.fn(() => new Promise(() => {})), inviteFromPanel: jest.fn() }));
 jest.mock('../src/services/myParkingService', () => ({
     getParkingSummary: jest.fn(),
     getTodaysReservations: jest.fn(),
