@@ -92,6 +92,23 @@ test('between 1024 and 1087 px, 150 % with more spacing still shows the menu of 
     expect(rule(`${both} [data-header-mobile-nav]`, narrowDesktop)).toEqual({ display: 'block' });
 });
 
+test('the super admin uses the mobile menu while Barlow loads between 1024 and 1087 px (#506)', () => {
+    // Arrange
+    const narrowDesktop = '(64rem <= width < 68rem)';
+    const admin = 'html:not(.header-font-ready) [data-admin-header]';
+
+    // Act
+    const media = css.nodes.filter((node) =>
+        node.type === 'atrule' && node.params === narrowDesktop,
+    );
+
+    // Assert
+    expect(media).toHaveLength(1);
+    expect(rule(`${admin} [data-header-nav]`, narrowDesktop)).toEqual({ display: 'none' });
+    expect(rule(`${admin} [data-header-menu-button]`, narrowDesktop)).toEqual({ display: 'flex' });
+    expect(rule(`${admin} [data-header-mobile-nav]`, narrowDesktop)).toEqual({ display: 'block' });
+});
+
 // HU-37 #493: the six links belong only to the super admin.
 test.each([
     ['(48rem <= width < 64rem)', '[data-admin-header]', 6],
