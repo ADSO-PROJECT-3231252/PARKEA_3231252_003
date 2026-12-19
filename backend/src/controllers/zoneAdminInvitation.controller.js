@@ -16,11 +16,11 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const OPEN = ['Pending', 'Accepted'];
 const ZONE_NOT_FOUND = { code: ErrorCodes.ZONE_NOT_FOUND, message: 'Zone not found' };
 
-// AC-01: the same answer whether the email has an account or not, and whether
-// that account can be invited or not
 const NOT_FOUND = { code: ErrorCodes.ZONE_INVITATION_NOT_FOUND, message: 'Invitation not found' };
 const EXPIRED = { code: ErrorCodes.ZONE_INVITATION_EXPIRED, message: 'This invitation has expired' };
 
+// AC-01: the same answer whether the email has an account or not, and whether
+// that account can be invited or not
 const SAME_ANSWER = { message: 'If the email belongs to an account that can administer this zone, it gets an invitation' };
 
 // A Pending invitation past its date counts as Expired. The row says so only
@@ -240,15 +240,16 @@ function answer(accept) {
     return async (req, res, next) => {
         const userId = req.usuario.id;
         try {
-            // Out of the transaction, to know whose accounts to lock (they
-            // never change)
-            const known = await ZoneAdminInvitation.findByPk(req.params.id, { attributes: ['id', 'invitedUserId', 'invitedBy'] });
+            // Out of the transaction, to know whose accounts to lock. The
+            // invited account never changes; invited_by can only become NULL
+            // (its account deleted), and then nothing points to it.
+            const known = await ZoneAdminInvitation.findByPk(req.params.id, { attributes: ['id', 'invitedUserId', 'invitedBy', 'requiresApproval'] });
             if (!known || known.invitedUserId !== userId) return res.status(404).json(NOT_FOUND);
 
             const reply = await sequelize.transaction(async (transaction) => {
                 // Accepting an invitation of the super admin adds the account
                 // with that super admin in added_by, so both are locked
-                const accounts = await lockAccounts([userId, accept ? known.invitedBy : null], transaction);
+                const accounts = await lockAccounts([userId, accept && !known.requiresApproval ? known.invitedBy : null], transaction);
                 const roles = await roleIds(transaction);
                 // #348, but with the roles of this route: accepting an
                 // invitation of the super admin makes a user a zone
@@ -413,7 +414,7 @@ function review(approve) {
     };
 }
 
-// The administrators of a zone, oldest first, and its open invitations
+// The administrators of a zone, oldest first
 async function administratorsOf(zoneId, transaction) {
     return ZoneAdmin.findAll({
         where: { zoneId },

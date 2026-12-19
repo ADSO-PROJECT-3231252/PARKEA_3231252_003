@@ -1288,3 +1288,102 @@ describe('What the first mutation pass of #494 found untested', () => {
         expect([removed.status, accepted.status]).toEqual([200, 200]);
     });
 });
+
+describe('What the review with fresh eyes of #494 found untested', () => {
+    test('"Mis invitaciones" comes newest first', async () => {
+        // Arrange: three invitations, each one day older than the next
+        const zones = await Promise.all([createZone(3), createZone(3), createZone(3)]);
+        const admin = await createAdmin();
+        const invitee = await createInvitee();
+        const rows = [];
+        for (const [i, zona] of zones.entries()) {
+            const invitation = await invited({ zona, by: admin, invitee });
+            await ageBy(invitation, 3 - i);
+            rows.push(invitation);
+        }
+
+        // Act
+        const res = await request(app).get('/api/zone-invitations').set(bearer(invitee.token));
+
+        // Assert
+        expect(res.body.invitations.map((row) => row.id)).toEqual([rows[2].id, rows[1].id, rows[0].id]);
+    });
+
+    test('at the very second of its date it has expired', async () => {
+        // Arrange: the clock of the API stops half a second after the date
+        const zona = await createZone(3);
+        const admin = await createAdmin();
+        const invitee = await createInvitee();
+        const invitation = await invited({ zona, by: admin, invitee });
+        const second = Math.floor(Date.now() / 1000) * 1000 + 60000;
+        await invitation.update({ createdAt: new Date(second - 7 * DAY_MS), expiresAt: new Date(second) });
+        jest.spyOn(Date, 'now').mockReturnValue(second + 500);
+
+        // Act
+        const res = await answer(invitee.token, invitation.id, 'accept');
+
+        // Assert
+        expect([res.status, res.body.code]).toEqual([409, 'ZONE_INVITATION_EXPIRED']);
+    });
+
+    test('rejecting one past its date also saves it as Expired', async () => {
+        // Arrange
+        const zona = await createZone(3);
+        const owner = await createZoneAdmin([zona]);
+        const invitee = await createInvitee();
+        const invitation = await invited({ zona, by: owner, invitee });
+        await ageBy(invitation, 8);
+
+        // Act
+        const res = await answer(invitee.token, invitation.id, 'reject');
+
+        // Assert
+        expect([res.status, res.body.code]).toEqual([409, 'ZONE_INVITATION_EXPIRED']);
+        await invitation.reload();
+        expect([invitation.status, invitation.respondedAt]).toEqual(['Expired', null]);
+        expect((await logsOf(zona.id)).map((log) => log.action)).toEqual(['zone_admin_invited']);
+    });
+
+    test('six expired invitations of one zone replaced at the same moment, held until all reach their insert, give six new ones', async () => {
+        // Arrange
+        const zona = await createZone(3);
+        const owner = await createZoneAdmin([zona]);
+        const invitees = await Promise.all(Array.from({ length: 6 }, () => createInvitee()));
+        for (const invitee of invitees) {
+            await ageBy(await invited({ zona, by: owner, invitee }), 8);
+        }
+        const hold = holdCreatesUntil(ZoneAdminInvitation, 6);
+
+        // Act
+        const answers = await Promise.all(invitees.map((invitee) => inviteAsZoneAdmin(owner.token, zona.id, invitee.usuario.email)));
+        await waitForInvitations();
+
+        // Assert
+        expect(answers.map((res) => res.status)).toEqual(Array(6).fill(202));
+        expect(hold.waiting()).toBe(6);
+        const rows = await invitationsOf({ zoneId: zona.id });
+        expect(rows.filter((row) => row.status === 'Pending')).toHaveLength(6);
+        expect(rows.filter((row) => row.status === 'Expired')).toHaveLength(6);
+    });
+
+    test('accepting the invitation of a zone administrator does not lock that administrator', async () => {
+        // Arrange
+        const zona = await createZone(3);
+        const owner = await createZoneAdmin([zona]);
+        const invitee = await createInvitee();
+        const invitation = await invited({ zona, by: owner, invitee });
+        const findByPk = Usuario.findByPk.bind(Usuario);
+        const locked = [];
+        jest.spyOn(Usuario, 'findByPk').mockImplementation(async (...args) => {
+            if (args[1]?.lock) locked.push(args[0]);
+            return findByPk(...args);
+        });
+
+        // Act
+        const res = await answer(invitee.token, invitation.id, 'accept');
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(locked).toEqual([invitee.usuario.id]);
+    });
+});

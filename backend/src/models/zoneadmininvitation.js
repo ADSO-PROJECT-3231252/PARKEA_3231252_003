@@ -41,9 +41,9 @@ module.exports = (sequelize, DataTypes) => {
             allowNull: false,
             field: 'requires_approval',
         },
-        // A Pending invitation past expiresAt counts as Expired (see
-        // services/zoneAdminInvitations.js); the row says so only after
-        // someone tries to answer it
+        // A Pending invitation past expiresAt counts as Expired (isExpired in
+        // controllers/zoneAdminInvitation.controller.js); the row says so only
+        // after someone tries to answer it, or invites that account again
         status: {
             type: DataTypes.ENUM('Pending', 'Accepted', 'Rejected', 'Expired', 'Approved'),
             allowNull: false,
