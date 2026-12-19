@@ -172,7 +172,7 @@ describe('"Unirse a una zona"', () => {
         // Act
         await events.click(screen.getByRole('button', { name: 'Rechazar que Andrés Pérez administre Plaza Central' }));
         const dialog = screen.getByRole('alertdialog');
-        expect(within(dialog).getByText('Vas a rechazar que Andrés Pérez administre la zona Plaza Central. La invitación queda rechazada; la zona puede invitarlo de nuevo.')).toBeInTheDocument();
+        expect(within(dialog).getByText('Vas a rechazar que Andrés Pérez administre la zona Plaza Central. La invitación queda rechazada; la zona puede volver a invitar a esta persona.')).toBeInTheDocument();
         expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument();
         await events.click(within(dialog).getByRole('button', { name: 'Rechazar solicitud' }));
 

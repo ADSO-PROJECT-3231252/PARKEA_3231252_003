@@ -203,7 +203,7 @@ export default function JoinZoneRequests({ headingRef }) {
         }
         : {
             title: 'Rechazar solicitud',
-            message: `Vas a rechazar que ${answering.invitation.invitedUser.fullName} administre la zona ${answering.invitation.zone.name}. La invitación queda rechazada; la zona puede invitarlo de nuevo.`,
+            message: `Vas a rechazar que ${answering.invitation.invitedUser.fullName} administre la zona ${answering.invitation.zone.name}. La invitación queda rechazada; la zona puede volver a invitar a esta persona.`,
             confirmLabel: 'Rechazar solicitud',
             variant: 'danger',
         });
