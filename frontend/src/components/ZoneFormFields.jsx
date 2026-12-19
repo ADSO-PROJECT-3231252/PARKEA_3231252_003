@@ -288,7 +288,7 @@ export default function ZoneFormFields({
 
             <div className="grid grid-cols-1 lg:grid-cols-2">
                 {/* HU-20 AC-01: zone details */}
-                <div className="space-y-5 p-5 sm:p-8">
+                <div data-zone-options className="space-y-5 p-5 sm:p-8">
                     {forZoneAdmin ? (
                         <LockedPlaceFields zoneForm={zoneForm} />
                     ) : (

@@ -225,6 +225,23 @@ test('the stronger focus is a thick dark outline with a white edge', () => {
     });
 });
 
+test('larger text or more spacing gives the zone options and days room below 30rem (#532)', () => {
+    // Arrange
+    const narrow = '(width < 30rem)';
+
+    // Assert
+    expect(rule(`${BIGGER} [data-zone-options]`, narrow)).toEqual({ 'padding-inline': '0.5rem' });
+    expect(rule(`${BIGGER} [data-zone-day]`, narrow)).toEqual({ 'flex-wrap': 'wrap' });
+});
+
+test('larger text or more spacing lets both groups of zone edit actions wrap in landscape (#532)', () => {
+    // Arrange
+    const actions = ':is([data-zone-edit-actions], [data-zone-edit-actions] > div)';
+
+    // Assert
+    expect(rule(`${BIGGER} ${actions}`, '(40rem <= width < 64rem)')).toEqual({ 'flex-wrap': 'wrap' });
+});
+
 test('no rule of the panel is inside a cascade layer', () => {
     const layered = [];
     css.walkRules((node) => {
