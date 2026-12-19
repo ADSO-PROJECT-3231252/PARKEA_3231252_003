@@ -4,12 +4,14 @@ import { useAuth } from '../hooks/useAuth';
 import { sessionOf } from '../utils/sessionKind';
 import { APP_RELEASE } from '../utils/appVersion';
 
-// #541: measure the space left for the items after the administrator notice.
-// The row needs about 50em, or 63em with extra spacing. Leave room for a
-// patch version and fallback fonts. The dot in the copyright stays with it.
+// #541: the dots appear only when the whole row fits on one line, in the space
+// left after the administrator notice. In ch the row needs almost the same with
+// Barlow and with a fallback font (about 88ch, or 108ch with extra spacing),
+// which em does not; the limits leave room for a release such as v0.10.12.
+// The dot in the copyright stays with it.
 function Separator() {
     return (
-        <span className="hidden md:@min-[55em]:[html:not(.a11y-spacing)_&]:inline md:@min-[69em]:inline" aria-hidden="true">
+        <span className="hidden md:@min-[92ch]:[html:not(.a11y-spacing)_&]:inline md:@min-[114ch]:inline" aria-hidden="true">
             ·
         </span>
     );
