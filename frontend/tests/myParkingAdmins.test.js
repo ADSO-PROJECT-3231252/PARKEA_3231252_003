@@ -129,7 +129,8 @@ describe('Inviting', () => {
         await events.click(screen.getByRole('button', { name: 'Invitar' }));
 
         // Assert
-        expect(await screen.findByText('No puedes invitarte a ti mismo.')).toBeInTheDocument();
+        expect(await screen.findByText('No puedes invitarte a ti mismo.')).toHaveAttribute('id', 'zone-invite-error');
+        expect(field()).toHaveAttribute('aria-invalid', 'true');
         expect(field()).toHaveValue('laura@correo.co');
         expect(field()).toHaveFocus();
     });
