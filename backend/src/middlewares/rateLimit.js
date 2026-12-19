@@ -154,6 +154,13 @@ const zonePhotoLimiter = rateLimit({ ...common, keyGenerator: userKey, windowMs:
 // finds: 30 leave room to fix the form, and still stop a script.
 const zoneRequestLimiter = rateLimit({ ...common, keyGenerator: userKey, windowMs: ONE_HOUR, limit: 30 });
 
+// HU-38 (#494): 20 invitations to administer a zone every hour for each
+// account (the route checks the session first), from any network. Every
+// request counts, also one to an email without an account, which gets the
+// same answer: an invitation sends an email, so nobody can use it to send
+// emails without end.
+const zoneInvitationLimiter = rateLimit({ ...common, keyGenerator: userKey, windowMs: ONE_HOUR, limit: 20 });
+
 // HU-36: limit review creation attempts per signed-in account.
 // Every attempt counts, including invalid comments and duplicate
 // reviews, so repeated submissions cannot overload the API.
@@ -175,4 +182,5 @@ module.exports = {
     zonePhotoLimiter,
     zoneRequestLimiter,
     createReviewLimiter,
+    zoneInvitationLimiter,
 };

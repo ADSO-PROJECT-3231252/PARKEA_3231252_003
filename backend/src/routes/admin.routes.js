@@ -8,6 +8,9 @@ const adminController = require('../controllers/admin.controller');
 const { verFotoDeSolicitud, verMiniaturaDeSolicitud } = require('../controllers/zonePhoto.controller');
 const zoneRequestController = require('../controllers/zoneRequest.controller');
 const { hideReview } = require('../controllers/zoneReview.controller');
+const { zoneInvitationLimiter } = require('../middlewares/rateLimit');
+const { validarInvitacion } = require('../middlewares/zoneInvitation.validator');
+const zoneInvitations = require('../controllers/zoneAdminInvitation.controller');
 
 // #481: with an administrator session
 router.use(verificarToken, verificarRol('admin'), verificarTipoSesion('admin'));
@@ -39,5 +42,8 @@ router.post('/zone-requests/:id/reject', zoneRequestController.rechazarSolicitud
 
 // HU-36: hide a review and record the moderation action.
 router.patch('/reviews/:reviewId/hide', hideReview);
+
+// HU-38 (#494): invite an account to administer a zone; it only has to accept
+router.post('/zones/:id/invitations', zoneInvitationLimiter, validarInvitacion, zoneInvitations.invite);
 
 module.exports = router;
