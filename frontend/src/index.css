@@ -113,6 +113,17 @@
     --animate-fade-up-3: fade-up 500ms cubic-bezier(0.22, 1, 0.36, 1) 240ms backwards;
     --animate-hero-illustration: slide-in 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards, float 2s ease-in-out 700ms 2;
 
+    /* #529: the motion of the rest of the app, always with motion-safe:.
+    A screen rises once when it opens (screen-in, 500 ms): it moves with top
+    and not translate, because the dialogs have no portal and a translate on
+    the screen would hold them inside it while it moves. A dialog appears with
+    a short fade and scale (dialog-in), and its backdrop, the menus and the
+    messages with a short fade (fade-in). Nothing loops, and the end state is
+    the one of the element, so nothing waits for an animation to be read. */
+    --animate-screen-in: screen-in 500ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    --animate-dialog-in: dialog-in 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    --animate-fade-in: fade-in 200ms ease-out backwards;
+
     @keyframes fade-up {
         from {
             opacity: 0;
@@ -130,6 +141,26 @@
     @keyframes float {
         50% {
             translate: 0 -0.5rem;
+        }
+    }
+
+    @keyframes screen-in {
+        from {
+            opacity: 0;
+            top: 0.75rem;
+        }
+    }
+
+    @keyframes dialog-in {
+        from {
+            opacity: 0;
+            scale: 0.96;
+        }
+    }
+
+    @keyframes fade-in {
+        from {
+            opacity: 0;
         }
     }
 }
@@ -443,6 +474,22 @@ html.a11y-no-motion *::after {
 
 html.a11y-no-motion .motion-safe\:opacity-0 {
     opacity: 1;
+}
+
+/* #529: the press feedback of the primary buttons. It shrinks the button a
+   little while it is pressed, with scale, so nothing around it moves. Only
+   when nobody asked to reduce the motion, in the system or with "Detener las
+   animaciones", and never on a button that is disabled or waiting. */
+@keyframes press {
+    to {
+        scale: 0.97;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.a11y-no-motion) .press:active:not(:disabled, [aria-disabled="true"]) {
+        animation: press 150ms ease-out forwards;
+    }
 }
 
 /* A stronger keyboard focus: a thick dark outline with a white edge, seen on
