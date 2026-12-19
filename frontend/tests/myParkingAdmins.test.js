@@ -135,6 +135,23 @@ describe('Inviting', () => {
         expect(field()).toHaveFocus();
     });
 
+    test('an email the API refuses (400 VALIDATION_ERROR) is said under the field', async () => {
+        // Arrange
+        inviteFromPanel.mockRejectedValue(apiError('VALIDATION_ERROR'));
+        const events = renderSection();
+        await screen.findByRole('list', { name: 'Administradores de la zona' });
+
+        // Act
+        await events.type(field(), 'andrés@correo.co');
+        await events.click(screen.getByRole('button', { name: 'Invitar' }));
+
+        // Assert
+        expect(await screen.findByText('Escribe un correo válido.')).toHaveAttribute('id', 'zone-invite-error');
+        expect(field()).toHaveAttribute('aria-invalid', 'true');
+        expect(field()).toHaveValue('andrés@correo.co');
+        expect(field()).toHaveFocus();
+    });
+
     test('too many invitations says so, and keeps the email', async () => {
         // Arrange
         inviteFromPanel.mockRejectedValue(apiError('TOO_MANY_REQUESTS'));

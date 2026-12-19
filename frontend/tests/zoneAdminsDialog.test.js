@@ -155,6 +155,23 @@ test('inviting sends the email without spaces and says the same sentence as alwa
     expect(screen.getByLabelText(/^Invitar por correo/)).toHaveValue('');
 });
 
+test('a moment after inviting, it reads the list again to show the new invitation', async () => {
+    // Arrange: the API saves the invitation just after its answer
+    inviteToZone.mockResolvedValue({ data: {} });
+    const { events } = renderDialog();
+    await screen.findByRole('list', { name: 'Administradores de la zona' });
+
+    // Act
+    await events.type(screen.getByLabelText(/^Invitar por correo/), 'sofia@correo.co');
+    await events.click(screen.getByRole('button', { name: 'Invitar' }));
+    await screen.findByRole('status');
+
+    // Assert: not at once, but 1.5 s later, and of the same zone
+    expect(getZoneAdmins).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(getZoneAdmins).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    expect(getZoneAdmins).toHaveBeenLastCalledWith('z1');
+});
+
 test('an invalid email is said under the field, and inviting oneself too', async () => {
     // Arrange
     inviteToZone.mockRejectedValue(apiError('ZONE_INVITATION_SELF'));
