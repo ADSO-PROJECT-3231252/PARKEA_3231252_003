@@ -416,7 +416,8 @@ async function invited({ zona, by, invitee }) {
     const res = await send(by.token, zona.id, invitee.usuario.email);
     if (res.status !== 202) throw new Error(`Not invited: ${res.status}`);
     await waitForInvitations();
-    return ZoneAdminInvitation.findOne({ where: { zoneId: zona.id, invitedUserId: invitee.usuario.id }, order: [['createdAt', 'DESC']] });
+    // The open one: an older one of the same second can only be closed
+    return ZoneAdminInvitation.findOne({ where: { zoneId: zona.id, invitedUserId: invitee.usuario.id, status: ['Pending', 'Accepted'] } });
 }
 
 // Moves the dates of an invitation `days` back, keeping its 7 days
@@ -693,6 +694,235 @@ describe('Answering an invitation (AC-02 to AC-04)', () => {
             expect([changed.status, accepted.status, accepted.body.code, rows]).toEqual([200, 403, 'FORBIDDEN_ROLE', 0]);
         } else {
             expect([accepted.status, changed.status, role, rows]).toEqual([200, 400, 'zone_admin', 1]);
+        }
+    });
+});
+
+const toReview = (token, query = '') => request(app).get(`/api/admin/zone-invitations${query}`).set(bearer(token));
+const decide = (token, id, what) => request(app).post(`/api/admin/zone-invitations/${id}/${what}`).set(bearer(token));
+
+// An invitation of a zone administrator that the account accepted
+async function acceptedInvitation() {
+    const zona = await createZone(3);
+    const owner = await createZoneAdmin([zona], 'Laura Gómez');
+    const invitee = await createInvitee('Andrés Pérez');
+    const invitation = await invited({ zona, by: owner, invitee });
+    const res = await answer(invitee.token, invitation.id, 'accept');
+    if (res.status !== 200) throw new Error(`Not accepted: ${res.status}`);
+    return { zona, owner, invitee, invitation: await invitation.reload() };
+}
+
+describe('"Unirse a una zona": the super admin approves or rejects (AC-03, AC-04)', () => {
+    test('the list shows the accepted invitations of zone administrators with the people and the zone, and counts the ones to approve', async () => {
+        // Arrange: one to approve, and others that never reach it
+        const admin = await createAdmin();
+        const { zona, owner, invitee, invitation } = await acceptedInvitation();
+        const z2 = await createZone(3);
+        const byAdmin = await invited({ zona: z2, by: admin, invitee: await createInvitee() });
+        const pending = await invited({ zona, by: owner, invitee: await createInvitee() });
+
+        // Act
+        const res = await toReview(admin.token, '?status=Accepted&limit=100');
+
+        // Assert
+        expect(res.status).toBe(200);
+        const mine = res.body.invitations.find((row) => row.id === invitation.id);
+        expect(mine).toEqual({
+            id: invitation.id,
+            status: 'Accepted',
+            zone: { id: zona.id, name: zona.name },
+            invitedUser: { id: invitee.usuario.id, fullName: 'Andrés Pérez', email: invitee.usuario.email },
+            inviter: { id: owner.usuario.id, fullName: 'Laura Gómez' },
+            reviewer: null,
+            createdAt: invitation.createdAt.toISOString(),
+            respondedAt: invitation.respondedAt.toISOString(),
+            reviewedAt: null,
+        });
+        const ids = res.body.invitations.map((row) => row.id);
+        expect(ids).not.toContain(byAdmin.id);
+        expect(ids).not.toContain(pending.id);
+        expect(res.body.invitations.every((row) => row.status === 'Accepted')).toBe(true);
+        expect(res.body.pendingCount).toBe(await ZoneAdminInvitation.count({ where: { requiresApproval: true, status: 'Accepted' } }));
+        expect(res.body.total).toBe(res.body.pendingCount);
+        expect([res.body.page, res.body.limit]).toEqual([1, 100]);
+    });
+
+    test('approving adds the account to the zone as a zone administrator, with the super admin in added_by and the log', async () => {
+        // Arrange
+        const admin = await createAdmin();
+        const { zona, owner, invitee, invitation } = await acceptedInvitation();
+
+        // Act
+        const res = await decide(admin.token, invitation.id, 'approve');
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ message: 'Invitation approved', invitation: { id: invitation.id, status: 'Approved' } });
+        await invitation.reload();
+        expect([invitation.status, invitation.reviewedBy, invitation.reviewedAt === null]).toEqual(['Approved', admin.usuario.id, false]);
+        const rows = await ZoneAdmin.findAll({ where: { userId: invitee.usuario.id }, raw: true });
+        expect(rows.map(({ zoneId, addedBy }) => ({ zoneId, addedBy }))).toEqual([{ zoneId: zona.id, addedBy: admin.usuario.id }]);
+        expect(await roleOf(invitee.usuario.id)).toBe('zone_admin');
+        expect((await summary(createSessionToken(invitee.usuario, 'zone_admin', 'admin'), zona.id)).status).toBe(200);
+        expect(await logsOf(zona.id)).toEqual([
+            { adminId: admin.usuario.id, targetUserId: invitee.usuario.id, action: 'zone_admin_added' },
+            { adminId: owner.usuario.id, targetUserId: invitee.usuario.id, action: 'zone_admin_invited' },
+            { adminId: invitee.usuario.id, targetUserId: invitee.usuario.id, action: 'zone_admin_invitation_accepted' },
+            { adminId: admin.usuario.id, targetUserId: invitee.usuario.id, action: 'zone_admin_invitation_approved' },
+        ]);
+        // Approved: it shows in the filter of approved ones
+        const approved = await toReview(admin.token, '?status=Approved&limit=100');
+        expect(approved.body.invitations.find((row) => row.id === invitation.id).reviewer).toEqual({ id: admin.usuario.id, fullName: admin.usuario.fullName });
+    });
+
+    test('rejecting closes it without access, and the zone can invite the account again', async () => {
+        // Arrange
+        const admin = await createAdmin();
+        const { zona, owner, invitee, invitation } = await acceptedInvitation();
+
+        // Act
+        const res = await decide(admin.token, invitation.id, 'reject');
+        const again = await invited({ zona, by: owner, invitee });
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ message: 'Invitation rejected', invitation: { id: invitation.id, status: 'Rejected' } });
+        await invitation.reload();
+        expect([invitation.status, invitation.reviewedBy]).toEqual(['Rejected', admin.usuario.id]);
+        expect(await ZoneAdmin.count({ where: { userId: invitee.usuario.id } })).toBe(0);
+        expect(await roleOf(invitee.usuario.id)).toBe('user');
+        expect(again.id).not.toBe(invitation.id);
+        expect(again.status).toBe('Pending');
+        const rejected = await toReview(admin.token, '?status=Rejected&limit=100');
+        expect(rejected.body.invitations.map((row) => row.id)).toContain(invitation.id);
+    });
+
+    test('an invitation answered by a super admin, or not accepted, cannot be answered again', async () => {
+        // Arrange
+        const admin = await createAdmin();
+        const { invitation } = await acceptedInvitation();
+        await decide(admin.token, invitation.id, 'approve');
+        const zona = await createZone(3);
+        const owner = await createZoneAdmin([zona]);
+        const pending = await invited({ zona, by: owner, invitee: await createInvitee() });
+        const byAdmin = await invited({ zona, by: admin, invitee: await createInvitee() });
+
+        // Act
+        const [twice, rejectApproved, notAccepted, notInRequests, missing] = await Promise.all([
+            decide(admin.token, invitation.id, 'approve'),
+            decide(admin.token, invitation.id, 'reject'),
+            decide(admin.token, pending.id, 'approve'),
+            decide(admin.token, byAdmin.id, 'approve'),
+            decide(admin.token, '00000000-0000-4000-8000-000000000000', 'reject'),
+        ]);
+
+        // Assert
+        for (const res of [twice, rejectApproved]) {
+            expect(res.status).toBe(409);
+            expect(res.body).toEqual({ code: 'ZONE_INVITATION_ALREADY_REVIEWED', message: 'This invitation was already reviewed' });
+        }
+        for (const res of [notAccepted, notInRequests, missing]) {
+            expect(res.status).toBe(404);
+            expect(res.body).toEqual({ code: 'ZONE_INVITATION_NOT_FOUND', message: 'Invitation not found' });
+        }
+        expect((await pending.reload()).status).toBe('Pending');
+    });
+
+    test('a deactivated account, or one that became a super admin, cannot be approved, but can be rejected', async () => {
+        // Arrange
+        const admin = await createAdmin();
+        const first = await acceptedInvitation();
+        const second = await acceptedInvitation();
+        await first.invitee.usuario.update({ isActive: false });
+        await second.invitee.usuario.update({ roleId: await roleId('admin') });
+
+        // Act
+        const deactivated = await decide(admin.token, first.invitation.id, 'approve');
+        const isAdmin = await decide(admin.token, second.invitation.id, 'approve');
+        const rejected = await decide(admin.token, second.invitation.id, 'reject');
+
+        // Assert
+        expect([deactivated.status, deactivated.body]).toEqual([409, { code: 'ZONE_INVITATION_ACCOUNT_DEACTIVATED', message: 'The account of this invitation is deactivated' }]);
+        expect([isAdmin.status, isAdmin.body]).toEqual([409, { code: 'ZONE_INVITATION_ACCOUNT_IS_ADMIN', message: 'The account of this invitation is an administrator' }]);
+        expect(rejected.status).toBe(200);
+        expect(await ZoneAdmin.count({ where: { userId: [first.invitee.usuario.id, second.invitee.usuario.id] } })).toBe(0);
+        expect((await first.invitation.reload()).status).toBe('Accepted');
+    });
+
+    test('the invitation goes on if the zone administrator who sent it left the zone', async () => {
+        // Arrange
+        const admin = await createAdmin();
+        const { zona, owner, invitee, invitation } = await acceptedInvitation();
+        await ZoneAdmin.destroy({ where: { zoneId: zona.id, userId: owner.usuario.id } });
+
+        // Act
+        const res = await decide(admin.token, invitation.id, 'approve');
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(await ZoneAdmin.count({ where: { zoneId: zona.id, userId: invitee.usuario.id } })).toBe(1);
+    });
+
+    test('a zone administrator cannot approve, not even the invitations of their own zone', async () => {
+        // Arrange
+        const { owner, invitation } = await acceptedInvitation();
+
+        // Act
+        const [approve, list] = await Promise.all([decide(owner.token, invitation.id, 'approve'), toReview(owner.token)]);
+
+        // Assert
+        expect([approve.status, approve.body.code]).toEqual([403, 'FORBIDDEN_ROLE']);
+        expect([list.status, list.body.code]).toEqual([403, 'FORBIDDEN_ROLE']);
+        expect((await invitation.reload()).status).toBe('Accepted');
+    });
+
+    test('two super admins who approve at the same moment add the account once', async () => {
+        // Arrange
+        const [first, second] = await Promise.all([createAdmin(), createAdmin()]);
+        const { zona, invitee, invitation } = await acceptedInvitation();
+
+        // Act
+        const answers = await Promise.all([decide(first.token, invitation.id, 'approve'), decide(second.token, invitation.id, 'approve')]);
+
+        // Assert
+        expect(answers.map((res) => res.status).sort()).toEqual([200, 409]);
+        expect(await ZoneAdmin.count({ where: { zoneId: zona.id, userId: invitee.usuario.id } })).toBe(1);
+        expect((await logsOf(zona.id)).filter((log) => log.action === 'zone_admin_added')).toHaveLength(1);
+    });
+
+    test('approving and rejecting at the same moment: one wins, and the other finds it reviewed', async () => {
+        // Arrange
+        const [first, second] = await Promise.all([createAdmin(), createAdmin()]);
+        const { zona, invitee, invitation } = await acceptedInvitation();
+
+        // Act
+        const answers = await Promise.all([decide(first.token, invitation.id, 'approve'), decide(second.token, invitation.id, 'reject')]);
+
+        // Assert
+        expect(answers.map((res) => res.status).sort()).toEqual([200, 409]);
+        const won = answers.find((res) => res.status === 200).body.invitation.status;
+        expect((await invitation.reload()).status).toBe(won);
+        expect(await ZoneAdmin.count({ where: { zoneId: zona.id, userId: invitee.usuario.id } })).toBe(won === 'Approved' ? 1 : 0);
+    });
+
+    test('approving while the super admin makes the account an administrator never leaves an administrator in zone_admins', async () => {
+        // Arrange
+        const [first, second] = await Promise.all([createAdmin(), createAdmin()]);
+        const { invitee, invitation } = await acceptedInvitation();
+
+        // Act
+        const [approved, changed] = await Promise.all([
+            decide(first.token, invitation.id, 'approve'),
+            request(app).patch(`/api/admin/users/${invitee.usuario.id}/role`).set(bearer(second.token)).send({ role: 'admin' }),
+        ]);
+
+        // Assert
+        const role = await roleOf(invitee.usuario.id);
+        const rows = await ZoneAdmin.count({ where: { userId: invitee.usuario.id } });
+        if (role === 'admin') {
+            expect([changed.status, approved.status, approved.body.code, rows]).toEqual([200, 409, 'ZONE_INVITATION_ACCOUNT_IS_ADMIN', 0]);
+        } else {
+            expect([approved.status, changed.status, role, rows]).toEqual([200, 400, 'zone_admin', 1]);
         }
     });
 });

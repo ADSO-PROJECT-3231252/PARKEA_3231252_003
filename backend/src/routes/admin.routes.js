@@ -45,5 +45,10 @@ router.patch('/reviews/:reviewId/hide', hideReview);
 
 // HU-38 (#494): invite an account to administer a zone; it only has to accept
 router.post('/zones/:id/invitations', zoneInvitationLimiter, validarInvitacion, zoneInvitations.invite);
+// HU-38 (#494) AC-03: "Unirse a una zona" in "Solicitudes", the invitations
+// of a zone administrator that the account accepted
+router.get('/zone-invitations', zoneInvitations.listToReview);
+router.post('/zone-invitations/:id/approve', zoneInvitations.approve);
+router.post('/zone-invitations/:id/reject', zoneInvitations.deny);
 
 module.exports = router;

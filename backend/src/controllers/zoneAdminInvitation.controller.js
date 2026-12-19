@@ -1,3 +1,4 @@
+const { Op } = require('sequelize');
 const { ZoneAdminInvitation, ZoneAdmin, Usuario, Rol, Zona, AdminActionLog, sequelize } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
 const { managesZone } = require('../services/zoneAdmins');
@@ -59,6 +60,12 @@ async function lockAccounts(ids, transaction) {
 // changed its role while this request waited at the lock
 const DEACTIVATED = { code: ErrorCodes.ACCOUNT_DEACTIVATED, message: 'This account has been deactivated' };
 const FORBIDDEN = { code: ErrorCodes.FORBIDDEN_ROLE, message: 'You do not have permission for this action' };
+
+function actorRefused(req, actor) {
+    if (!actor || !actor.isActive) return DEACTIVATED;
+    if (actor.roleId !== req.usuario.roleId) return FORBIDDEN;
+    return null;
+}
 
 async function roleIds(transaction) {
     const roles = await Rol.findAll({ attributes: ['id', 'name'], transaction });
@@ -297,8 +304,120 @@ function answer(accept) {
     };
 }
 
+// "Unirse a una zona" in "Solicitudes": the invitations of a zone
+// administrator that the account accepted, and the ones the super admin
+// already answered. The ones the account rejected or let expire never get
+// here.
+const JOIN_STATUSES = ['Accepted', 'Approved', 'Rejected'];
+const IN_REQUESTS = { requiresApproval: true, [Op.or]: [{ status: 'Accepted' }, { reviewedAt: { [Op.ne]: null } }] };
+const person = (cuenta) => (cuenta ? { id: cuenta.id, fullName: cuenta.fullName } : null);
+
+// GET /api/admin/zone-invitations?status=&page=&limit= — AC-03: newest
+// accepted first, with the count of the ones to approve. Another status is
+// left out, like in GET /admin/zone-requests.
+async function listToReview(req, res, next) {
+    try {
+        const { status } = req.query;
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
+        const where = JOIN_STATUSES.includes(status) ? { ...IN_REQUESTS, status } : IN_REQUESTS;
+
+        const [{ rows, count }, pendingCount] = await Promise.all([
+            ZoneAdminInvitation.findAndCountAll({
+                where,
+                include: [
+                    { model: Zona, as: 'zone', attributes: ['id', 'name'] },
+                    { model: Usuario, as: 'invitedUser', attributes: ['id', 'fullName', 'email'] },
+                    { model: Usuario, as: 'inviter', attributes: ['id', 'fullName'] },
+                    { model: Usuario, as: 'reviewer', attributes: ['id', 'fullName'] },
+                ],
+                order: [['responded_at', 'DESC'], ['id', 'ASC']],
+                limit,
+                offset: (page - 1) * limit,
+            }),
+            ZoneAdminInvitation.count({ where: { requiresApproval: true, status: 'Accepted' } }),
+        ]);
+        const invitations = rows.map((row) => ({
+            id: row.id,
+            status: row.status,
+            zone: { id: row.zone.id, name: row.zone.name },
+            invitedUser: { id: row.invitedUser.id, fullName: row.invitedUser.fullName, email: row.invitedUser.email },
+            inviter: person(row.inviter),
+            reviewer: person(row.reviewer),
+            createdAt: row.createdAt,
+            respondedAt: row.respondedAt,
+            reviewedAt: row.reviewedAt,
+        }));
+        return res.status(200).json({ invitations, total: count, page, limit, pendingCount });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+// POST /api/admin/zone-invitations/:id/approve and /reject — AC-03 and
+// AC-04: the super admin answers an invitation of a zone administrator that
+// the account accepted. Approving adds the account to the zone; rejecting
+// closes the invitation (the zone can invite it again). The invitation goes
+// on if the zone administrator who sent it left the zone.
+function review(approve) {
+    return async (req, res, next) => {
+        const adminId = req.usuario.id;
+        try {
+            const known = await ZoneAdminInvitation.findByPk(req.params.id, { attributes: ['id', 'invitedUserId', 'requiresApproval'] });
+            if (!known || !known.requiresApproval) return res.status(404).json(NOT_FOUND);
+
+            const reply = await sequelize.transaction(async (transaction) => {
+                // Another super admin who answers it at the same moment waits
+                // at the locks, and then finds it answered (409)
+                const accounts = await lockAccounts([adminId, known.invitedUserId], transaction);
+                const refused = actorRefused(req, accounts[adminId]);
+                if (refused) return { status: 403, body: refused };
+
+                const invitation = await ZoneAdminInvitation.findByPk(known.id, { transaction, lock: transaction.LOCK.UPDATE });
+                if (!invitation) return { status: 404, body: NOT_FOUND };
+                if (invitation.status === 'Approved' || (invitation.status === 'Rejected' && invitation.reviewedAt)) {
+                    return { status: 409, body: { code: ErrorCodes.ZONE_INVITATION_ALREADY_REVIEWED, message: 'This invitation was already reviewed' } };
+                }
+                // Pending, expired or rejected by the account: not in "Solicitudes"
+                if (invitation.status !== 'Accepted') return { status: 404, body: NOT_FOUND };
+
+                const account = accounts[invitation.invitedUserId];
+                const zone = await Zona.findByPk(invitation.zoneId, { attributes: ['id', 'name'], transaction });
+                const now = thisSecond();
+                const log = (action, details) => AdminActionLog.create({
+                    adminId, targetUserId: account.id, targetZoneId: zone.id, action, details,
+                }, { transaction });
+
+                if (!approve) {
+                    await invitation.update({ status: 'Rejected', reviewedBy: adminId, reviewedAt: now }, { transaction });
+                    await log('zone_admin_invitation_rejected', `Joining zone "${zone.name}" rejected`);
+                    return { status: 200, body: { message: 'Invitation rejected', invitation: { id: invitation.id, status: invitation.status } } };
+                }
+                if (!account.isActive) {
+                    return { status: 409, body: { code: ErrorCodes.ZONE_INVITATION_ACCOUNT_DEACTIVATED, message: 'The account of this invitation is deactivated' } };
+                }
+                // Only a user or a zone administrator is in zone_admins (HU-32)
+                const roles = await roleIds(transaction);
+                if (account.roleId === roles.admin) {
+                    return { status: 409, body: { code: ErrorCodes.ZONE_INVITATION_ACCOUNT_IS_ADMIN, message: 'The account of this invitation is an administrator' } };
+                }
+                await invitation.update({ status: 'Approved', reviewedBy: adminId, reviewedAt: now }, { transaction });
+                await log('zone_admin_invitation_approved', `Joining zone "${zone.name}" approved`);
+                await addAdministrator({ account, zone, addedBy: adminId, actorId: adminId, roles, transaction });
+                return { status: 200, body: { message: 'Invitation approved', invitation: { id: invitation.id, status: invitation.status } } };
+            });
+            return res.status(reply.status).json(reply.body);
+        } catch (error) {
+            return next(error);
+        }
+    };
+}
+
 module.exports = {
     invite,
+    listToReview,
+    approve: review(true),
+    deny: review(false),
     listMine,
     accept: answer(true),
     reject: answer(false),
