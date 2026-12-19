@@ -42,7 +42,7 @@ export default function NotFound() {
                 alt="Un carro verde detrás de un enorme 404 en un parqueadero"
                 className="absolute inset-x-0 top-0 h-full w-full object-contain object-top landscape:h-screen landscape:object-cover"
             />
-            <div className="relative z-10 flex flex-col items-center gap-2 landscape:absolute landscape:inset-x-0 landscape:top-(--text-top)">
+            <div className="motion-safe:animate-fade-up relative z-10 flex flex-col items-center gap-2 landscape:absolute landscape:inset-x-0 landscape:top-(--text-top)">
                 <h1 className="font-display text-display text-parkea-700" style={TEXT_HALO}>
                     ¡Oops! Página no encontrada
                 </h1>

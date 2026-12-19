@@ -203,7 +203,7 @@ export default function Register() {
     return (
         <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 pt-3 pb-20">
             <title>Crear cuenta | PARKEA</title>
-            <div className="w-full max-w-5xl bg-white rounded-lg shadow-sm border border-neutral-200 flex flex-col md:flex-row overflow-hidden">
+            <div className="motion-safe:animate-fade-up w-full max-w-5xl bg-white rounded-lg shadow-sm border border-neutral-200 flex flex-col md:flex-row overflow-hidden">
                 {/* Form column */}
                 <div className="flex-1 px-5 py-4">
                     <div className="flex flex-col items-center mb-1">

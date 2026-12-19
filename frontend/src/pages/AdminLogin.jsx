@@ -92,7 +92,7 @@ export default function AdminLogin() {
     return (
         <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 pt-10 pb-20">
             <title>Acceso administrador | PARKEA</title>
-            <div className="w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200
+            <div className="motion-safe:animate-fade-up w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200
                 overflow-hidden">
 
                 <div className="bg-parkea-700 h-12 flex items-center justify-center">
