@@ -31,6 +31,10 @@ const BADGES = {
 // After these answers the list is old: it is read again behind the dialog,
 // which cannot try again
 const DEAD_ENDS = ['ZONE_INVITATION_ALREADY_REVIEWED', 'ZONE_INVITATION_NOT_FOUND'];
+// An account made super admin can only be rejected: "Aprobar" cannot try again
+const APPROVE_DEAD_ENDS = [...DEAD_ENDS, 'ZONE_INVITATION_ACCOUNT_IS_ADMIN'];
+// Here an invitation is a "solicitud", like in the other tab
+const dialogErrorText = (code) => (code === 'ZONE_INVITATION_NOT_FOUND' ? 'Esta solicitud ya no existe.' : translateError(code));
 
 const countLine = (count) => (count === 1
     ? '1 persona espera para unirse a una zona.'
@@ -49,7 +53,7 @@ function JoinCard({ invitation, onAnswer }) {
                 <span className="font-medium">{invitation.invitedUser.fullName}</span> · {invitation.invitedUser.email}
             </p>
             <p className="text-caption text-neutral-600">
-                {invitedBy ? `Invitación de ${invitedBy} (administrador de la zona)` : 'Invitación de un administrador de la zona'} del {invitationDate(invitation.createdAt)}. Aceptó el {invitationDate(invitation.respondedAt)}.
+                {invitedBy ? `Invitación de ${invitedBy}` : 'Invitación de un administrador de la zona'} del {invitationDate(invitation.createdAt)}. Aceptó el {invitationDate(invitation.respondedAt)}.
             </p>
             {invitation.reviewedAt && (
                 <p className="text-caption text-neutral-600">
@@ -103,10 +107,16 @@ export default function JoinZoneRequests({ headingRef }) {
         const params = { page, limit: PAGE_SIZE, ...(filter ? { status: filter } : {}) };
         getJoinRequests(params)
             .then(({ data: body }) => {
-                if (active) {
-                    setData(body);
-                    setFailure(false);
+                if (!active) return;
+                // The last card of a page was answered: the last page that
+                // still has cards is shown
+                const lastPage = Math.max(1, Math.ceil((body.total ?? 0) / PAGE_SIZE));
+                if ((body.invitations ?? []).length === 0 && page > lastPage) {
+                    setPage(lastPage);
+                    return;
                 }
+                setData(body);
+                setFailure(false);
             })
             .catch((error) => {
                 if (active) setFailure(loadFailure(error));
@@ -131,7 +141,10 @@ export default function JoinZoneRequests({ headingRef }) {
         setFilter(status);
     };
 
+    // The page buttons go away while the next page loads: the focus goes to
+    // the title, like after "Reintentar"
     const goTo = (next) => {
+        headingRef?.current?.focus();
         setData(null);
         setPage(next);
     };
@@ -167,8 +180,8 @@ export default function JoinZoneRequests({ headingRef }) {
             })
             .catch((error) => {
                 const code = error.response?.data?.code;
-                setDialogError(translateError(code));
-                if (DEAD_ENDS.includes(code)) {
+                setDialogError(dialogErrorText(code));
+                if ((what === 'approve' ? APPROVE_DEAD_ENDS : DEAD_ENDS).includes(code)) {
                     setFinal(true);
                     reload();
                 }

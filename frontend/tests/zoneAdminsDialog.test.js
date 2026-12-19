@@ -95,7 +95,9 @@ test('removing asks first in the dialog, then removes and reads the list again',
     // Act
     await events.click(screen.getByRole('button', { name: 'Quitar a Carlos Rodríguez' }));
     const confirm = screen.getByRole('region', { name: 'Quitar administrador' });
-    expect(confirm).toHaveTextContent('Vas a quitar a Carlos Rodríguez como administrador de Plaza Central. Si no le quedan zonas, sigue siendo administrador de zona y verá su panel vacío. Conserva su cuenta como usuario.');
+    // The button that had the focus is gone: the question gets it
+    expect(screen.getByRole('heading', { name: 'Quitar administrador' })).toHaveFocus();
+    expect(confirm).toHaveTextContent('Vas a quitar a Carlos Rodríguez como administrador de Plaza Central. Si no le quedan zonas, sigue siendo administrador de zona y verá su panel vacío. Sus vehículos y reservas no cambian.');
     expect(removeZoneAdmin).not.toHaveBeenCalled();
     await events.click(within(confirm).getByRole('button', { name: 'Quitar administrador' }));
 
@@ -118,6 +120,7 @@ test('"Cancelar" goes back to the list without removing', async () => {
 
     // Assert
     expect(screen.getByRole('list', { name: 'Administradores de la zona' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Administradores de Plaza Central' })).toHaveFocus();
     expect(removeZoneAdmin).not.toHaveBeenCalled();
 });
 
@@ -202,7 +205,71 @@ test('a list that could not load says so, and "Reintentar" reads it again', asyn
     expect(await screen.findByRole('list', { name: 'Administradores de la zona' })).toBeInTheDocument();
 });
 
+test.each([
+    ['a format the API refuses', 'VALIDATION_ERROR', 'Escribe un correo válido.', 'field'],
+    ['too many invitations', 'TOO_MANY_REQUESTS', 'Hiciste demasiados intentos. Espera unos minutos e intenta de nuevo', 'alert'],
+])('%s is said, and the email stays', async (_, code, message, where) => {
+    // Arrange
+    inviteToZone.mockRejectedValue(apiError(code));
+    const { events } = renderDialog();
+    await screen.findByRole('list', { name: 'Administradores de la zona' });
+    const field = screen.getByLabelText(/^Invitar por correo/);
+
+    // Act
+    await events.type(field, 'sofia@correo.co');
+    await events.click(screen.getByRole('button', { name: 'Invitar' }));
+
+    // Assert
+    const text = await screen.findByText(message);
+    if (where === 'alert') await waitFor(() => expect(text).toHaveFocus());
+    else expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveValue('sofia@correo.co');
+});
+
+test('Tab never leaves the dialog, also after the button with the focus is gone', async () => {
+    // Arrange
+    const { events } = renderDialog();
+    await screen.findByRole('list', { name: 'Administradores de la zona' });
+    document.activeElement.blur();
+
+    // Act
+    await events.tab();
+
+    // Assert
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+});
+
 describe('From "Zonas"', () => {
+    test('another zone opens a new dialog: nothing of the last one stays', async () => {
+        // Arrange: two zones; in the first one "Quitar" was asked and the dialog closed with Escape
+        const { MemoryRouter } = jest.requireActual('react-router-dom');
+        const AdminZones = jest.requireActual('../src/pages/AdminZones').default;
+        const zoneService = jest.requireActual('../src/services/zoneService');
+        const base = { address: 'Calle 1', isActive: true, totalSlots: 1, availableSlots: 1, activeReservations: 0, vehicleTypes: [] };
+        const spy = jest.spyOn(zoneService, 'getAllZones').mockResolvedValue({
+            data: { zones: [{ ...base, id: 'z1', name: 'Plaza Central' }, { ...base, id: 'z2', name: 'El Prado' }] },
+        });
+        let release;
+        getZoneAdmins.mockImplementation((id) => (id === 'z1' ? Promise.resolve({ data: LIST }) : new Promise((resolve) => { release = resolve; })));
+        const events = userEvent.setup({ delay: null });
+        render(<MemoryRouter><AdminZones /></MemoryRouter>);
+        await events.click((await screen.findAllByRole('button', { name: 'Administradores de Plaza Central' }))[0]);
+        await events.click(await screen.findByRole('button', { name: 'Quitar a Laura Martínez' }));
+        await events.keyboard('{Escape}');
+
+        // Act
+        await events.click(screen.getAllByRole('button', { name: 'Administradores de El Prado' })[0]);
+
+        // Assert: El Prado reads its own list, with no question to remove anyone
+        const dialog = screen.getByRole('dialog', { name: 'Administradores de El Prado' });
+        expect(within(dialog).queryByRole('region', { name: 'Quitar administrador' })).not.toBeInTheDocument();
+        expect(within(dialog).queryByText('Laura Martínez')).not.toBeInTheDocument();
+        expect(within(dialog).getByText('Cargando los administradores…')).toBeInTheDocument();
+        release({ data: { zone: { id: 'z2', name: 'El Prado' }, admins: [], invitations: [] } });
+        expect(await within(dialog).findByText('Esta zona no tiene administradores: la maneja PARKEA.')).toBeInTheDocument();
+        spy.mockRestore();
+    });
+
     test('each zone has "Administradores", which opens the dialog of that zone', async () => {
         // Arrange
         const { MemoryRouter } = jest.requireActual('react-router-dom');

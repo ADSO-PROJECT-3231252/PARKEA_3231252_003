@@ -13,8 +13,8 @@ const plainSpaces = (text) => text.replace(/\s/g, ' ');
 export const invitationDate = (iso) => plainSpaces(DATE.format(new Date(iso)));
 export const invitationDateTime = (iso) => `${invitationDate(iso)}, ${plainSpaces(TIME.format(new Date(iso)))}`;
 
-// The same rules as the API (the email of the sign-up, at most 100
-// characters), so a field error is said before sending
+// The usual checks before sending (an email, at most 100 characters). The
+// API is stricter with the format: its 400 is shown under the field too.
 export const EMAIL_MAX_LENGTH = 100;
 
 export function inviteEmailError(text) {

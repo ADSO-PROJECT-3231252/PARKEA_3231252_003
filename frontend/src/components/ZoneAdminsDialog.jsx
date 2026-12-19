@@ -32,6 +32,8 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
     const [removing, setRemoving] = useState(null);
     const [removeError, setRemoveError] = useState('');
     const busy = useRef(false);
+    const confirmTitleRef = useRef(null);
+    const reloadTimer = useRef(null);
 
     useBodyScrollLock(Boolean(zone));
 
@@ -53,7 +55,12 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
             if (!focusable || focusable.length === 0) return;
             const first = focusable[0];
             const last = focusable[focusable.length - 1];
-            if (event.shiftKey && (document.activeElement === first || document.activeElement === titleRef.current)) {
+            // The focus never leaves the dialog, also when the button that
+            // had it is gone
+            if (!dialogRef.current.contains(document.activeElement)) {
+                event.preventDefault();
+                (event.shiftKey ? last : first).focus();
+            } else if (event.shiftKey && (document.activeElement === first || document.activeElement === titleRef.current)) {
                 event.preventDefault();
                 last.focus();
             } else if (!event.shiftKey && document.activeElement === last) {
@@ -64,6 +71,7 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
         document.addEventListener('keydown', handleKeyDown);
         return () => {
             document.removeEventListener('keydown', handleKeyDown);
+            clearTimeout(reloadTimer.current);
             previous.current?.focus();
         };
     }, [zone]);
@@ -90,9 +98,23 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
         if (notice) feedbackRef.current?.focus();
     }, [notice, noticeCount]);
 
+    // Asking before removing replaces the list: the focus goes to the question
+    useEffect(() => {
+        if (removing) confirmTitleRef.current?.focus();
+    }, [removing]);
+
     if (!zone) return null;
 
     const reload = () => setVersion((value) => value + 1);
+    const close = () => {
+        if (!busy.current) onClose();
+    };
+    const cancelRemove = () => {
+        setRemoving(null);
+        setRemoveError('');
+        // The list comes back; the focus goes to the title
+        titleRef.current?.focus();
+    };
     const say = (text, kind = 'status') => {
         setNotice({ text, kind });
         setNoticeCount((count) => count + 1);
@@ -115,8 +137,10 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
             setEmail('');
             setFieldError('');
             say(INVITE_SENT);
-            // The invitation is saved just after the answer
-            setTimeout(reload, 800);
+            // The API saves the invitation just after its answer: the list is
+            // read again a moment later, to show it among the Pending ones
+            clearTimeout(reloadTimer.current);
+            reloadTimer.current = setTimeout(reload, 1500);
         } catch (err) {
             const code = err.response?.data?.code;
             if (code === 'ZONE_INVITATION_SELF' || code === 'VALIDATION_ERROR') {
@@ -161,7 +185,7 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6">
-            <div className="absolute inset-0 bg-neutral-900/50" aria-hidden="true" onClick={() => !busy.current && onClose()} />
+            <div className="absolute inset-0 bg-neutral-900/50" aria-hidden="true" onClick={close} />
             <div
                 ref={dialogRef}
                 role="dialog"
@@ -175,7 +199,7 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
                     </h2>
                     <button
                         type="button"
-                        onClick={onClose}
+                        onClick={close}
                         aria-label="Cerrar"
                         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
                     >
@@ -196,18 +220,15 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
 
                 {removing ? (
                     <section aria-labelledby="remove-admin-title" className="mt-4 rounded-md border border-danger-soft bg-white p-4">
-                        <h3 id="remove-admin-title" className="text-subtitle font-display uppercase text-neutral-900">Quitar administrador</h3>
+                        <h3 id="remove-admin-title" ref={confirmTitleRef} tabIndex={-1} className="text-subtitle font-display uppercase text-neutral-900 focus:outline-none">Quitar administrador</h3>
                         <p className="mt-2 text-body text-neutral-800">
-                            Vas a quitar a {removing.fullName} como administrador de {zone.name}. Si no le quedan zonas, sigue siendo administrador de zona y verá su panel vacío. Conserva su cuenta como usuario.
+                            Vas a quitar a {removing.fullName} como administrador de {zone.name}. Si no le quedan zonas, sigue siendo administrador de zona y verá su panel vacío. Sus vehículos y reservas no cambian.
                         </p>
                         {removeError && <p role="alert" className="mt-2 text-body text-danger">{removeError}</p>}
                         <div className="mt-4 flex flex-wrap justify-end gap-3">
                             <button
                                 type="button"
-                                onClick={() => {
-                                    setRemoving(null);
-                                    setRemoveError('');
-                                }}
+                                onClick={cancelRemove}
                                 className="min-h-11 rounded-md border border-neutral-300 px-4 text-label text-neutral-800"
                             >
                                 Cancelar
@@ -327,7 +348,7 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
                                 </button>
                             </div>
                             <p id="zone-admins-help" className="mt-1 text-caption text-neutral-600">
-                                La persona tiene 7 días para aceptar. Como la invitas tú, no necesita otra aprobación.
+                                Debe tener una cuenta en PARKEA. Tendrá 7 días para aceptar y, como la invitas tú, no necesita otra aprobación.
                             </p>
                             {fieldError && <p id="zone-admins-error" role="alert" className="mt-1 text-caption text-danger">{fieldError}</p>}
                         </form>
@@ -337,7 +358,7 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
                 <div className="mt-6 flex justify-end">
                     <button
                         type="button"
-                        onClick={onClose}
+                        onClick={close}
                         className="min-h-11 rounded-md border border-neutral-300 px-4 text-label text-neutral-800"
                     >
                         Cerrar

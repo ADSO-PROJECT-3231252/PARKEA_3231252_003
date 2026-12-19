@@ -607,7 +607,8 @@ export default function AdminZones() {
                 )}
             </div>
 
-            <ZoneAdminsDialog zone={adminsZone} onClose={() => setAdminsZone(null)} />
+            {/* A new one for each zone, so nothing of the last zone stays */}
+            {adminsZone && <ZoneAdminsDialog key={adminsZone.id} zone={adminsZone} onClose={() => setAdminsZone(null)} />}
 
             <ConfirmDialog
                 open={Boolean(pendingZone)}

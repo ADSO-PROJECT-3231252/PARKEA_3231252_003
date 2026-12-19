@@ -104,7 +104,7 @@ describe('"Unirse a una zona"', () => {
         const card = (await screen.findByRole('heading', { name: 'Unirse a Plaza Central' })).closest('li');
         expect(within(card).getByText('Por aprobar')).toBeInTheDocument();
         expect(card).toHaveTextContent('Andrés Pérez · andres@correo.co');
-        expect(card).toHaveTextContent('Invitación de Laura Martínez (administrador de la zona) del 17 de diciembre de 2026. Aceptó el 18 de diciembre de 2026.');
+        expect(card).toHaveTextContent('Invitación de Laura Martínez del 17 de diciembre de 2026. Aceptó el 18 de diciembre de 2026.');
         expect(screen.getByText('1 persona espera para unirse a una zona.')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Por aprobar (1)', pressed: true })).toBeInTheDocument();
         expect(getJoinRequests).toHaveBeenCalledWith({ page: 1, limit: 20, status: 'Accepted' });
@@ -183,9 +183,9 @@ describe('"Unirse a una zona"', () => {
 
     test.each([
         ['ZONE_INVITATION_ALREADY_REVIEWED', 'Otro administrador ya respondió esta solicitud.', true],
-        ['ZONE_INVITATION_NOT_FOUND', 'Esta invitación ya no está disponible.', true],
+        ['ZONE_INVITATION_NOT_FOUND', 'Esta solicitud ya no existe.', true],
         ['ZONE_INVITATION_ACCOUNT_DEACTIVATED', 'La cuenta de esta persona está desactivada. Actívala en "Gestión de usuarios" para aprobarla, o recházala.', false],
-        ['ZONE_INVITATION_ACCOUNT_IS_ADMIN', 'Esta persona ahora es administrador de PARKEA y no puede administrar una zona. Solo se puede rechazar.', false],
+        ['ZONE_INVITATION_ACCOUNT_IS_ADMIN', 'Esta persona ahora es administrador de PARKEA y no puede administrar una zona. Solo se puede rechazar.', true],
     ])('%s says it in the dialog', async (code, message, final) => {
         // Arrange
         approveJoinRequest.mockRejectedValue(apiError(code));
@@ -216,6 +216,26 @@ describe('"Unirse a una zona"', () => {
 
         // Assert
         expect(await screen.findByRole('heading', { name: 'Unirse a Plaza Central' })).toBeInTheDocument();
+    });
+
+    test('answering the last card of the last page shows the page before, not an empty list', async () => {
+        // Arrange: 21 to approve, the second page has one
+        getJoinRequests.mockImplementation(({ page }) => Promise.resolve(answer(page === 2 ? [{ ...WAITING, id: 'inv-21' }] : [WAITING], { total: 21, pendingCount: 21 })));
+        approveJoinRequest.mockResolvedValue({ data: {} });
+        const events = renderAt();
+        await screen.findByRole('heading', { name: 'Unirse a Plaza Central' });
+        await events.click(screen.getByRole('button', { name: 'Siguiente' }));
+        await screen.findByText('Página 2 de 2');
+        getJoinRequests.mockImplementation(({ page }) => Promise.resolve(answer(page === 2 ? [] : [WAITING], { total: 20, pendingCount: 20 })));
+
+        // Act
+        await events.click(screen.getByRole('button', { name: 'Aprobar que Andrés Pérez administre Plaza Central' }));
+        await events.click(screen.getByRole('button', { name: 'Aprobar solicitud' }));
+
+        // Assert
+        await waitFor(() => expect(getJoinRequests).toHaveBeenLastCalledWith({ page: 1, limit: 20, status: 'Accepted' }));
+        expect(await screen.findByRole('heading', { name: 'Unirse a Plaza Central' })).toBeInTheDocument();
+        expect(screen.queryByText('No hay solicitudes por aprobar.')).not.toBeInTheDocument();
     });
 
     test('more than 20 moves by pages', async () => {
