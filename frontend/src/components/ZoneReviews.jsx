@@ -62,7 +62,7 @@ export default function ZoneReviews({ reviews, headingRef, summary = null, notic
                 </p>
             )}
             {!loading && failure && (
-                <div role="alert" className="mt-3 flex flex-col items-start gap-3 rounded-lg bg-danger-soft p-4">
+                <div role="alert" className="motion-safe:animate-fade-in mt-3 flex flex-col items-start gap-3 rounded-lg bg-danger-soft p-4">
                     <p className="flex items-center gap-2 text-body text-danger">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {loadErrorText('No pudimos cargar las reseñas.', failure)}

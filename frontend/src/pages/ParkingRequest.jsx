@@ -275,7 +275,7 @@ function RequestForm({ initialForm, fromRejected, canCancel, onCancel, onSent, o
                 <button
                     type="submit"
                     aria-disabled={sending || photoPreparing || undefined}
-                    className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                    className="press flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                 >
                     <Send className="h-4 w-4" aria-hidden="true" />
                     {sending ? 'Enviando…' : 'Enviar solicitud'}
@@ -393,7 +393,7 @@ export default function ParkingRequest() {
                 after sending */}
             {notice && (
                 <p
-                    className={`mt-4 rounded-md px-3 py-2 text-body ${notice.tone === 'success' ? 'bg-parkea-50 text-parkea-700' : 'bg-warning-soft text-neutral-900'}`}
+                    className={`motion-safe:animate-fade-in mt-4 rounded-md px-3 py-2 text-body ${notice.tone === 'success' ? 'bg-parkea-50 text-parkea-700' : 'bg-warning-soft text-neutral-900'}`}
                 >
                     {notice.text}
                 </p>
@@ -407,7 +407,7 @@ export default function ParkingRequest() {
 
             {/* #385: like the other screens that could not load their data */}
             {loadError && (
-                <div role="alert" className="mt-6 flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
+                <div role="alert" className="motion-safe:animate-fade-in mt-6 flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                     <p className="flex items-center gap-2 text-body text-danger">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {loadErrorText('No pudimos cargar tus solicitudes.', loadError)}
@@ -454,7 +454,7 @@ export default function ParkingRequest() {
                                 ref={openButtonRef}
                                 type="button"
                                 onClick={openForm}
-                                className="mt-4 flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700"
+                                className="press mt-4 flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700"
                             >
                                 <Plus className="h-4 w-4" aria-hidden="true" />
                                 {latest?.status === 'Rejected' ? 'Enviar una nueva solicitud' : 'Registrar otro parqueadero'}

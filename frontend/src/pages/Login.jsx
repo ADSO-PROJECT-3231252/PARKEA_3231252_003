@@ -117,7 +117,7 @@ export default function Login() {
     return (
         <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 pt-10 pb-20">
             <title>Iniciar sesión | PARKEA</title>
-            <div className="w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200 p-8">
+            <div className="motion-safe:animate-fade-up w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200 p-8">
 
                 {/* Logo */}
                 <div className="flex flex-col items-center mb-6">
@@ -138,17 +138,17 @@ export default function Login() {
                     </div>
 
                     {flash && !serverError && (
-                        <p role="status" className="text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center">
+                        <p role="status" className="motion-safe:animate-fade-in text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center">
                             {flash}
                         </p>
                     )}
                     {sessionEnded && !serverError && (
-                        <p role="alert" className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
+                        <p role="alert" className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
                             {sessionEnded}
                         </p>
                     )}
                     {serverError && (
-                        <p role="alert" className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
+                        <p role="alert" className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
                             {serverError}
                             {/* #482: the account signs in on the login of administrators */}
                             {serverErrorCode === 'USE_ADMIN_LOGIN' && (
@@ -231,7 +231,7 @@ export default function Login() {
                     <button
                         type="submit"
                         aria-disabled={loading || undefined}
-                        className="w-full rounded-md bg-parkea-600 text-white font-sans font-medium py-2.5 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                        className="press w-full rounded-md bg-parkea-600 text-white font-sans font-medium py-2.5 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                     >
                         {loading ? 'Ingresando...' : 'Iniciar sesión'}
                     </button>

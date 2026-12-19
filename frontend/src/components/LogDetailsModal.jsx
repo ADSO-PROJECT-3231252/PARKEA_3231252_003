@@ -56,13 +56,13 @@ export default function LogDetailsModal({ log, onClose }) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-            <div className="absolute inset-0 bg-neutral-900/50" aria-hidden="true" onClick={onClose} />
+            <div className="motion-safe:animate-fade-in absolute inset-0 bg-neutral-900/50" aria-hidden="true" onClick={onClose} />
             <div
                 ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="log-dialog-title"
-                className="relative w-full max-w-sm rounded-lg bg-white p-6 shadow-lg"
+                className="motion-safe:animate-dialog-in relative w-full max-w-sm rounded-lg bg-white p-6 shadow-lg"
             >
                 <div className="flex items-start justify-between gap-3">
                     <h2 id="log-dialog-title" className="text-title font-display uppercase text-neutral-900">
@@ -116,7 +116,7 @@ export default function LogDetailsModal({ log, onClose }) {
                         ref={closeButtonRef}
                         type="button"
                         onClick={onClose}
-                        className="rounded-md bg-parkea-600 px-4 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
+                        className="press rounded-md bg-parkea-600 px-4 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
                     >
                         Cerrar
                     </button>

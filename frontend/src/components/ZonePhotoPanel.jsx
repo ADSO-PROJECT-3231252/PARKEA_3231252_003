@@ -131,7 +131,7 @@ export default function ZonePhotoPanel({ zone, onPhotoVersion, className = '' })
                             onClick={handleSave}
                             aria-disabled={saving || undefined}
                             aria-describedby="zone-photo-preview-hint"
-                            className={`${BUTTON} border-transparent bg-parkea-600 font-medium text-white hover:bg-parkea-700`}
+                            className={`press ${BUTTON} border-transparent bg-parkea-600 font-medium text-white hover:bg-parkea-700`}
                         >
                             <Save className="h-4 w-4" aria-hidden="true" />
                             {saving ? 'Guardando…' : 'Guardar foto'}
@@ -171,13 +171,13 @@ export default function ZonePhotoPanel({ zone, onPhotoVersion, className = '' })
             )}
 
             {error && (
-                <p role="alert" className="mt-3 rounded-md bg-danger-soft px-3 py-2 text-caption text-danger">
+                <p role="alert" className="motion-safe:animate-fade-in mt-3 rounded-md bg-danger-soft px-3 py-2 text-caption text-danger">
                     {error}
                 </p>
             )}
             <div role="status" aria-live="polite">
                 {message && (
-                    <p className="mt-3 flex items-start gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700">
+                    <p className="motion-safe:animate-fade-in mt-3 flex items-start gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700">
                         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                         {message}
                     </p>

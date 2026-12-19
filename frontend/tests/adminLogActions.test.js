@@ -76,7 +76,7 @@ describe('"Detalle del cambio" with the new actions (#485)', () => {
         within(dialog).getAllByRole('term').map((term) => [term.textContent, term.nextElementSibling.textContent]),
     );
 
-    test('"Tipo de acción" names each of the eight actions', () => {
+    test('"Tipo de acción" names each of the twelve actions (four of them of #494)', () => {
         expect(ACTION_LABELS).toEqual({
             role_changed: 'Cambio de rol',
             status_changed: 'Cambio de estado',
@@ -86,6 +86,10 @@ describe('"Detalle del cambio" with the new actions (#485)', () => {
             zone_admin_removed: 'Administrador de zona quitado',
             zone_photo_removed: 'Foto de zona eliminada',
             review_hidden: 'Reseña ocultada',
+            zone_admin_invited: 'Invitación enviada',
+            zone_admin_invitation_accepted: 'Invitación aceptada',
+            zone_admin_invitation_rejected: 'Invitación rechazada',
+            zone_admin_invitation_approved: 'Invitación aprobada',
         });
         for (const [action, label] of Object.entries(ACTION_LABELS)) {
             const { unmount } = render(<LogDetailsModal log={line(9, action, { targetUser: PEDRO })} onClose={() => {}} />);
@@ -185,5 +189,32 @@ describe('The change log of "Gestión de usuarios" (#485)', () => {
         // Assert
         expect(await screen.findByText('Pedro Ríos cambió de rol de Administrador de zona a Usuario por Ana Ruiz.')).toBeInTheDocument();
         expect(screen.getByText('Pedro Ríos fue quitado como administrador de la zona Parque Olaya por Ana Ruiz.')).toBeInTheDocument();
+    });
+});
+
+// HU-38 (#494): the four actions of the invitations to administer a zone, as
+// the API writes them (in the answers of the invited account, `adminId` is
+// that account)
+describe('The sentence of each invitation action (#494)', () => {
+    const ANA_ID = 'a1';
+    const PEDRO_ID = 'p1';
+    const invitation = (action, adminId, admin) => line(10, action, {
+        adminId, admin, targetUserId: PEDRO_ID, targetUser: PEDRO, targetZone: OLAYA, targetZoneId: 7, details: 'x zone "Parque Olaya"',
+    });
+
+    test.each([
+        ['zone_admin_invited', ANA_ID, ADMIN, 'Invitación enviada', 'Ana Ruiz invitó a Pedro Ríos a administrar la zona Parque Olaya.'],
+        ['zone_admin_invitation_accepted', PEDRO_ID, PEDRO, 'Invitación aceptada', 'Pedro Ríos aceptó la invitación para administrar la zona Parque Olaya.'],
+        ['zone_admin_invitation_rejected', PEDRO_ID, PEDRO, 'Invitación rechazada', 'Pedro Ríos rechazó la invitación para administrar la zona Parque Olaya.'],
+        ['zone_admin_invitation_rejected', ANA_ID, ADMIN, 'Invitación rechazada', 'Ana Ruiz rechazó que Pedro Ríos administre la zona Parque Olaya.'],
+        ['zone_admin_invitation_approved', ANA_ID, ADMIN, 'Invitación aprobada', 'Ana Ruiz aprobó que Pedro Ríos administre la zona Parque Olaya.'],
+    ])('%s by %s', (action, adminId, admin, label, sentence) => {
+        expect(ACTION_LABELS[action]).toBe(label);
+        expect(describeLog(invitation(action, adminId, admin))).toBe(sentence);
+    });
+
+    test('without a zone in the line, its name comes from the details, and without names the sentence still starts with a capital', () => {
+        const bare = line(11, 'zone_admin_invited', { adminId: ANA_ID, admin: null, targetUserId: PEDRO_ID, targetUser: null, details: 'Invited to administer zone "La Popa"' });
+        expect(describeLog(bare)).toBe('Un administrador invitó a un usuario a administrar la zona La Popa.');
     });
 });

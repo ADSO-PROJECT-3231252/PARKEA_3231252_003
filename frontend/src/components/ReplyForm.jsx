@@ -61,7 +61,7 @@ export default function ReplyForm({ idPrefix, label, value, error, onChange, onS
                 </button>
                 <button
                     type="submit"
-                    className="rounded-md bg-parkea-600 px-4 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
+                    className="press rounded-md bg-parkea-600 px-4 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
                 >
                     Revisar respuesta
                 </button>

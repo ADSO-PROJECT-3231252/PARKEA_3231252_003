@@ -54,3 +54,30 @@ describe('"Registrar mi parqueadero" in the account menu (HU-33)', () => {
         expect(screen.queryByRole('link', { name: 'Registrar mi parqueadero' })).not.toBeInTheDocument();
     });
 });
+
+// HU-38 (#494): "Mis invitaciones" follows it, in the same sessions
+describe('"Mis invitaciones" in the account menu (HU-38)', () => {
+    test.each([
+        ['a user', USER],
+        ['a zone administrator in a user session', ZONE_ADMIN_USER],
+    ])('%s finds it, after "Registrar mi parqueadero"', async (_who, user) => {
+        // Act
+        await openMenuOf(user);
+
+        // Assert
+        expect(screen.getByRole('link', { name: 'Mis invitaciones' })).toHaveAttribute('href', '/zone-invitations');
+        const menu = within(screen.getByRole('link', { name: 'Mi perfil' }).parentElement);
+        expect(menu.getAllByRole('link').map((a) => a.textContent).slice(0, 4)).toEqual(['Mi perfil', 'Mis vehículos', 'Registrar mi parqueadero', 'Mis invitaciones']);
+    });
+
+    test.each([
+        ['the super admin', ADMIN],
+        ['a zone administrator in an administrator session', ZONE_ADMIN],
+    ])('%s does not find it', async (_who, user) => {
+        // Act
+        await openMenuOf(user);
+
+        // Assert
+        expect(screen.queryByRole('link', { name: 'Mis invitaciones' })).not.toBeInTheDocument();
+    });
+});

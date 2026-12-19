@@ -217,7 +217,7 @@ export default function ZoneScheduleFields({ zoneForm, hint }) {
                     </div>
 
                     {errors.schedule && (
-                        <p ref={fieldRef('schedule')} tabIndex={-1} role="alert" className="mb-2 rounded-md bg-danger-soft px-3 py-2 text-caption text-danger focus:outline-none">
+                        <p ref={fieldRef('schedule')} tabIndex={-1} role="alert" className="motion-safe:animate-fade-in mb-2 rounded-md bg-danger-soft px-3 py-2 text-caption text-danger focus:outline-none">
                             {errors.schedule}
                         </p>
                     )}

@@ -84,7 +84,7 @@ const DANGER_ACTION =
 // saldo", "Ampliar estadía"), under the payment summary; on mobile it goes
 // first. The breakpoint where it moves beside the others is added in the page.
 const PRIMARY_ACTION =
-    'order-first flex items-center justify-center gap-1.5 rounded-md bg-parkea-600 px-5 py-2 text-label text-white transition-colors hover:bg-parkea-700';
+    'press order-first flex items-center justify-center gap-1.5 rounded-md bg-parkea-600 px-5 py-2 text-label text-white transition-colors hover:bg-parkea-700';
 
 // An amount inside a sentence: "$" and the number stay on the same line.
 const money = (amount) => keepTogether(formatCurrency(amount));
@@ -379,7 +379,7 @@ export default function ReservationConfirmation() {
             <div className="mx-auto w-[92%] max-w-[1800px] px-4 pt-6 pb-4 sm:px-6">
                 <title>Confirmación de reserva | PARKEA</title>
                 <h1 className="sr-only">Confirmación de reserva</h1>
-                <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
+                <div role="alert" className="motion-safe:animate-fade-in flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                     <p className="flex items-center gap-2 text-body text-danger">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {loadErrorText('No pudimos cargar esta reserva.', error, null)}
@@ -481,7 +481,7 @@ export default function ReservationConfirmation() {
                     ref={flashRef}
                     tabIndex={-1}
                     role="status"
-                    className="mb-6 flex items-center gap-2 rounded-lg border border-parkea-200 bg-parkea-50 px-4 py-3 text-body font-medium text-parkea-700 focus:outline-none"
+                    className="motion-safe:animate-fade-in mb-6 flex items-center gap-2 rounded-lg border border-parkea-200 bg-parkea-50 px-4 py-3 text-body font-medium text-parkea-700 focus:outline-none"
                 >
                     <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                     {flash}
@@ -494,7 +494,7 @@ export default function ReservationConfirmation() {
                     ref={resultMessageRef}
                     tabIndex={-1}
                     role="status"
-                    className="mb-6 flex items-center gap-2 rounded-lg border border-parkea-200 bg-parkea-50 px-4 py-3 text-body font-medium text-parkea-700 focus:outline-none"
+                    className="motion-safe:animate-fade-in mb-6 flex items-center gap-2 rounded-lg border border-parkea-200 bg-parkea-50 px-4 py-3 text-body font-medium text-parkea-700 focus:outline-none"
                 >
                     <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                     {resultMessage}
