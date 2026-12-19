@@ -926,3 +926,134 @@ describe('"Unirse a una zona": the super admin approves or rejects (AC-03, AC-04
         }
     });
 });
+
+const adminsForZoneAdmin = (token, zoneId) => request(app).get(`/api/my-parking/zones/${zoneId}/admins`).set(bearer(token));
+const adminsForAdmin = (token, zoneId) => request(app).get(`/api/admin/zones/${zoneId}/admins`).set(bearer(token));
+
+describe('"Administradores" of a zone', () => {
+    test('a zone administrator sees the administrators by short name, and only the accepted invitations, never an email or the Pending ones', async () => {
+        // Arrange
+        const zona = await createZone(3);
+        const owner = await createZoneAdmin([zona], 'Laura Gómez');
+        const coAdmin = await createZoneAdmin([zona], 'Carlos Rodríguez');
+        const waiting = await createInvitee('Andrés Pérez');
+        const invitation = await invited({ zona, by: owner, invitee: waiting });
+        await answer(waiting.token, invitation.id, 'accept');
+        await invitation.reload();
+        await invited({ zona, by: owner, invitee: await createInvitee('Sofía Gómez') });
+        const rows = await ZoneAdmin.findAll({ where: { zoneId: zona.id }, order: [['created_at', 'ASC'], ['user_id', 'ASC']] });
+
+        // Act
+        const res = await adminsForZoneAdmin(owner.token, zona.id);
+
+        // Assert
+        expect(res.status).toBe(200);
+        const names = { [owner.usuario.id]: 'Laura G.', [coAdmin.usuario.id]: 'Carlos R.' };
+        expect(res.body).toEqual({
+            admins: rows.map((row) => ({ id: row.userId, name: names[row.userId], you: row.userId === owner.usuario.id, since: row.created_at.toISOString() })),
+            awaitingApproval: [{ id: invitation.id, name: 'Andrés P.', acceptedAt: invitation.respondedAt.toISOString() }],
+        });
+        expect(JSON.stringify(res.body)).not.toMatch(/@/);
+    });
+
+    test('the super admin sees full names, emails and the open invitations, and not the expired, answered or other zones ones', async () => {
+        // Arrange
+        const [zona, other] = await Promise.all([createZone(3), createZone(3)]);
+        const admin = await createAdmin();
+        const owner = await createZoneAdmin([zona, other], 'Laura Gómez');
+        const pendingInvitee = await createInvitee('Sofía Gómez');
+        const pending = await invited({ zona, by: admin, invitee: pendingInvitee });
+        const { invitation: waiting } = await (async () => {
+            const invitee = await createInvitee('Andrés Pérez');
+            const inv = await invited({ zona, by: owner, invitee });
+            await answer(invitee.token, inv.id, 'accept');
+            return { invitation: await inv.reload() };
+        })();
+        const expired = await invited({ zona, by: owner, invitee: await createInvitee() });
+        await ageBy(expired, 8);
+        const rejecter = await createInvitee();
+        const rejected = await invited({ zona, by: owner, invitee: rejecter });
+        await answer(rejecter.token, rejected.id, 'reject');
+        await invited({ zona: other, by: owner, invitee: await createInvitee() });
+
+        // Act
+        const res = await adminsForAdmin(admin.token, zona.id);
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.zone).toEqual({ id: zona.id, name: zona.name });
+        const [row] = await ZoneAdmin.findAll({ where: { zoneId: zona.id } });
+        expect(res.body.admins).toEqual([{ id: owner.usuario.id, fullName: 'Laura Gómez', email: owner.usuario.email, since: row.created_at.toISOString() }]);
+        const waitingUser = await Usuario.findByPk(waiting.invitedUserId);
+        expect([...res.body.invitations].sort((a, b) => a.status.localeCompare(b.status))).toEqual([
+            {
+                id: waiting.id,
+                status: 'Accepted',
+                requiresApproval: true,
+                invitedUser: { id: waitingUser.id, fullName: 'Andrés Pérez', email: waitingUser.email },
+                inviter: { id: owner.usuario.id, fullName: 'Laura Gómez' },
+                createdAt: waiting.createdAt.toISOString(),
+                expiresAt: waiting.expiresAt.toISOString(),
+                respondedAt: waiting.respondedAt.toISOString(),
+            },
+            {
+                id: pending.id,
+                status: 'Pending',
+                requiresApproval: false,
+                invitedUser: { id: pendingInvitee.usuario.id, fullName: 'Sofía Gómez', email: pendingInvitee.usuario.email },
+                inviter: { id: admin.usuario.id, fullName: admin.usuario.fullName },
+                createdAt: pending.createdAt.toISOString(),
+                expiresAt: pending.expiresAt.toISOString(),
+                respondedAt: null,
+            },
+        ]);
+        // Reading never saves Expired
+        expect((await expired.reload()).status).toBe('Pending');
+    });
+
+    test('a zone without administrators lists none, a zone of someone else or one that does not exist answers 404', async () => {
+        // Arrange
+        const [empty, mine] = await Promise.all([createZone(3), createZone(3)]);
+        const admin = await createAdmin();
+        const owner = await createZoneAdmin([mine]);
+        const missing = '00000000-0000-4000-8000-000000000000';
+
+        // Act
+        const [none, notMine, gone, adminGone] = await Promise.all([
+            adminsForAdmin(admin.token, empty.id),
+            adminsForZoneAdmin(owner.token, empty.id),
+            adminsForZoneAdmin(owner.token, missing),
+            adminsForAdmin(admin.token, missing),
+        ]);
+
+        // Assert
+        expect(none.status).toBe(200);
+        expect([none.body.admins, none.body.invitations]).toEqual([[], []]);
+        for (const res of [notMine, gone, adminGone]) {
+            expect(res.status).toBe(404);
+            expect(res.body).toEqual({ code: 'ZONE_NOT_FOUND', message: 'Zone not found' });
+        }
+    });
+
+    test('each list is only for its role and session', async () => {
+        // Arrange
+        const zona = await createZone(3);
+        const admin = await createAdmin();
+        const owner = await createZoneAdmin([zona]);
+        const user = await createInvitee();
+
+        // Act
+        const [userSession, asUser, adminOnPanel, zoneAdminOnAdmin] = await Promise.all([
+            adminsForZoneAdmin(owner.userToken, zona.id),
+            adminsForZoneAdmin(user.token, zona.id),
+            adminsForZoneAdmin(admin.token, zona.id),
+            adminsForAdmin(owner.token, zona.id),
+        ]);
+
+        // Assert
+        expect([userSession.status, userSession.body.code]).toEqual([403, 'WRONG_SESSION']);
+        for (const res of [asUser, adminOnPanel, zoneAdminOnAdmin]) {
+            expect([res.status, res.body.code]).toEqual([403, 'FORBIDDEN_ROLE']);
+        }
+    });
+});

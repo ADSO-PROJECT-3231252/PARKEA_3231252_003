@@ -18,8 +18,10 @@ router.get('/zones/:id/reservations', reservasDeHoy);
 // HU-36: reply once to a review of a managed zone.
 router.post('/reviews/:reviewId/reply', replyToReview);
 
-// HU-38 (#494): invite an account to administer one of their zones. The
-// super admin approves it after the account accepts.
+// HU-38 (#494): "Administradores" of one of their zones, and invite an
+// account to administer it. The super admin approves it after the account
+// accepts.
+router.get('/zones/:id/admins', zoneInvitations.listForZoneAdmin);
 router.post('/zones/:id/invitations', zoneInvitationLimiter, validarInvitacion, zoneInvitations.invite);
 
 module.exports = router;

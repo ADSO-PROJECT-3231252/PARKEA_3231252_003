@@ -43,7 +43,9 @@ router.post('/zone-requests/:id/reject', zoneRequestController.rechazarSolicitud
 // HU-36: hide a review and record the moderation action.
 router.patch('/reviews/:reviewId/hide', hideReview);
 
-// HU-38 (#494): invite an account to administer a zone; it only has to accept
+// HU-38 (#494): the administrators and open invitations of a zone, and
+// invite an account to administer it (it only has to accept)
+router.get('/zones/:id/admins', zoneInvitations.listForAdmin);
 router.post('/zones/:id/invitations', zoneInvitationLimiter, validarInvitacion, zoneInvitations.invite);
 // HU-38 (#494) AC-03: "Unirse a una zona" in "Solicitudes", the invitations
 // of a zone administrator that the account accepted

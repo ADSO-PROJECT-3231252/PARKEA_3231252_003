@@ -413,8 +413,104 @@ function review(approve) {
     };
 }
 
+// The administrators of a zone, oldest first, and its open invitations
+async function administratorsOf(zoneId, transaction) {
+    return ZoneAdmin.findAll({
+        where: { zoneId },
+        include: [{ model: Usuario, as: 'user', attributes: ['id', 'fullName', 'email'] }],
+        order: [['created_at', 'ASC'], ['user_id', 'ASC']],
+        transaction,
+    });
+}
+
+// GET /api/my-parking/zones/:id/admins — "Administradores" in "Mi
+// parqueadero": the administrators of one of their zones and the invitations
+// they accepted that wait for the super admin, by short name (HU-34 AC-05:
+// the panel never shows an email). The Pending invitations are only seen by
+// the super admin.
+async function listForZoneAdmin(req, res, next) {
+    try {
+        const zoneId = req.params.id;
+        const body = await sequelize.transaction(async (transaction) => {
+            if (!(await managesZone(req.usuario.id, zoneId, { transaction }))) return null;
+            const [admins, waiting] = await Promise.all([
+                administratorsOf(zoneId, transaction),
+                ZoneAdminInvitation.findAll({
+                    where: { zoneId, status: 'Accepted' },
+                    include: [{ model: Usuario, as: 'invitedUser', attributes: ['id', 'fullName'] }],
+                    order: [['responded_at', 'ASC'], ['id', 'ASC']],
+                    transaction,
+                }),
+            ]);
+            return {
+                admins: admins.map((row) => ({
+                    id: row.user.id,
+                    name: shortName(row.user.fullName),
+                    you: row.user.id === req.usuario.id,
+                    since: row.created_at,
+                })),
+                awaitingApproval: waiting.map((row) => ({
+                    id: row.id,
+                    name: shortName(row.invitedUser.fullName),
+                    acceptedAt: row.respondedAt,
+                })),
+            };
+        });
+        return body ? res.status(200).json(body) : res.status(404).json(ZONE_NOT_FOUND);
+    } catch (error) {
+        return next(error);
+    }
+}
+
+// GET /api/admin/zones/:id/admins — the super admin: the administrators of
+// any zone with their full name and email, and its open invitations (the
+// Pending ones before their date, and the accepted ones that wait).
+async function listForAdmin(req, res, next) {
+    try {
+        const zoneId = req.params.id;
+        const now = new Date();
+        const body = await sequelize.transaction(async (transaction) => {
+            const zone = await Zona.findByPk(zoneId, { attributes: ['id', 'name'], transaction });
+            if (!zone) return null;
+            const [admins, open] = await Promise.all([
+                administratorsOf(zoneId, transaction),
+                ZoneAdminInvitation.findAll({
+                    where: { zoneId, status: OPEN },
+                    include: [
+                        { model: Usuario, as: 'invitedUser', attributes: ['id', 'fullName', 'email'] },
+                        { model: Usuario, as: 'inviter', attributes: ['id', 'fullName'] },
+                    ],
+                    order: [['created_at', 'ASC'], ['id', 'ASC']],
+                    transaction,
+                }),
+            ]);
+            return {
+                zone: { id: zone.id, name: zone.name },
+                admins: admins.map((row) => ({
+                    id: row.user.id, fullName: row.user.fullName, email: row.user.email, since: row.created_at,
+                })),
+                invitations: open.filter((row) => !isExpired(row, now)).map((row) => ({
+                    id: row.id,
+                    status: row.status,
+                    requiresApproval: row.requiresApproval,
+                    invitedUser: { id: row.invitedUser.id, fullName: row.invitedUser.fullName, email: row.invitedUser.email },
+                    inviter: person(row.inviter),
+                    createdAt: row.createdAt,
+                    expiresAt: row.expiresAt,
+                    respondedAt: row.respondedAt,
+                })),
+            };
+        });
+        return body ? res.status(200).json(body) : res.status(404).json(ZONE_NOT_FOUND);
+    } catch (error) {
+        return next(error);
+    }
+}
+
 module.exports = {
     invite,
+    listForZoneAdmin,
+    listForAdmin,
     listToReview,
     approve: review(true),
     deny: review(false),
