@@ -196,9 +196,11 @@ export default function MyParking() {
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-parkea-50 text-parkea-600" aria-hidden="true">
                     <SquareParking className="h-6 w-6" />
                 </span>
-                <h2 className="text-subtitle font-display uppercase text-neutral-900">Todavía no tienes zonas a tu cargo</h2>
+                {/* HU-38 (#494) AC-05: also when the super admin removed them
+                    from their last zone, which does not take away the role */}
+                <h2 className="text-subtitle font-display uppercase text-neutral-900">No administras ninguna zona en este momento</h2>
                 <p className="max-w-md text-body text-neutral-600">
-                    Cuando el administrador de PARKEA te asigne una zona, la verás aquí.
+                    Si te invitan a una zona o te aprueban una solicitud, la verás aquí.
                 </p>
             </div>
         );

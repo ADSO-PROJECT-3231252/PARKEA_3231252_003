@@ -134,7 +134,9 @@ describe('"Mi parqueadero": the zones of the zone administrator (#487)', () => {
         renderList();
 
         // Assert
-        expect(await screen.findByRole('heading', { name: 'Todavía no tienes zonas a tu cargo' })).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { name: 'No administras ninguna zona en este momento' })).toBeInTheDocument();
+        // HU-38 (#494) AC-05: also after the super admin removed the last one
+        expect(screen.getByText('Si te invitan a una zona o te aprueban una solicitud, la verás aquí.')).toBeInTheDocument();
     });
 
     test('a failed reading says why and can be repeated', async () => {

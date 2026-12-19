@@ -40,6 +40,7 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import TodayReservations from '../components/TodayReservations';
 import ZonePhotoPanel from '../components/ZonePhotoPanel';
 import MyParkingReviews from '../components/MyParkingReviews';
+import MyParkingAdmins from '../components/MyParkingAdmins';
 
 const PAGE_CLASS = 'mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6';
 
@@ -543,6 +544,11 @@ export default function MyParkingZone() {
             {/* HU-36 AC-06 (#491): the reviews of the zone, at the whole width */}
             <div className="mt-6">
                 <MyParkingReviews zoneId={zone.id} />
+            </div>
+
+            {/* HU-38 (#494): who administers the zone, and invite someone */}
+            <div className="mt-6">
+                <MyParkingAdmins zoneId={zone.id} />
             </div>
 
             <ConfirmDialog
