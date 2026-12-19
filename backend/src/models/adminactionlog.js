@@ -38,6 +38,9 @@ module.exports = (sequelize, DataTypes) => {
                 'role_changed', 'status_changed',
                 'request_approved', 'request_rejected', 'zone_admin_added',
                 'zone_admin_removed', 'zone_photo_removed', 'review_hidden',
+                // HU-38 (#494)
+                'zone_admin_invited', 'zone_admin_invitation_accepted',
+                'zone_admin_invitation_rejected', 'zone_admin_invitation_approved',
             ),
             allowNull: false,
         },

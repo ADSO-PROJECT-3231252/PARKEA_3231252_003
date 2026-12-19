@@ -1,7 +1,9 @@
-// HU-38 (#494): the migration of zone_admin_invitations against a real MySQL
-// database: it publishes only the finished table, undoes and redoes the same
-// schema, cleans what a run that stopped halfway left, and the rules of each
-// status are kept by the database.
+// HU-38 (#494): the migrations of zone_admin_invitations and of the new
+// actions of the change log, against a real MySQL database. The table is
+// published only when finished, undone and done again with the same schema,
+// built after a run that stopped halfway, and the rules of each status are
+// kept by the database. The actions are added once and undone only without
+// rows that use them.
 const { Sequelize } = require('sequelize');
 const { testDatabaseUrl, sequelizeCli } = require('./globalSetup');
 
@@ -260,4 +262,93 @@ describe('The migration of the zone administrator invitations (#494)', () => {
             { invited: invitedId, inviter: null },
         ]);
     });
+});
+
+describe('The migration of the invitation actions of the change log (#494)', () => {
+    const ACTIONS = '20261219100100-add-invitation-actions-to-admin-action-logs.js';
+    const OLD = "enum('role_changed','status_changed','request_approved','request_rejected','zone_admin_added','zone_admin_removed','zone_photo_removed','review_hidden')";
+    const NEW = "enum('role_changed','status_changed','request_approved','request_rejected','zone_admin_added','zone_admin_removed','zone_photo_removed','review_hidden','zone_admin_invited','zone_admin_invitation_accepted','zone_admin_invitation_rejected','zone_admin_invitation_approved')";
+    const url = new URL(testDatabaseUrl());
+    url.pathname = `/${decodeURIComponent(url.pathname.slice(1)).replace(/_test$/, '')}_invitation_actions_test`;
+    const URL_ = url.toString();
+    let db;
+    let adminId;
+    const rows = async (sql, replacements) => (await db.query(sql, { replacements }))[0];
+    const actionType = async () => (await rows(`
+        SELECT COLUMN_TYPE AS type FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admin_action_logs' AND COLUMN_NAME = 'action'
+    `))[0].type;
+    const createTable = async () => (await rows('SHOW CREATE TABLE admin_action_logs'))[0]['Create Table'];
+    const log = (action) => errnoOf(db, `
+        INSERT INTO admin_action_logs (id, admin_id, target_user_id, action, details, created_at)
+        VALUES (UUID(), ?, ?, ?, 'x', UTC_TIMESTAMP())
+    `, [adminId, adminId, action]);
+
+    beforeAll(async () => {
+        sequelizeCli('db:drop', URL_);
+        sequelizeCli('db:create', URL_);
+        sequelizeCli('db:migrate', URL_, ['--to', MIGRATION]);
+        sequelizeCli('db:seed:all', URL_);
+        db = new Sequelize(URL_, { logging: false, pool: { max: 1 } });
+        [{ id: adminId }] = await rows('SELECT id FROM users WHERE is_primary_admin = 1');
+        await log('status_changed');
+        sequelizeCli('db:migrate', URL_, ['--to', ACTIONS]);
+    }, 180000);
+
+    afterAll(async () => {
+        await db?.close();
+        sequelizeCli('db:drop', URL_);
+    }, 60000);
+
+    test('it adds the four actions after the old ones, and keeps the rows', async () => {
+        // Assert
+        expect(await actionType()).toBe(NEW);
+        expect(await rows('SELECT action FROM admin_action_logs')).toEqual([{ action: 'status_changed' }]);
+        for (const action of ['zone_admin_invited', 'zone_admin_invitation_accepted', 'zone_admin_invitation_rejected', 'zone_admin_invitation_approved']) {
+            expect(await log(action)).toBeNull();
+        }
+        expect(await log('zone_admin_invitation_cancelled')).not.toBeNull();
+        await db.query("DELETE FROM admin_action_logs WHERE action LIKE 'zone\\_admin\\_invit%'");
+    });
+
+    test('running up again over a migrated database changes nothing', async () => {
+        // Arrange
+        const migration = require(`../../src/migrations/${ACTIONS}`);
+        const before = await createTable();
+        const statements = [];
+        const query = db.query.bind(db);
+        const spy = jest.spyOn(db, 'query').mockImplementation((sql, options) => {
+            statements.push(String(sql));
+            return query(sql, options);
+        });
+
+        // Act
+        try {
+            await migration.up(db.getQueryInterface());
+        } finally {
+            spy.mockRestore();
+        }
+
+        // Assert
+        expect(statements.filter((sql) => !/^\s*SELECT\b/i.test(sql))).toEqual([]);
+        expect(await createTable()).toBe(before);
+    });
+
+    test('undoing it is refused while a row has a new action, and then gives back the old list', async () => {
+        // Arrange
+        const migrated = await createTable();
+        expect(await log('zone_admin_invited')).toBeNull();
+
+        // Act + Assert: refused, and nothing changes
+        expect(() => sequelizeCli('db:migrate:undo', URL_, ['--name', ACTIONS])).toThrow(/1 row\(s\) with an invitation action/);
+        expect(await actionType()).toBe(NEW);
+
+        // Without the row it is undone, and done again gives the same table
+        await db.query("DELETE FROM admin_action_logs WHERE action = 'zone_admin_invited'");
+        sequelizeCli('db:migrate:undo', URL_, ['--name', ACTIONS]);
+        expect(await actionType()).toBe(OLD);
+        expect(await rows('SELECT action FROM admin_action_logs')).toEqual([{ action: 'status_changed' }]);
+        sequelizeCli('db:migrate', URL_, ['--to', ACTIONS]);
+        expect(await createTable()).toBe(migrated);
+    }, 120000);
 });
