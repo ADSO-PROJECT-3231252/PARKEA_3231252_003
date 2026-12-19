@@ -336,7 +336,7 @@ function EditZoneForm({ initialZone, adminTypes, forZoneAdmin }) {
                 </div>
 
                 {/* AC-06 / AC-07: cancel, activate or deactivate, and save */}
-                <div className="flex flex-col-reverse gap-3 border-t border-neutral-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+                <div data-zone-edit-actions className="flex flex-col-reverse gap-3 border-t border-neutral-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
                     <button
                         type="button"
                         onClick={handleCancel}
