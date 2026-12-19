@@ -88,6 +88,18 @@ const errorMessages = {
     ZONE_REQUEST_ACCOUNT_DEACTIVATED: 'La cuenta que envió esta solicitud está desactivada. Actívala en "Gestión de usuarios" para aprobarla, o recházala.',
     ZONE_REQUEST_ACCOUNT_IS_ADMIN: 'La cuenta que envió esta solicitud ahora es administrador de PARKEA y no puede administrar una zona. Solo se puede rechazar.',
 
+    // Invitations to administer a zone (HU-38, #494). The screens read their
+    // list again after the answers that mean it changed, so these do not ask
+    // to update it
+    ZONE_INVITATION_SELF: 'No puedes invitarte a ti mismo.',
+    ZONE_INVITATION_NOT_FOUND: 'Esta invitación ya no está disponible.',
+    ZONE_INVITATION_EXPIRED: 'Esta invitación ya venció. Pídele a quien te invitó que te invite de nuevo.',
+    ZONE_INVITATION_ALREADY_ANSWERED: 'Esta invitación ya fue respondida.',
+    ZONE_INVITATION_ALREADY_REVIEWED: 'Otro administrador ya respondió esta solicitud.',
+    ZONE_INVITATION_ACCOUNT_DEACTIVATED: 'La cuenta de esta persona está desactivada. Actívala en "Gestión de usuarios" para aprobarla, o recházala.',
+    ZONE_INVITATION_ACCOUNT_IS_ADMIN: 'Esta persona ahora es administrador de PARKEA y no puede administrar una zona. Solo se puede rechazar.',
+    ZONE_ADMIN_NOT_FOUND: 'Esta persona ya no administra esta zona.',
+
     // Reviews (HU-36, #491). The screens read the list again after each one,
     // so they do not ask to update it
     RESERVATION_NOT_FINISHED: 'Solo puedes calificar una reserva finalizada.',
