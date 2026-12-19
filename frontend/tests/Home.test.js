@@ -341,7 +341,7 @@ describe('The motion of the three homes (#330)', () => {
         getZones.mockReset().mockResolvedValue({ data: { zones: [] } });
     });
 
-        test('the admin title can wrap inside words only while the display font loads (#506)', async () => {
+    test('the admin title can wrap inside words only while the display font loads (#506)', async () => {
         // Arrange
         signIn('admin');
 
