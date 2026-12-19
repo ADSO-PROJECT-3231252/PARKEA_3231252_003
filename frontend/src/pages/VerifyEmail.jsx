@@ -59,7 +59,7 @@ export default function VerifyEmail() {
     if (state === 'invalid') {
         return (
             <AuthCard pageTitle="Enlace no válido" title="Enlace no válido" icon={MailX}>
-                <p role="alert" className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center mb-4">
+                <p role="alert" className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center mb-4">
                     {translateError('VERIFICATION_TOKEN_INVALID')}
                 </p>
                 <p className="font-sans text-body text-neutral-600 text-center mb-5">
@@ -80,7 +80,7 @@ export default function VerifyEmail() {
     if (state === 'failed') {
         return (
             <AuthCard pageTitle="Confirmar correo" title="Confirmar correo" icon={MailCheck}>
-                <p role="alert" className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center mb-5">
+                <p role="alert" className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center mb-5">
                     {error}
                 </p>
                 <button

@@ -432,7 +432,7 @@ export default function AdminUsers() {
                 is always in the page so screen readers announce the new text. */}
             <div role="status" aria-live="polite">
                 {successMessage && (
-                    <p className="mt-4 flex items-center gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700">
+                    <p className="motion-safe:animate-fade-in mt-4 flex items-center gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700">
                         <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {successMessage}
                     </p>
@@ -556,7 +556,7 @@ export default function AdminUsers() {
                 )}
 
                 {!loading && error && (
-                    <div role="alert" className="flex flex-col items-start gap-3 p-6">
+                    <div role="alert" className="motion-safe:animate-fade-in flex flex-col items-start gap-3 p-6">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {loadErrorText('No pudimos cargar los usuarios.', error)}

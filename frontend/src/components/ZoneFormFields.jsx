@@ -280,7 +280,7 @@ export default function ZoneFormFields({
                     ref={serverErrorRef}
                     tabIndex={-1}
                     role="alert"
-                    className="mx-5 mt-5 rounded-md bg-danger-soft px-3 py-2 text-center text-caption text-danger focus:outline-none sm:mx-8 sm:mt-8"
+                    className="motion-safe:animate-fade-in mx-5 mt-5 rounded-md bg-danger-soft px-3 py-2 text-center text-caption text-danger focus:outline-none sm:mx-8 sm:mt-8"
                 >
                     {serverError}
                 </p>

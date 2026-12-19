@@ -138,17 +138,17 @@ export default function Login() {
                     </div>
 
                     {flash && !serverError && (
-                        <p role="status" className="text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center">
+                        <p role="status" className="motion-safe:animate-fade-in text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center">
                             {flash}
                         </p>
                     )}
                     {sessionEnded && !serverError && (
-                        <p role="alert" className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
+                        <p role="alert" className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
                             {sessionEnded}
                         </p>
                     )}
                     {serverError && (
-                        <p role="alert" className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
+                        <p role="alert" className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
                             {serverError}
                             {/* #482: the account signs in on the login of administrators */}
                             {serverErrorCode === 'USE_ADMIN_LOGIN' && (

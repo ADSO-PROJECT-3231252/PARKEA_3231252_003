@@ -224,7 +224,7 @@ export default function JoinZoneRequests({ headingRef, onPendingCount }) {
                     <p
                         ref={successRef}
                         tabIndex={-1}
-                        className="mt-4 flex items-center gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600"
+                        className="motion-safe:animate-fade-in mt-4 flex items-center gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600"
                     >
                         <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {success}
@@ -259,7 +259,7 @@ export default function JoinZoneRequests({ headingRef, onPendingCount }) {
                 )}
 
                 {failure && (
-                    <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-neutral-200 bg-white p-6">
+                    <div role="alert" className="motion-safe:animate-fade-in flex flex-col items-start gap-3 rounded-lg border border-neutral-200 bg-white p-6">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {loadErrorText('No pudimos cargar las solicitudes.', failure)}

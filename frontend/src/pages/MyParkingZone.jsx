@@ -200,7 +200,7 @@ function Notice({ tone, icon: Icon, children, ...props }) {
         danger: 'border-danger/30 bg-danger-soft text-danger',
     };
     return (
-        <p {...props} className={`flex items-start gap-2 rounded-lg border px-4 py-3 text-label ${colors[tone]}`}>
+        <p {...props} className={`motion-safe:animate-fade-in flex items-start gap-2 rounded-lg border px-4 py-3 text-label ${colors[tone]}`}>
             <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{children}</span>
         </p>
@@ -379,7 +379,7 @@ export default function MyParkingZone() {
                         Cargando la zona…
                     </p>
                 ) : (
-                    <div role="alert" className="mt-6 flex flex-col items-start gap-3 rounded-lg border border-neutral-200 bg-white p-6">
+                    <div role="alert" className="motion-safe:animate-fade-in mt-6 flex flex-col items-start gap-3 rounded-lg border border-neutral-200 bg-white p-6">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {notFound

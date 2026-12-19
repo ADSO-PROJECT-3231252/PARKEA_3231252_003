@@ -54,7 +54,7 @@ export default function AdminZonePhoto({ zone, onRemoved }) {
             )}
             <div role="status" aria-live="polite">
                 {message && (
-                    <p ref={statusRef} tabIndex={-1} className="mt-3 flex items-start gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700 focus:outline-none">
+                    <p ref={statusRef} tabIndex={-1} className="motion-safe:animate-fade-in mt-3 flex items-start gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700 focus:outline-none">
                         <CheckCircle2 className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
                         {message}
                     </p>

@@ -297,7 +297,7 @@ export default function RegisterVehicle() {
                         ref={serverErrorRef}
                         tabIndex={-1}
                         role="alert"
-                        className="mb-6 rounded-md bg-danger-soft px-3 py-2 text-center text-caption text-danger focus:outline-none"
+                        className="motion-safe:animate-fade-in mb-6 rounded-md bg-danger-soft px-3 py-2 text-center text-caption text-danger focus:outline-none"
                     >
                         {serverError}
                     </p>

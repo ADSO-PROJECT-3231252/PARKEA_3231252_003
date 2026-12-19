@@ -265,7 +265,7 @@ export default function AdminPqrs() {
                 )}
 
                 {failure && (
-                    <div role="alert" className="mt-6 rounded-lg border border-danger-soft bg-danger-soft p-5">
+                    <div role="alert" className="motion-safe:animate-fade-in mt-6 rounded-lg border border-danger-soft bg-danger-soft p-5">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4" aria-hidden="true" />
                             {loadErrorText('No pudimos cargar las PQRS.', failure)}

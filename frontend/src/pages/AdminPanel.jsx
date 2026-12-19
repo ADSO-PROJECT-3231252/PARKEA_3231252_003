@@ -367,7 +367,7 @@ export default function AdminPanel() {
                             // HU-31: a zone can have one alert for each type
                             key={`${alert.type}-${alert.zoneId ?? index}-${alert.vehicleType ?? ''}`}
                             role="alert"
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning bg-warning-soft px-5 py-4"
+                            className="motion-safe:animate-fade-in flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning bg-warning-soft px-5 py-4"
                         >
                             <div className="flex min-w-0 items-center gap-3"><AlertTriangle
                                 className="h-5 w-5 shrink-0 text-warning"

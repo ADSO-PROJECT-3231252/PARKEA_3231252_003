@@ -220,7 +220,7 @@ export default function Register() {
                     </div>
 
                     {serverError && (
-                        <p role="alert" className="mb-2 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
+                        <p role="alert" className="motion-safe:animate-fade-in mb-2 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
                             {serverError}
                         </p>
                     )}

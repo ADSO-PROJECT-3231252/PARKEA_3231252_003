@@ -66,7 +66,7 @@ export default function ResendVerification() {
                     ref={sentRef}
                     tabIndex={-1}
                     role="status"
-                    className="text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center focus:outline-none"
+                    className="motion-safe:animate-fade-in text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center focus:outline-none"
                 >
                     Si la cuenta aún no está confirmada, te enviamos un nuevo enlace. Revisa tu correo.
                 </p>
@@ -77,7 +77,7 @@ export default function ResendVerification() {
                         activar tu cuenta.
                     </p>
                     {serverError && (
-                        <p role="alert" className="mb-4 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
+                        <p role="alert" className="motion-safe:animate-fade-in mb-4 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
                             {serverError}
                         </p>
                     )}

@@ -10,7 +10,7 @@ const ReviewNotice = forwardRef(function ReviewNotice({ children }, ref) {
             ref={ref}
             tabIndex={-1}
             role="status"
-            className="mt-3 flex items-start gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700 focus:outline-none"
+            className="motion-safe:animate-fade-in mt-3 flex items-start gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700 focus:outline-none"
         >
             <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             {children}

@@ -123,7 +123,7 @@ export default function AdminLogin() {
                         {sessionEnded && !serverError && (
                             <p
                                 role="alert"
-                                className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
+                                className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
                             >
                                 {sessionEnded}
                             </p>
@@ -131,7 +131,7 @@ export default function AdminLogin() {
                         {serverError && (
                             <p
                                 role="alert"
-                                className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
+                                className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
                             >
                                 {serverError}
                                 {/* #482: the account signs in on the login of users */}

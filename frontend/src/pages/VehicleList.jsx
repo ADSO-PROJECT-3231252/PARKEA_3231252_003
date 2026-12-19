@@ -392,13 +392,13 @@ export default function VehicleList() {
             </div>
 
             {flash && (
-                <p role="status" className="mt-4 rounded-md bg-parkea-50 px-3 py-2 text-center text-caption text-parkea-700">
+                <p role="status" className="motion-safe:animate-fade-in mt-4 rounded-md bg-parkea-50 px-3 py-2 text-center text-caption text-parkea-700">
                     {flash}
                 </p>
             )}
 
             {pageError && (
-                <p ref={pageErrorRef} tabIndex={-1} role="alert" className="mt-4 rounded-md bg-danger-soft px-3 py-2 text-body text-danger focus:outline-none">
+                <p ref={pageErrorRef} tabIndex={-1} role="alert" className="motion-safe:animate-fade-in mt-4 rounded-md bg-danger-soft px-3 py-2 text-body text-danger focus:outline-none">
                     {pageError}
                 </p>
             )}
@@ -411,7 +411,7 @@ export default function VehicleList() {
                 )}
 
                 {!loading && error && (
-                    <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
+                    <div role="alert" className="motion-safe:animate-fade-in flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {loadErrorText('No pudimos cargar tus vehículos.', error)}

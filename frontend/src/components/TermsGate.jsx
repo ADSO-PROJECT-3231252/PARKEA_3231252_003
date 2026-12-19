@@ -132,7 +132,7 @@ export default function TermsGate() {
                 )}
 
                 {serverError && (
-                    <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-caption text-danger">
+                    <p role="alert" className="motion-safe:animate-fade-in rounded-md bg-danger-soft px-3 py-2 text-caption text-danger">
                         {serverError}
                     </p>
                 )}

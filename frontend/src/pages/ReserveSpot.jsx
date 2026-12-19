@@ -541,7 +541,7 @@ export default function ReserveSpot() {
             <div className="mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6">
                 <title>Reservar cupo | PARKEA</title>
                 <h1 className="text-title font-display uppercase text-neutral-900">Reservar cupo</h1>
-                <div role="alert" className="mt-6 flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
+                <div role="alert" className="motion-safe:animate-fade-in mt-6 flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                     <p className="flex items-center gap-2 text-body text-danger">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {loadErrorText('No pudimos cargar esta zona.', zoneError, null)}
@@ -734,13 +734,13 @@ export default function ReserveSpot() {
             <ZoneHours zone={zone} entry={startDateTime ?? combineDateTime(form.startDate, '12:00')} />
 
             {zone.isActive === false && (
-                <p id="zone-inactive-notice" role="alert" className="mt-6 rounded-md bg-danger-soft px-3 py-2 text-body text-danger">
+                <p id="zone-inactive-notice" role="alert" className="motion-safe:animate-fade-in mt-6 rounded-md bg-danger-soft px-3 py-2 text-body text-danger">
                     {translateError('ZONE_INACTIVE')}
                 </p>
             )}
 
             {pendingBalance && serverErrorCode !== 'PENDING_BALANCE' && (
-                <div role="alert" className="mt-6 flex flex-col items-start gap-2 rounded-md bg-danger-soft px-3 py-2">
+                <div role="alert" className="motion-safe:animate-fade-in mt-6 flex flex-col items-start gap-2 rounded-md bg-danger-soft px-3 py-2">
                     <p className="text-body text-danger">{translateError('PENDING_BALANCE')}</p>
                     <Link to="/reservations" className="rounded-md border border-danger px-3 py-1 text-caption text-danger transition-colors hover:bg-white">
                         Ver mis reservas
@@ -754,7 +754,7 @@ export default function ReserveSpot() {
 
                 <div className="mt-6 space-y-6">
                     {vehiclesError && (
-                        <div role="alert" className="flex items-center justify-between gap-3 rounded-md bg-danger-soft px-3 py-2">
+                        <div role="alert" className="motion-safe:animate-fade-in flex items-center justify-between gap-3 rounded-md bg-danger-soft px-3 py-2">
                             <p className="text-caption text-danger">{loadErrorText('No pudimos cargar tus vehículos.', vehiclesError, null)}</p>
                             <button
                                 type="button"
@@ -999,7 +999,7 @@ export default function ReserveSpot() {
                     </p>
 
                     {serverErrorCode && (
-                        <div role="alert" className="flex flex-col items-center gap-2 rounded-md bg-danger-soft px-3 py-2 text-center">
+                        <div role="alert" className="motion-safe:animate-fade-in flex flex-col items-center gap-2 rounded-md bg-danger-soft px-3 py-2 text-center">
                             <p className="text-caption text-danger">{translateError(serverErrorCode)}</p>
                             {/* HU-27 AC-11 and #299: the balance and the reservations waiting for payment are paid from the list of reservations */}
                             {(serverErrorCode === 'PENDING_BALANCE' || serverErrorCode === 'TOO_MANY_PENDING_RESERVATIONS') && (

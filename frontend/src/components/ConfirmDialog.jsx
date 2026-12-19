@@ -145,7 +145,7 @@ export default function ConfirmDialog({
                 {error && (
                     <p
                         role="alert"
-                        className={`mt-4 rounded-md bg-danger-soft px-3 py-2 text-caption
+                        className={`motion-safe:animate-fade-in mt-4 rounded-md bg-danger-soft px-3 py-2 text-caption
                             text-danger`}
                     >
                         {error}

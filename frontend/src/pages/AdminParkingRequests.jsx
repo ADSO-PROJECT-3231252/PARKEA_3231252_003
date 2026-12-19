@@ -458,7 +458,7 @@ export default function AdminParkingRequests() {
                                 <p
                                     ref={successRef}
                                     tabIndex={-1}
-                                    className="mt-4 flex items-center gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600"
+                                    className="motion-safe:animate-fade-in mt-4 flex items-center gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600"
                                 >
                                     <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                                     {successMessage}

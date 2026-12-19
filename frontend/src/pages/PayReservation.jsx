@@ -369,7 +369,7 @@ export default function PayReservation() {
             <div className={PAGE_SHELL}>
                 <title>Pago de reserva | PARKEA</title>
                 <h1 className="sr-only">Pago de reserva</h1>
-                <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
+                <div role="alert" className="motion-safe:animate-fade-in flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                     <p className="flex items-center gap-2 text-body text-danger">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {loadErrorText('No pudimos cargar esta reserva.', loadError, null)}
@@ -826,7 +826,7 @@ export default function PayReservation() {
                         ref={expiredRef}
                         tabIndex={-1}
                         role="alert"
-                        className="mt-6 flex flex-col items-start gap-3 rounded-md bg-danger-soft px-4 py-3 text-body text-danger focus:outline-none"
+                        className="motion-safe:animate-fade-in mt-6 flex flex-col items-start gap-3 rounded-md bg-danger-soft px-4 py-3 text-body text-danger focus:outline-none"
                     >
                         <p className="flex items-center gap-2">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />

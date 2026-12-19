@@ -98,7 +98,7 @@ export default function MyParkingAdmins({ zoneId }) {
             {!data && !failure && <p role="status" className="mt-4 text-body text-neutral-600">Cargando los administradores…</p>}
 
             {failure && (
-                <div role="alert" className="mt-4 rounded-lg border border-danger-soft bg-danger-soft p-4">
+                <div role="alert" className="motion-safe:animate-fade-in mt-4 rounded-lg border border-danger-soft bg-danger-soft p-4">
                     <p className="flex items-center gap-2 text-body text-danger">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {loadErrorText('No pudimos cargar los administradores.', failure)}
@@ -184,10 +184,10 @@ export default function MyParkingAdmins({ zoneId }) {
                     <p id="zone-invite-error" role="alert" className="mt-1 text-caption text-danger">{fieldError}</p>
                 )}
                 {generalError && (
-                    <p role="alert" ref={feedbackRef} tabIndex={-1} className="mt-3 rounded-md bg-danger-soft p-3 text-danger">{generalError}</p>
+                    <p role="alert" ref={feedbackRef} tabIndex={-1} className="motion-safe:animate-fade-in mt-3 rounded-md bg-danger-soft p-3 text-danger">{generalError}</p>
                 )}
                 {notice && (
-                    <p role="status" ref={feedbackRef} tabIndex={-1} className="mt-3 rounded-md bg-parkea-50 px-3 py-2 text-body text-parkea-700">
+                    <p role="status" ref={feedbackRef} tabIndex={-1} className="motion-safe:animate-fade-in mt-3 rounded-md bg-parkea-50 px-3 py-2 text-body text-parkea-700">
                         {notice}
                     </p>
                 )}

@@ -92,7 +92,7 @@ p-8 text-center"
                         ref={invalidRef}
                         tabIndex={-1}
                         role="alert"
-                        className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 mb-4 focus:outline-none"
+                        className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2 mb-4 focus:outline-none"
                     >
                         {translateError('RESET_TOKEN_INVALID')}
                     </p>
@@ -134,7 +134,7 @@ p-8 text-center"
                 {serverError && (
                     <p
                         role="alert"
-                        className="mb-4 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
+                        className="motion-safe:animate-fade-in mb-4 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
                     >
                         {serverError}
                     </p>

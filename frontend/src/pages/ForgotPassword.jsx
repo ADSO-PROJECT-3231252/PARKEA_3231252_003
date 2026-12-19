@@ -92,7 +92,7 @@ export default function ForgotPassword() {
                         ref={sentRef}
                         tabIndex={-1}
                         role="status"
-                        className="text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center focus:outline-none"
+                        className="motion-safe:animate-fade-in text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center focus:outline-none"
                     >
                         Si existe una cuenta con ese correo, te hemos enviado un enlace de recuperación.
                     </p>
@@ -105,7 +105,7 @@ export default function ForgotPassword() {
                         {serverError && (
                             <p
                                 role="alert"
-                                className="mb-4 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
+                                className="motion-safe:animate-fade-in mb-4 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
                             >
                                 {serverError}
                             </p>

@@ -193,7 +193,7 @@ export default function ZoneInvitations() {
                     role="status"
                     ref={noticeRef}
                     tabIndex={-1}
-                    className="mt-4 rounded-md bg-parkea-50 px-3 py-2 text-body text-parkea-700"
+                    className="motion-safe:animate-fade-in mt-4 rounded-md bg-parkea-50 px-3 py-2 text-body text-parkea-700"
                 >
                     {notice}
                 </p>
@@ -204,7 +204,7 @@ export default function ZoneInvitations() {
             )}
 
             {failure && (
-                <div role="alert" className="mt-6 rounded-lg border border-danger-soft bg-danger-soft p-5">
+                <div role="alert" className="motion-safe:animate-fade-in mt-6 rounded-lg border border-danger-soft bg-danger-soft p-5">
                     <p className="flex items-center gap-2 text-body text-danger">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {loadErrorText('No pudimos cargar tus invitaciones.', failure)}
