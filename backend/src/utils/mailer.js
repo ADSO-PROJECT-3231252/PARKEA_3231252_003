@@ -115,7 +115,7 @@ async function enviarInvitacionZona(destinatario, primerNombre, zoneName, invite
         title: 'Te invitaron a administrar un parqueadero',
         preview: `${quien} te invitó a administrar ${zoneName}.`,
         firstName: primerNombre,
-        message: `${quien} te invitó a administrar el parqueadero "${zoneName}" en PARKEA. Acepta o rechaza la invitación antes del ${expiresOn}.`,
+        message: `${quien} te invitó a administrar el parqueadero "${zoneName}" en PARKEA. Tienes hasta el ${expiresOn} (hora de Colombia) para aceptarla o rechazarla.`,
         buttonLabel: 'Ver invitación',
         url: invitationsUrl,
         note: inviter

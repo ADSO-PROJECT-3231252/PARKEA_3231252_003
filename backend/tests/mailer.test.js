@@ -272,13 +272,15 @@ describe('Zone administrator invitation email (HU-38, #494)', () => {
         const { enviarInvitacionZona } = loadMailer({ MAIL_FROM: 'no-reply@parkeaweb.me' });
 
         // Act
-        await enviarInvitacionZona('andres@correo.test', 'Andrés', 'Plaza <Central>', 'Laura G.', '25 de diciembre de 2026, 8:40 p. m.', URL_);
+        await enviarInvitacionZona('andres@correo.test', 'Andrés', 'Plaza <Central>', 'Laura G.', '25 de diciembre de 2026 a las 8:40 p. m.', URL_);
 
         // Assert
         const email = sendMail.mock.calls[0][0];
         expect(email.to).toBe('andres@correo.test');
         expect(email.subject).toBe('Te invitaron a administrar Plaza <Central> en PARKEA');
-        expect(email.text).toContain('Laura G. te invitó a administrar el parqueadero "Plaza <Central>" en PARKEA. Acepta o rechaza la invitación antes del 25 de diciembre de 2026, 8:40 p. m.');
+        expect(email.text).toContain('Laura G. te invitó a administrar el parqueadero "Plaza <Central>" en PARKEA. Tienes hasta el 25 de diciembre de 2026 a las 8:40 p. m. (hora de Colombia) para aceptarla o rechazarla.');
+        // The hour ends in "p. m.": no sentence ends in two periods
+        expect(email.text).not.toContain('..');
         expect(email.html).toContain('Plaza &lt;Central&gt;');
         expect(email.html).not.toContain('Plaza <Central>');
         expect(email.html).toContain('Hola, Andrés:');
@@ -293,7 +295,7 @@ describe('Zone administrator invitation email (HU-38, #494)', () => {
         const { enviarInvitacionZona } = loadMailer({});
 
         // Act
-        await enviarInvitacionZona('andres@correo.test', 'Andrés', 'Plaza Central', null, '25 de diciembre de 2026, 8:40 p. m.', URL_);
+        await enviarInvitacionZona('andres@correo.test', 'Andrés', 'Plaza Central', null, '25 de diciembre de 2026 a las 8:40 p. m.', URL_);
 
         // Assert
         const email = sendMail.mock.calls[0][0];
