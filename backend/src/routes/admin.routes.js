@@ -47,6 +47,8 @@ router.patch('/reviews/:reviewId/hide', hideReview);
 // invite an account to administer it (it only has to accept)
 router.get('/zones/:id/admins', zoneInvitations.listForAdmin);
 router.post('/zones/:id/invitations', zoneInvitationLimiter, validarInvitacion, zoneInvitations.invite);
+// AC-05: only the super admin removes an administrator from one zone
+router.delete('/zones/:zoneId/admins/:userId', zoneInvitations.removeAdministrator);
 // HU-38 (#494) AC-03: "Unirse a una zona" in "Solicitudes", the invitations
 // of a zone administrator that the account accepted
 router.get('/zone-invitations', zoneInvitations.listToReview);

@@ -507,8 +507,48 @@ async function listForAdmin(req, res, next) {
     }
 }
 
+// DELETE /api/admin/zones/:zoneId/admins/:userId — AC-05: only the super
+// admin removes an administrator from one zone. The account keeps its role
+// even with no zones left ("Mi parqueadero" then says so); "Cambiar rol"
+// (HU-32) is the way to take it back to user. A zone with no administrators
+// left belongs to the platform again.
+async function removeAdministrator(req, res, next) {
+    const adminId = req.usuario.id;
+    const { zoneId, userId } = req.params;
+    try {
+        const reply = await sequelize.transaction(async (transaction) => {
+            // Like "Cambiar rol": the two accounts first, in the order of their id
+            const accounts = await lockAccounts([adminId, userId], transaction);
+            const refused = actorRefused(req, accounts[adminId]);
+            if (refused) return { status: 403, body: refused };
+
+            const zone = await Zona.findByPk(zoneId, { attributes: ['id', 'name'], transaction });
+            if (!zone) return { status: 404, body: ZONE_NOT_FOUND };
+            // #502, #546: the account is locked, so a plain read finds the row
+            // and it is deleted by its id
+            const row = await ZoneAdmin.findOne({ where: { zoneId, userId }, attributes: ['id'], transaction });
+            if (!row) {
+                return { status: 404, body: { code: ErrorCodes.ZONE_ADMIN_NOT_FOUND, message: 'This account does not administer this zone' } };
+            }
+            await ZoneAdmin.destroy({ where: { id: row.id }, transaction });
+            await AdminActionLog.create({
+                adminId,
+                targetUserId: userId,
+                targetZoneId: zone.id,
+                action: 'zone_admin_removed',
+                details: `Removed as zone administrator of zone "${zone.name}"`,
+            }, { transaction });
+            return { status: 200, body: { message: 'Zone administrator removed' } };
+        });
+        return res.status(reply.status).json(reply.body);
+    } catch (error) {
+        return next(error);
+    }
+}
+
 module.exports = {
     invite,
+    removeAdministrator,
     listForZoneAdmin,
     listForAdmin,
     listToReview,

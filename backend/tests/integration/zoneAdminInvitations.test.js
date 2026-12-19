@@ -1057,3 +1057,128 @@ describe('"Administradores" of a zone', () => {
         }
     });
 });
+
+const removeAdmin = (token, zoneId, userId) => request(app).delete(`/api/admin/zones/${zoneId}/admins/${userId}`).set(bearer(token));
+
+describe('Removing an administrator from one zone (AC-05)', () => {
+    test('the super admin removes them from one zone: the other zones and the role stay, and the log says so', async () => {
+        // Arrange
+        const [zona, other] = await Promise.all([createZone(3), createZone(3)]);
+        const admin = await createAdmin();
+        const owner = await createZoneAdmin([zona, other]);
+
+        // Act
+        const res = await removeAdmin(admin.token, zona.id, owner.usuario.id);
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ message: 'Zone administrator removed' });
+        expect((await ZoneAdmin.findAll({ where: { userId: owner.usuario.id } })).map((row) => row.zoneId)).toEqual([other.id]);
+        expect(await roleOf(owner.usuario.id)).toBe('zone_admin');
+        expect(await logsOf(zona.id)).toEqual([{ adminId: admin.usuario.id, targetUserId: owner.usuario.id, action: 'zone_admin_removed' }]);
+        const [line] = await AdminActionLog.findAll({ where: { targetZoneId: zona.id }, raw: true });
+        expect(line.details).toBe(`Removed as zone administrator of zone "${zona.name}"`);
+        // The zone is closed to them at once
+        const panel = await summary(owner.token, zona.id);
+        expect([panel.status, panel.body.code]).toEqual([404, 'ZONE_NOT_FOUND']);
+    });
+
+    test('with no zones left they stay a zone administrator, and their list of zones is empty', async () => {
+        // Arrange
+        const zona = await createZone(3);
+        const admin = await createAdmin();
+        const owner = await createZoneAdmin([zona]);
+
+        // Act
+        const res = await removeAdmin(admin.token, zona.id, owner.usuario.id);
+        const zones = await request(app).get('/api/zones/all').set(bearer(owner.token));
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(await roleOf(owner.usuario.id)).toBe('zone_admin');
+        expect(zones.status).toBe(200);
+        expect(zones.body.zones).toEqual([]);
+    });
+
+    test('an account that does not administer the zone, or a zone that does not exist, answers 404 and changes nothing', async () => {
+        // Arrange
+        const [zona, other] = await Promise.all([createZone(3), createZone(3)]);
+        const admin = await createAdmin();
+        const owner = await createZoneAdmin([other]);
+
+        // Act
+        const [notHere, noZone] = await Promise.all([
+            removeAdmin(admin.token, zona.id, owner.usuario.id),
+            removeAdmin(admin.token, '00000000-0000-4000-8000-000000000000', owner.usuario.id),
+        ]);
+
+        // Assert
+        expect([notHere.status, notHere.body]).toEqual([404, { code: 'ZONE_ADMIN_NOT_FOUND', message: 'This account does not administer this zone' }]);
+        expect([noZone.status, noZone.body]).toEqual([404, { code: 'ZONE_NOT_FOUND', message: 'Zone not found' }]);
+        expect(await ZoneAdmin.count({ where: { userId: owner.usuario.id } })).toBe(1);
+    });
+
+    test('a zone administrator cannot remove anyone, not even from their own zone, and not with any session', async () => {
+        // Arrange
+        const zona = await createZone(3);
+        const owner = await createZoneAdmin([zona]);
+        const coAdmin = await createZoneAdmin([zona]);
+
+        // Act
+        const [adminSession, userSession, panelRoute] = await Promise.all([
+            removeAdmin(owner.token, zona.id, coAdmin.usuario.id),
+            removeAdmin(owner.userToken, zona.id, coAdmin.usuario.id),
+            request(app).delete(`/api/my-parking/zones/${zona.id}/admins/${coAdmin.usuario.id}`).set(bearer(owner.token)),
+        ]);
+
+        // Assert
+        expect([adminSession.status, adminSession.body.code]).toEqual([403, 'FORBIDDEN_ROLE']);
+        expect([userSession.status, userSession.body.code]).toEqual([403, 'FORBIDDEN_ROLE']);
+        expect(panelRoute.status).toBe(404);
+        expect(await ZoneAdmin.count({ where: { zoneId: zona.id } })).toBe(2);
+    });
+
+    test('removing while the account accepts an invitation of the super admin to the same zone: both wait for each other and the end is consistent', async () => {
+        // Arrange: the account was an administrator, was invited again after
+        // being removed, and now accepts while it is removed once more
+        const zona = await createZone(3);
+        const admin = await createAdmin();
+        const owner = await createZoneAdmin([]);
+        const invitation = await invited({ zona, by: admin, invitee: owner });
+        await ZoneAdmin.create({ zoneId: zona.id, userId: owner.usuario.id });
+
+        // Act
+        const [removed, accepted] = await Promise.all([
+            removeAdmin(admin.token, zona.id, owner.usuario.id),
+            answer(owner.userToken, invitation.id, 'accept'),
+        ]);
+
+        // Assert: removing first leaves the acceptance to add them again;
+        // accepting first finds them there and adds nothing, then they are removed
+        expect([removed.status, accepted.status]).toEqual([200, 200]);
+        const rows = await ZoneAdmin.count({ where: { zoneId: zona.id, userId: owner.usuario.id } });
+        const lines = (await logsOf(zona.id)).map((log) => log.action);
+        expect(rows === 1 ? lines.includes('zone_admin_added') : !lines.includes('zone_admin_added')).toBe(true);
+        expect(lines.filter((action) => action === 'zone_admin_removed')).toHaveLength(1);
+    });
+
+    test('removing and "Cambiar rol" at the same moment: they wait for each other, and the account ends with no zones', async () => {
+        // Arrange
+        const [zona, other] = await Promise.all([createZone(3), createZone(3)]);
+        const [first, second] = await Promise.all([createAdmin(), createAdmin()]);
+        const owner = await createZoneAdmin([zona, other]);
+
+        // Act
+        const [removed, changed] = await Promise.all([
+            removeAdmin(first.token, zona.id, owner.usuario.id),
+            request(app).patch(`/api/admin/users/${owner.usuario.id}/role`).set(bearer(second.token)).send({ role: 'user' }),
+        ]);
+
+        // Assert: if the role changed first, the row was already gone (404)
+        expect(changed.status).toBe(200);
+        expect([200, 404]).toContain(removed.status);
+        expect(await ZoneAdmin.count({ where: { userId: owner.usuario.id } })).toBe(0);
+        expect(await roleOf(owner.usuario.id)).toBe('user');
+        expect((await logsOf(zona.id)).filter((log) => log.action === 'zone_admin_removed')).toHaveLength(1);
+    });
+});
