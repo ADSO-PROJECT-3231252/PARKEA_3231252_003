@@ -371,7 +371,7 @@ export default function AdminZones() {
                 {/* AC-04: opens the creation form (HU-20) */}
                 <Link
                     to="/admin/zones/new"
-                    className="flex w-full items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 sm:w-auto"
+                    className="press flex w-full items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 sm:w-auto"
                 >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     Crear zona

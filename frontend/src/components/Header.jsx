@@ -201,7 +201,7 @@ export default function Header() {
                             </NavLink>
                             <NavLink
                                 to="/register"
-                                className={`flex items-center gap-1.5 whitespace-nowrap rounded-md bg-parkea-600 px-2.5 py-1.5 text-label text-white sm:px-3 transition-colors hover:bg-parkea-700 ${FOCUS_RING}`}
+                                className={`press flex items-center gap-1.5 whitespace-nowrap rounded-md bg-parkea-600 px-2.5 py-1.5 text-label text-white sm:px-3 transition-colors hover:bg-parkea-700 ${FOCUS_RING}`}
                             >
                                 <UserPlus className="hidden h-4 w-4 sm:block" aria-hidden="true" />
                                 Crear cuenta

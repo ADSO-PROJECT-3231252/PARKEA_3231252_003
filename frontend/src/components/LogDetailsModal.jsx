@@ -116,7 +116,7 @@ export default function LogDetailsModal({ log, onClose }) {
                         ref={closeButtonRef}
                         type="button"
                         onClick={onClose}
-                        className="rounded-md bg-parkea-600 px-4 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
+                        className="press rounded-md bg-parkea-600 px-4 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
                     >
                         Cerrar
                     </button>

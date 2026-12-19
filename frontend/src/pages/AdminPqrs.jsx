@@ -99,7 +99,7 @@ function PqrsAdminCard({ item, answer, actionError, busy, onAnswerChange, onRevi
                         aria-label={'Responder: ' + item.subject}
                         aria-disabled={busy || undefined}
                         onClick={() => onAnswer(item)}
-                        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-60 mt-3 rounded-md bg-parkea-600 px-4 py-2 text-label font-medium text-white hover:bg-parkea-700"
+                        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-60 press mt-3 rounded-md bg-parkea-600 px-4 py-2 text-label font-medium text-white hover:bg-parkea-700"
                     >
                         Responder
                     </button>

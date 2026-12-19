@@ -6,7 +6,7 @@ import { verifyEmail } from '../services/authService';
 import { translateError } from '../utils/errorMessages';
 
 const PRIMARY_LINK =
-    'block w-full rounded-md bg-parkea-600 text-white text-center font-sans font-medium py-2.5 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition';
+    'press block w-full rounded-md bg-parkea-600 text-white text-center font-sans font-medium py-2.5 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition';
 const SECONDARY_LINK = 'text-caption text-parkea-600 underline hover:text-parkea-700';
 
 // HU-30 (AC-02 and AC-03): the page the link of the verification email opens.
@@ -86,7 +86,7 @@ export default function VerifyEmail() {
                 <button
                     type="button"
                     onClick={verify}
-                    className="w-full rounded-md bg-parkea-600 text-white font-sans font-medium py-2.5 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition"
+                    className="press w-full rounded-md bg-parkea-600 text-white font-sans font-medium py-2.5 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition"
                 >
                     Intentar de nuevo
                 </button>

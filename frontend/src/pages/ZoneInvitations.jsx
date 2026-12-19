@@ -49,7 +49,7 @@ function InvitationCard({ invitation, onAnswer }) {
                             type="button"
                             onClick={() => onAnswer(invitation, 'accept')}
                             aria-label={`Aceptar la invitación a ${invitation.zone.name}`}
-                            className="min-h-11 rounded-md bg-parkea-600 px-5 text-label font-medium text-white hover:bg-parkea-700"
+                            className="press min-h-11 rounded-md bg-parkea-600 px-5 text-label font-medium text-white hover:bg-parkea-700"
                         >
                             Aceptar
                         </button>

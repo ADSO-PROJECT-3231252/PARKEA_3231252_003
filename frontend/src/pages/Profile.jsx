@@ -536,7 +536,7 @@ export default function Profile() {
                         <button
                             type="submit"
                             aria-disabled={saving || !hasChanges || undefined}
-                            className="inline-flex items-center justify-center gap-2 w-full max-w-md rounded-md
+                            className="press inline-flex items-center justify-center gap-2 w-full max-w-md rounded-md
                                 bg-parkea-600 text-white text-label font-medium px-6 py-2.5 hover:bg-parkea-700
                                 aria-disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-parkea-600"
                         >

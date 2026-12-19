@@ -111,7 +111,7 @@ function RequestCard({ request, open, onToggle, onApprove, onReject }) {
                                 <button
                                     type="button"
                                     onClick={() => onApprove(request)}
-                                    className="min-h-11 rounded-md bg-parkea-600 px-5 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
+                                    className="press min-h-11 rounded-md bg-parkea-600 px-5 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
                                 >
                                     Aprobar
                                 </button>

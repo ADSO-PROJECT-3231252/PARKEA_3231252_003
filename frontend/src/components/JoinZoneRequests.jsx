@@ -67,7 +67,7 @@ function JoinCard({ invitation, onAnswer }) {
                         type="button"
                         onClick={() => onAnswer(invitation, 'approve')}
                         aria-label={`Aprobar que ${invitation.invitedUser.fullName} administre ${invitation.zone.name}`}
-                        className="min-h-11 rounded-md bg-parkea-600 px-5 text-label font-medium text-white hover:bg-parkea-700"
+                        className="press min-h-11 rounded-md bg-parkea-600 px-5 text-label font-medium text-white hover:bg-parkea-700"
                     >
                         Aprobar
                     </button>

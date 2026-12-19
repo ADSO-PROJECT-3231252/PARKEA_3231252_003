@@ -51,7 +51,7 @@ export default function NotFound() {
                 </p>
                 <Link
                     to={homeLink}
-                    className={`mt-3 flex items-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label text-white transition-colors hover:bg-parkea-700 ${FOCUS_RING}`}
+                    className={`press mt-3 flex items-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label text-white transition-colors hover:bg-parkea-700 ${FOCUS_RING}`}
                 >
                     <Home className="h-4 w-4" aria-hidden="true" />
                     Volver al inicio

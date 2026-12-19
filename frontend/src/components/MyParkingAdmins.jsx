@@ -171,7 +171,7 @@ export default function MyParkingAdmins({ zoneId }) {
                     <button
                         type="submit"
                         aria-disabled={sending || undefined}
-                        className="flex min-h-11 items-center gap-2 rounded-md bg-parkea-600 px-5 text-label font-medium text-white hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+                        className="press flex min-h-11 items-center gap-2 rounded-md bg-parkea-600 px-5 text-label font-medium text-white hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
                     >
                         <Send className="h-4 w-4" aria-hidden="true" />
                         {sending ? 'Invitando…' : 'Invitar'}

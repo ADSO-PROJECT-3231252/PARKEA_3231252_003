@@ -377,7 +377,7 @@ export default function VehicleList() {
                         onClick={handleAdd}
                         aria-disabled={atVehicleLimit || undefined}
                         aria-describedby={atVehicleLimit ? 'vehicle-limit-notice' : undefined}
-                        className="flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                        className="press flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                     >
                         <Plus className="h-4 w-4" aria-hidden="true" />
                         Agregar vehículo
@@ -433,7 +433,7 @@ export default function VehicleList() {
                         <button
                             type="button"
                             onClick={() => navigate('/vehicles/new')}
-                            className="flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700"
+                            className="press flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700"
                         >
                             <Plus className="h-4 w-4" aria-hidden="true" />
                             Agregar vehículo

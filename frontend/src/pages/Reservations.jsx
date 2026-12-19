@@ -676,7 +676,7 @@ bg-white p-5"
                         <button
                             type="button"
                             onClick={() => navigate('/zones')}
-                            className="flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2
+                            className="press flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2
 text-label text-white transition-colors hover:bg-parkea-700"
                         >
                             <Search className="h-4 w-4" aria-hidden="true" />

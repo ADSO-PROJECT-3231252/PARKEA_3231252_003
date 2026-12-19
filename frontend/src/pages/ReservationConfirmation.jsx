@@ -84,7 +84,7 @@ const DANGER_ACTION =
 // saldo", "Ampliar estadía"), under the payment summary; on mobile it goes
 // first. The breakpoint where it moves beside the others is added in the page.
 const PRIMARY_ACTION =
-    'order-first flex items-center justify-center gap-1.5 rounded-md bg-parkea-600 px-5 py-2 text-label text-white transition-colors hover:bg-parkea-700';
+    'press order-first flex items-center justify-center gap-1.5 rounded-md bg-parkea-600 px-5 py-2 text-label text-white transition-colors hover:bg-parkea-700';
 
 // An amount inside a sentence: "$" and the number stay on the same line.
 const money = (amount) => keepTogether(formatCurrency(amount));

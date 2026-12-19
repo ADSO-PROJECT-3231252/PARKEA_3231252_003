@@ -322,7 +322,7 @@ export default function Pqrs() {
                     <button
                         type="submit"
                         aria-disabled={submitting || undefined}
-                        className="flex items-center gap-2 rounded-md bg-parkea-600 px-5 py-2 text-label font-medium text-white hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+                        className="press flex items-center gap-2 rounded-md bg-parkea-600 px-5 py-2 text-label font-medium text-white hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
                     >
                         <Send className="h-4 w-4" aria-hidden="true" />
                         {submitting ? 'Enviando…' : 'Enviar PQRS'}

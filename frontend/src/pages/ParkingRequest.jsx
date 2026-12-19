@@ -275,7 +275,7 @@ function RequestForm({ initialForm, fromRejected, canCancel, onCancel, onSent, o
                 <button
                     type="submit"
                     aria-disabled={sending || photoPreparing || undefined}
-                    className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                    className="press flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                 >
                     <Send className="h-4 w-4" aria-hidden="true" />
                     {sending ? 'Enviando…' : 'Enviar solicitud'}
@@ -454,7 +454,7 @@ export default function ParkingRequest() {
                                 ref={openButtonRef}
                                 type="button"
                                 onClick={openForm}
-                                className="mt-4 flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700"
+                                className="press mt-4 flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700"
                             >
                                 <Plus className="h-4 w-4" aria-hidden="true" />
                                 {latest?.status === 'Rejected' ? 'Enviar una nueva solicitud' : 'Registrar otro parqueadero'}

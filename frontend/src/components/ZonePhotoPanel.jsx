@@ -131,7 +131,7 @@ export default function ZonePhotoPanel({ zone, onPhotoVersion, className = '' })
                             onClick={handleSave}
                             aria-disabled={saving || undefined}
                             aria-describedby="zone-photo-preview-hint"
-                            className={`${BUTTON} border-transparent bg-parkea-600 font-medium text-white hover:bg-parkea-700`}
+                            className={`press ${BUTTON} border-transparent bg-parkea-600 font-medium text-white hover:bg-parkea-700`}
                         >
                             <Save className="h-4 w-4" aria-hidden="true" />
                             {saving ? 'Guardando…' : 'Guardar foto'}

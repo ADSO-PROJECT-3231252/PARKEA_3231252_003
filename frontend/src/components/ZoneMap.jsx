@@ -137,7 +137,7 @@ function ZoneSummary({ zone, type, availability, onReserve }) {
                 onClick={() => onReserve(zone)}
                 aria-label={`Reservar en ${zone.name}`}
                 aria-describedby={fullNow ? noteId : undefined}
-                className="mt-4 w-full rounded-md bg-parkea-600 px-4 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700"
+                className="press mt-4 w-full rounded-md bg-parkea-600 px-4 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700"
             >
                 Reservar
             </button>

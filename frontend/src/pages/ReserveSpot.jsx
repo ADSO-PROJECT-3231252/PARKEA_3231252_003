@@ -177,7 +177,7 @@ function NoVehicleFits({ zone, acceptedTypes, ownTypes, atVehicleLimit, typeTurn
                     <Link
                         key={type}
                         to={`/zones?type=${type}`}
-                        className="flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700"
+                        className="press flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700"
                     >
                         <Map className="h-4 w-4" aria-hidden="true" />
                         Ver zonas para {vehicleTypePlural(type)}
@@ -688,7 +688,7 @@ export default function ReserveSpot() {
                     <Link
                         to="/vehicles/new"
                         state={{ returnTo: `/reserve/${zoneId}` }}
-                        className="flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700"
+                        className="press flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700"
                     >
                         <Car className="h-4 w-4" aria-hidden="true" />
                         Registrar vehículo
@@ -1027,7 +1027,7 @@ export default function ReserveSpot() {
                         type="submit"
                         aria-disabled={submitting || zone.isActive === false || undefined}
                         aria-describedby={zone.isActive === false ? 'zone-inactive-notice' : undefined}
-                        className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                        className="press flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                     >
                         <CalendarCheck className="h-4 w-4" aria-hidden="true" />
                         {submitting ? 'Reservando…' : 'Reservar cupo'}

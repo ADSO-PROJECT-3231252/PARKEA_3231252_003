@@ -148,7 +148,7 @@ export default function TermsGate() {
                     <button
                         type="submit"
                         aria-disabled={saving || minor === null || undefined}
-                        className={`${BUTTON} bg-parkea-600 text-white hover:bg-parkea-700 aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600`}
+                        className={`press ${BUTTON} bg-parkea-600 text-white hover:bg-parkea-700 aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600`}
                     >
                         {saving ? 'Guardando…' : 'Aceptar'}
                     </button>

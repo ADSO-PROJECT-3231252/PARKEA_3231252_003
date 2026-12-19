@@ -171,7 +171,7 @@ export default function ConfirmDialog({
                         type="button"
                         onClick={onConfirm}
                         disabled={confirming || confirmDisabled}
-                        className={`whitespace-nowrap rounded-md border border-transparent px-4 py-2 text-label font-medium text-white
+                        className={`press whitespace-nowrap rounded-md border border-transparent px-4 py-2 text-label font-medium text-white
                             transition-colors disabled:cursor-not-allowed
                             disabled:opacity-60 ${
                               variant === 'danger'
