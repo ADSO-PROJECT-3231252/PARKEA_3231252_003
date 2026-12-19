@@ -1,4 +1,4 @@
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import AdminParkingRequests from '../src/pages/AdminParkingRequests';
@@ -112,6 +112,28 @@ describe('The count of each tab (suggestion of Michael)', () => {
         // Assert
         await waitFor(() => expect(screen.getByRole('tab', { name: /^Unirse a una zona/ })).toHaveTextContent('Unirse a una zona (0)'));
         expect(getJoinRequests.mock.calls.map(([params]) => params.limit)).toEqual([20, 20]);
+    });
+
+    test('a first count that arrives late does not replace the one the tab already said', async () => {
+        // Arrange: the count of the page answers only after approving
+        let answerLate;
+        getJoinRequests.mockImplementation(({ limit }) => (limit === 1
+            ? new Promise((resolve) => { answerLate = () => resolve(answer([WAITING])); })
+            : Promise.resolve(answer([WAITING]))));
+        approveJoinRequest.mockResolvedValue({ data: {} });
+        const events = renderAt('/admin/parking-requests');
+        await events.click(screen.getByRole('tab', { name: /^Unirse a una zona/ }));
+        await screen.findByRole('heading', { name: 'Unirse a Plaza Central' });
+        getJoinRequests.mockResolvedValue(answer([], { pendingCount: 0 }));
+        await events.click(screen.getByRole('button', { name: 'Aprobar que Andrés Pérez administre Plaza Central' }));
+        await events.click(screen.getByRole('button', { name: 'Aprobar solicitud' }));
+        await waitFor(() => expect(screen.getByRole('tab', { name: /^Unirse a una zona/ })).toHaveTextContent('Unirse a una zona (0)'));
+
+        // Act
+        await act(async () => answerLate());
+
+        // Assert
+        expect(screen.getByRole('tab', { name: /^Unirse a una zona/ })).toHaveTextContent('Unirse a una zona (0)');
     });
 
     test('without the count, the tab shows only its name', async () => {

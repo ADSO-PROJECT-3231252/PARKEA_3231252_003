@@ -145,7 +145,8 @@ export default function AdminParkingRequests() {
         let active = true;
         getJoinRequests({ status: 'Accepted', page: 1, limit: 1 })
             .then(({ data }) => {
-                if (active) setJoinPending(data.pendingCount ?? null);
+                // A slow answer does not replace the count the tab already said
+                if (active) setJoinPending((current) => current ?? data.pendingCount ?? null);
             })
             // Without the count the tab only shows its name
             .catch(() => {});
