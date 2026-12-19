@@ -105,6 +105,33 @@ async function enviarCorreoSolicitudRechazada(destinatario, primerNombre, zoneNa
     });
 }
 
+// HU-38 (#494) AC-02: a zone administrator or the super admin invited the
+// account to administer a zone. `inviter` is the short name of the zone
+// administrator ("Laura M."), or null when the super admin invited. The
+// button opens "Mis invitaciones", where it is accepted or rejected.
+async function enviarInvitacionZona(destinatario, primerNombre, zoneName, inviter, expiresOn, invitationsUrl) {
+    const quien = inviter ?? 'El administrador de PARKEA';
+    const email = buildEmail({
+        title: 'Te invitaron a administrar un parqueadero',
+        preview: `${quien} te invitó a administrar ${zoneName}.`,
+        firstName: primerNombre,
+        message: `${quien} te invitó a administrar el parqueadero "${zoneName}" en PARKEA. Tienes hasta el ${expiresOn} (hora de Colombia) para aceptarla o rechazarla.`,
+        buttonLabel: 'Ver invitación',
+        url: invitationsUrl,
+        note: inviter
+            ? 'Si la aceptas, el administrador de PARKEA la revisará antes de que puedas administrar la zona.'
+            : 'Si la aceptas, administrarás la zona desde el **login de administradores**.',
+        notYou: 'Si no conoces a quien te invitó, rechaza la invitación o ignora este correo.',
+    });
+
+    await transporter.sendMail({
+        from: remitente,
+        to: destinatario,
+        subject: `Te invitaron a administrar ${zoneName} en PARKEA`,
+        ...email,
+    });
+}
+
 async function enviarRespuestaPqrs(to, firstName, subject, answer, url) {
     const email = buildEmail({
         title: 'Respuesta a tu PQRS',
@@ -119,4 +146,11 @@ async function enviarRespuestaPqrs(to, firstName, subject, answer, url) {
     await transporter.sendMail({ from: remitente, to, subject: 'Respuesta a tu PQRS en PARKEA', ...email });
 }
 
-module.exports = { enviarRespuestaPqrs, enviarCorreoRecuperacion, enviarCorreoVerificacion, enviarCorreoSolicitudAprobada, enviarCorreoSolicitudRechazada };
+module.exports = {
+    enviarRespuestaPqrs,
+    enviarCorreoRecuperacion,
+    enviarCorreoVerificacion,
+    enviarCorreoSolicitudAprobada,
+    enviarCorreoSolicitudRechazada,
+    enviarInvitacionZona,
+};
