@@ -1,15 +1,15 @@
 -- PARKEA (SIGMUI) — Official database schema
 -- Written from a database built with the Sequelize migrations in
--- backend/src/migrations (48 migrations, up to
--- 20261213014617-create-zone-reviews), with SHOW CREATE
+-- backend/src/migrations (49 migrations, up to
+-- 20261213200000-create-zone-photos), with SHOW CREATE
 -- TABLE, so it has the same tables, columns, defaults, indexes, foreign keys
 -- and CHECK constraints. The 41st migration (#429) only rewrites saved data;
 -- the 42nd (#391) adds the dates of reservations, payments and zones; the
 -- 43rd to 45th (#480) add the role of the zone administrator, the table of
 -- the administrators of each zone and the new actions of the change log;
 -- the 46th and 47th (#483) add the three tables of the parking requests and
--- the phone of a zone. The 48th (#490) adds zone reviews, administrator
--- replies and review moderation.
+-- the phone of a zone; the 48th (#490) adds the reviews of the zones,
+-- and the 49th (#489) the photo of a zone and the one of a request.
 -- The application's database is created with those migrations and
 -- seeders (see README); this file is the readable reference of the same
 -- design, and the comments explain each table.
@@ -140,6 +140,7 @@ CREATE TABLE `vehicles` (
 -- (the super admin) and PUT /zones/:id (the super admin and the zone admin).
 -- NULL without one; when it has one, it is a mobile of 10 digits starting
 -- with 3 (CHECK zones_contact_phone_format)
+-- Its optional photo is in zone_photos (HU-35, #489)
 CREATE TABLE `zones` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `name` varchar(100) NOT NULL,
@@ -426,6 +427,7 @@ CREATE TABLE `zone_admins` (
 -- nit: the NIT or RUT with its check digit, kept as 900123456-8
 -- reviewed_by is the super admin who answered it; reviewed_at and
 -- rejection_reason go with the status (CHECK zone_requests_status_fields)
+-- Its optional photo is in zone_request_photos (HU-35, #489)
 CREATE TABLE `zone_requests` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
@@ -497,7 +499,71 @@ CREATE TABLE `zone_request_schedules` (
     CONSTRAINT `zone_request_schedules_whole_minutes` CHECK (((second(`opens_at`) = 0) and (second(`closes_at`) = 0)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 17. Table: zone_reviews
+-- 17. Table: zone_photos
+-- Relation: zones (1) - (0..1) zone_photos
+-- Relation: users (1) - (N) zone_photos (updated_by)
+-- The optional photo of a zone (HU-35, #489). It is kept in the database,
+-- not on the disk of the App Service, which a deploy can empty. One row for
+-- each zone, which goes with its zone (CASCADE)
+-- photo is the photo and thumbnail its small version, for the list of
+-- zones, the window of the map and "Reservar cupo". content_type is the
+-- type found in their first bytes: both JPEG or both WebP. At most 400 KB
+-- (409 600 bytes) the photo and 40 KB (40 960 bytes) the small version
+-- (CHECKs zone_photos_photo_size and zone_photos_thumbnail_size)
+-- version: one more on every upload and every removal (CHECK
+-- zone_photos_version_positive). The API sends it as photoVersion, and the
+-- address of the photo carries it (?v=), so a changed photo never shows the
+-- old one. A removed photo keeps its row with photo, thumbnail and
+-- content_type NULL (the three are NULL or none is: CHECK
+-- zone_photos_all_or_nothing), so its version keeps counting and an address
+-- of an old photo never comes back
+-- updated_by: the account that uploaded or removed it last, NULL when that
+-- account is deleted. A photo that comes from a request has the account that
+-- sent it. The removals of the super admin also go to admin_action_logs
+-- (zone_photo_removed)
+CREATE TABLE `zone_photos` (
+    `zone_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `photo` mediumblob,
+    `thumbnail` blob,
+    `content_type` enum('image/jpeg','image/webp') DEFAULT NULL,
+    `version` int NOT NULL,
+    `updated_by` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+    `created_at` datetime NOT NULL DEFAULT (utc_timestamp()),
+    `updated_at` datetime NOT NULL DEFAULT (utc_timestamp()),
+    PRIMARY KEY (`zone_id`),
+    KEY `updated_by` (`updated_by`),
+    CONSTRAINT `zone_photos_ibfk_1` FOREIGN KEY (`zone_id`) REFERENCES `zones` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `zone_photos_ibfk_2` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `zone_photos_all_or_nothing` CHECK ((((`photo` is null) and (`thumbnail` is null) and (`content_type` is null)) or ((`photo` is not null) and (`thumbnail` is not null) and (`content_type` is not null)))),
+    CONSTRAINT `zone_photos_photo_size` CHECK (((`photo` is null) or (length(`photo`) between 1 and 409600))),
+    CONSTRAINT `zone_photos_thumbnail_size` CHECK (((`thumbnail` is null) or (length(`thumbnail`) between 1 and 40960))),
+    CONSTRAINT `zone_photos_version_positive` CHECK ((`version` >= 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 18. Table: zone_request_photos
+-- Relation: zone_requests (1) - (0..1) zone_request_photos
+-- The optional photo of a request (HU-35, #489), with its small version and
+-- their type, with the limits of zone_photos (CHECKs
+-- zone_request_photos_photo_size and zone_request_photos_thumbnail_size).
+-- Its columns are never NULL, because the row is the photo: a request keeps
+-- it only while it is Pending. Approving the request moves it to
+-- zone_photos, as version 1 of the new zone, in the same transaction;
+-- rejecting it removes it, because it is no longer needed and it can be the
+-- reason (people or plates can be seen in it). It goes with its request
+-- (CASCADE)
+CREATE TABLE `zone_request_photos` (
+    `request_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `photo` mediumblob NOT NULL,
+    `thumbnail` blob NOT NULL,
+    `content_type` enum('image/jpeg','image/webp') NOT NULL,
+    `created_at` datetime NOT NULL DEFAULT (utc_timestamp()),
+    PRIMARY KEY (`request_id`),
+    CONSTRAINT `zone_request_photos_ibfk_1` FOREIGN KEY (`request_id`) REFERENCES `zone_requests` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `zone_request_photos_photo_size` CHECK ((length(`photo`) between 1 and 409600)),
+    CONSTRAINT `zone_request_photos_thumbnail_size` CHECK ((length(`thumbnail`) between 1 and 40960))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 19. Table: zone_reviews
 -- Relations: reservations (1) - (0..1) zone_reviews,
 -- users (1) - (N) zone_reviews, zones (1) - (N) zone_reviews
 -- HU-36: one review per finished reservation, with a rating from 1 to 5
@@ -510,8 +576,8 @@ CREATE TABLE `zone_reviews` (
     `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `zone_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `rating` tinyint NOT NULL,
-    `comment` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-    `owner_reply` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+    `comment` varchar(500) DEFAULT NULL,
+    `owner_reply` varchar(500) DEFAULT NULL,
     `replied_at` datetime DEFAULT NULL,
     `is_hidden` tinyint(1) NOT NULL DEFAULT '0',
     `hidden_by` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
@@ -530,4 +596,4 @@ CREATE TABLE `zone_reviews` (
     CONSTRAINT `zone_reviews_hidden_fields` CHECK ((((`is_hidden` = 0) and (`hidden_at` is null)) or ((`is_hidden` = 1) and (`hidden_at` is not null)))),
     CONSTRAINT `zone_reviews_rating_range` CHECK ((`rating` between 1 and 5)),
     CONSTRAINT `zone_reviews_reply_fields` CHECK ((((`owner_reply` is null) and (`replied_at` is null)) or ((`owner_reply` is not null) and (`replied_at` is not null))))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

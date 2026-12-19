@@ -141,12 +141,12 @@ PARKEA_3231252_003/
 │   │   ├── 📁 controllers/   # Business logic (one per module)
 │   │   ├── 📁 jobs/          # Background jobs (reservation expiration and finalization)
 │   │   ├── 📁 middlewares/   # Auth, attempt limits (rateLimit.js) and express-validator rules (*.validator.js)
-│   │   ├── 📁 migrations/    # 48 Sequelize migrations: they create the database
-│   │   ├── 📁 models/        # Sequelize models (17 tables)
+│   │   ├── 📁 migrations/    # 49 Sequelize migrations: they create the database
+│   │   ├── 📁 models/        # Sequelize models (19 tables)
 │   │   ├── 📁 routes/        # API route definitions
 │   │   ├── 📁 seeders/       # Demo data: roles, zones, the primary administrator and the demo zone administrator
 │   │   ├── 📁 services/      # Rules shared by controllers (availability.js: the free spots of a zone for some hours)
-│   │   └── 📁 utils/         # Helpers (mailer and email layout, link and session tokens, simulated payment, stay pricing, zone hours, validation, log of server errors)
+│   │   └── 📁 utils/         # Helpers (mailer and email layout, link and session tokens, simulated payment, stay pricing, zone hours, validation, the checks of a photo, log of server errors)
 │   ├── 📁 tests/             # Jest + Supertest tests (npm test)
 │   │   └── 📁 integration/   # Tests against a MySQL database (npm run test:integration)
 │   ├── 📁 scripts/           # CP-060 load test (prepare-cp060.js, load-cp060.js)
@@ -181,7 +181,7 @@ PARKEA_3231252_003/
 │   └── vite.config.js
 │
 ├── 📁 database/
-│   ├── schema.sql            # Readable reference of the database design (17 tables)
+│   ├── schema.sql            # Readable reference of the database design (19 tables)
 │   └── README.md
 │
 ├── 📁 docs/
@@ -208,7 +208,7 @@ PARKEA_3231252_003/
 | `{name}_backend` / `{name}_frontend` | Each member's personal work (see the team table) |
 | Short-lived branches (e.g. `docs-terms`) | Changes that go straight to `develop`. They are deleted once their pull request is merged, like every task branch; the personal branches and `integration/*` stay (#380) |
 
-**Workflow:** Simplified Git Flow. Each member works on their personal branch and opens a PR to their area branch (`backend` or `frontend`), which needs one approval from another member. The area branches are integrated into `develop` at the end of each sprint. Files not tied to one area (README, `database/schema.sql`) go to `develop` through their own PR. At each release, `develop` is merged into `main` through a pull request and the tag of the version goes on `main`; the tags `v0.1`, `v0.2` and `v0.3` are on `develop`, from before this rule (#380). A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint, so the next integration does not undo it (#380).
+**Workflow:** Simplified Git Flow. Each member works on their personal branch and opens a PR to their area branch (`backend` or `frontend`), which needs one approval from another member. The area branches are integrated into `develop` at the end of each sprint; before that, the version of the release goes in both `package.json` and their `package-lock.json`, and the footer of the site shows it, for example `v0.5` (#508, see `docs/deployment.md`); a fix released later, such as `v0.5.1`, changes it the same way in both folders. Files not tied to one area (README, `database/schema.sql`) go to `develop` through their own PR. At each release, `develop` is merged into `main` through a pull request and the tag of the version goes on `main`; the tags `v0.1`, `v0.2` and `v0.3` are on `develop`, from before this rule (#380). A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint, so the next integration does not undo it (#380).
 
 ### Pull request checks
 
@@ -262,7 +262,7 @@ npx sequelize-cli db:migrate
 npx sequelize-cli db:seed:all
 ```
 
-> > The 48 migrations create the 17 tables: roles, users, vehicles, zones, zone_schedules, zone_vehicle_types, parking_spots, reservations, payments, password_reset_tokens, email_verification_tokens, admin_action_logs, zone_admins, zone_requests, zone_request_vehicle_types, zone_request_schedules and zone_reviews.: roles, users, vehicles, zones, zone_schedules, zone_vehicle_types, parking_spots, reservations, payments, password_reset_tokens, email_verification_tokens, admin_action_logs, zone_admins, zone_requests, zone_request_vehicle_types and zone_request_schedules.
+> The 49 migrations create the 19 tables: roles, users, vehicles, zones, zone_schedules, zone_vehicle_types, parking_spots, reservations, payments, password_reset_tokens, email_verification_tokens, admin_action_logs, zone_admins, zone_requests, zone_request_vehicle_types, zone_request_schedules, zone_photos, zone_request_photos and zone_reviews.
 > The seeders add the `admin`, `user` and `zone_admin` roles, 4 demo zones open 24 hours with their vehicle types and their parking spots, and the primary administrator, already verified, which accepts the terms the first time it signs in (#376). It gets the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true` (the value of `.env.example`), it is the demo administrator `admin@parkea.com`, whose password the repository does not keep: demo mode is for the PARKEA team, who knows it, and anyone else sets the two values. Demo mode also adds the demo zone administrator `zona@parkea.com`, of the zone Centro, with the same password (HU-32). With neither, the seeders stop and create no administrator (see Environment Variables).
 > A new account accepts the terms with the checkbox of the sign-up, and must confirm its email before signing in. On your computer the email arrives in your Mailtrap inbox, so fill in the `MAILTRAP_*` variables (see Environment Variables).
 
@@ -452,6 +452,9 @@ Base URL: `http://localhost:3000/api`. **Public**: no token. **Authenticated**: 
 | Zones | `POST /zones` (with the opening hours and an optional `contactPhone`) | Admin | HU-20, HU-29, HU-33 |
 | Zones | `PUT /zones/:id` (with the opening hours and an optional `contactPhone`; a zone admin does not send the name, the address or the location) | Admin, zone admin | HU-21, HU-29, HU-32, HU-33 |
 | Zones | `PATCH /zones/:id/toggle` | Admin, zone admin | HU-19, HU-32 |
+| Zones | `GET /zones/:id/photo`, `GET /zones/:id/photo/thumbnail` (the photo and its small version, as files; `?v=` is the `photoVersion` of the zone) | Public | HU-35 |
+| Zones | `PUT /zones/:id/photo` (the photo and its small version in base64) | Zone admin | HU-35 |
+| Zones | `DELETE /zones/:id/photo` | Admin, zone admin | HU-35 |
 | Reservations | `POST /reservations` (inside the opening hours; with `openEnded: true` for a stay without an exit time) | User | HU-14, HU-27, HU-29 |
 | Reservations | `GET /reservations` (paginated), `GET /reservations/:id` | User | HU-15, HU-18 |
 | Reservations | `PATCH /reservations/:id/cancel` | User | HU-16 |
@@ -462,10 +465,12 @@ Base URL: `http://localhost:3000/api`. **Public**: no token. **Authenticated**: 
 | Dashboard | `GET /admin/dashboard` and `/admin/dashboard/{occupancy, payments-status, recent-payments, reservations-by-zone, alerts}` | Admin | HU-22 |
 | Users | `GET /admin/users`, `GET /admin/users/logs` | Admin | HU-23 |
 | Users | `PATCH /admin/users/:id/role`, `PATCH /admin/users/:id/status` | Admin | HU-23 |
-| Parking requests | `POST /zone-requests` (one Pending per account), `GET /zone-requests/mine` | User | HU-33 |
+| Parking requests | `POST /zone-requests` (one Pending per account, with an optional photo), `GET /zone-requests/mine` | User | HU-33, HU-35 |
+| Parking requests | `GET /zone-requests/:id/photo`, `GET /zone-requests/:id/photo/thumbnail` (the photo of one of my requests while it is Pending) | User | HU-35 |
 | Parking requests | `GET /admin/zone-requests?status=`, `POST /admin/zone-requests/:id/approve` (creates the zone and makes the account its zone admin), `POST /admin/zone-requests/:id/reject` (with a reason) | Admin | HU-33 |
+| Parking requests | `GET /admin/zone-requests/:id/photo`, `GET /admin/zone-requests/:id/photo/thumbnail` (the photo of a Pending request) | Admin | HU-35 |
 
-Business errors come back as `{ "code": "...", "message": "..." }`. Validation errors come back as `{ "code": "VALIDATION_ERROR", "errors": [...] }`, without `message`: each item of `errors` names the field (`path`) and its message (`msg`), and an item about one day of the opening hours also has its `day`. The errors of a reservation outside the opening hours (`OUTSIDE_ZONE_HOURS`, `ZONE_CLOSED_THAT_DAY`) also bring `hours`, the hours of that day. A route that does not exist returns 404 `ROUTE_NOT_FOUND`. Sign-in, sign-up, password recovery, the verification email, the password change and the parking requests have attempt limits and answer 429 `TOO_MANY_REQUESTS` when one is reached. The codes are listed in `backend/src/constants/errorCodes.js`, and the frontend shows them in Spanish with `translateError(code)`. Every endpoint, with its rules, its errors and the attempt limits, is described in [backend/API_REFERENCE.md](backend/API_REFERENCE.md).
+Business errors come back as `{ "code": "...", "message": "..." }`. Validation errors come back as `{ "code": "VALIDATION_ERROR", "errors": [...] }`, without `message`: each item of `errors` names the field (`path`) and its message (`msg`), and an item about one day of the opening hours also has its `day`. The errors of a reservation outside the opening hours (`OUTSIDE_ZONE_HOURS`, `ZONE_CLOSED_THAT_DAY`) also bring `hours`, the hours of that day. A route that does not exist returns 404 `ROUTE_NOT_FOUND`. Sign-in, sign-up, password recovery, the verification email, the password change, the parking requests and the uploads of a photo have attempt limits and answer 429 `TOO_MANY_REQUESTS` when one is reached. The codes are listed in `backend/src/constants/errorCodes.js`, and the frontend shows them in Spanish with `translateError(code)`. Every endpoint, with its rules, its errors and the attempt limits, is described in [backend/API_REFERENCE.md](backend/API_REFERENCE.md).
 
 ---
 
