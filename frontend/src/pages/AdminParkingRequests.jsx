@@ -6,6 +6,7 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import JoinZoneRequests from '../components/JoinZoneRequests';
 import usePendingFocus from '../hooks/usePendingFocus';
 import { approveZoneRequest, getZoneRequests, rejectZoneRequest } from '../services/adminService';
+import { getJoinRequests } from '../services/zoneInvitationService';
 import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
 import { getPageWindow } from '../utils/adminUsersHelpers';
 import { statusOf } from '../utils/zoneRequest';
@@ -42,6 +43,9 @@ const TABS = [
     { id: 'parking', label: 'Registrar parqueadero' },
     { id: 'join', label: 'Unirse a una zona' },
 ];
+
+// "Unirse a una zona (2)", once the count is known
+const tabLabel = (label, count) => (typeof count === 'number' ? `${label} (${count})` : label);
 
 const PAGE_BUTTON =
     'flex h-7 w-7 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-100 ' +
@@ -131,6 +135,24 @@ export default function AdminParkingRequests() {
     const [searchParams, setSearchParams] = useSearchParams();
     const tab = searchParams.get('tab') === 'join' ? 'join' : 'parking';
     const tabRefs = useRef([]);
+    // How many wait in each tab, so the other tab says it too. "Unirse a una
+    // zona" reads its count at once; its tab keeps it up to date after.
+    const [joinPending, setJoinPending] = useState(null);
+    // Opened on "Unirse a una zona", its own list already brings the count
+    const openedOnJoin = useRef(tab === 'join');
+    useEffect(() => {
+        if (openedOnJoin.current) return undefined;
+        let active = true;
+        getJoinRequests({ status: 'Accepted', page: 1, limit: 1 })
+            .then(({ data }) => {
+                if (active) setJoinPending(data.pendingCount ?? null);
+            })
+            // Without the count the tab only shows its name
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
+    }, []);
     const chooseTab = (id) => {
         if (id === tab) return;
         setSearchParams(id === 'join' ? { tab: 'join' } : {}, { replace: true });
@@ -410,7 +432,7 @@ export default function AdminParkingRequests() {
                                 selected ? 'border-parkea-600 font-semibold text-parkea-700' : 'border-transparent text-neutral-600 hover:text-parkea-600'
                             }`}
                         >
-                            {option.label}
+                            {tabLabel(option.label, option.id === 'join' ? joinPending : pendingCount)}
                         </button>
                     );
                 })}
@@ -418,7 +440,7 @@ export default function AdminParkingRequests() {
 
             <div role="tabpanel" id="requests-panel" aria-labelledby={`requests-tab-${tab}`}>
                 {tab === 'join' ? (
-                    <JoinZoneRequests headingRef={headingRef} />
+                    <JoinZoneRequests headingRef={headingRef} onPendingCount={setJoinPending} />
                 ) : (
                     <>
                         <p className="mt-4 text-body text-neutral-600">

@@ -66,13 +66,14 @@ describe('The tabs', () => {
         renderAt('/admin/parking-requests');
 
         // Assert
-        const tabs = screen.getAllByRole('tab');
-        expect(tabs.map((tab) => [tab.textContent, tab.getAttribute('aria-selected')])).toEqual([
-            ['Registrar parqueadero', 'true'],
-            ['Unirse a una zona', 'false'],
-        ]);
         expect(await screen.findByRole('group', { name: 'Filtrar solicitudes por estado' })).toBeInTheDocument();
-        expect(getJoinRequests).not.toHaveBeenCalled();
+        // Each tab says how many wait in it, so the other one is seen from here
+        await waitFor(() => expect(screen.getAllByRole('tab').map((tab) => [tab.textContent, tab.getAttribute('aria-selected')])).toEqual([
+            ['Registrar parqueadero (0)', 'true'],
+            ['Unirse a una zona (1)', 'false'],
+        ]));
+        expect(getJoinRequests).toHaveBeenCalledTimes(1);
+        expect(getJoinRequests).toHaveBeenCalledWith({ status: 'Accepted', page: 1, limit: 1 });
     });
 
     test('choosing "Unirse a una zona" shows it and keeps it in the address; the arrows move between the tabs', async () => {
@@ -80,7 +81,7 @@ describe('The tabs', () => {
         const events = renderAt('/admin/parking-requests');
 
         // Act
-        await events.click(screen.getByRole('tab', { name: 'Unirse a una zona' }));
+        await events.click(screen.getByRole('tab', { name: /^Unirse a una zona/ }));
 
         // Assert
         expect(screen.getByTestId('search')).toHaveTextContent('?tab=join');
@@ -89,9 +90,41 @@ describe('The tabs', () => {
 
         // And with the keyboard back to the first one
         await events.keyboard('{ArrowLeft}');
-        expect(screen.getByRole('tab', { name: 'Registrar parqueadero' })).toHaveFocus();
+        expect(screen.getByRole('tab', { name: /^Registrar parqueadero/ })).toHaveFocus();
         expect(screen.getByTestId('search')).toHaveTextContent('');
-        expect(screen.getByRole('tab', { name: 'Registrar parqueadero' })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByRole('tab', { name: /^Registrar parqueadero/ })).toHaveAttribute('aria-selected', 'true');
+    });
+});
+
+describe('The count of each tab (suggestion of Michael)', () => {
+    test('opened on "Unirse a una zona", only its list is read, and the count follows it after approving', async () => {
+        // Arrange
+        approveJoinRequest.mockResolvedValue({ data: {} });
+        const events = renderAt();
+        await screen.findByRole('heading', { name: 'Unirse a Plaza Central' });
+        expect(screen.getByRole('tab', { name: /^Unirse a una zona/ })).toHaveTextContent('Unirse a una zona (1)');
+        getJoinRequests.mockResolvedValue(answer([], { pendingCount: 0 }));
+
+        // Act
+        await events.click(screen.getByRole('button', { name: 'Aprobar que Andrés Pérez administre Plaza Central' }));
+        await events.click(screen.getByRole('button', { name: 'Aprobar solicitud' }));
+
+        // Assert
+        await waitFor(() => expect(screen.getByRole('tab', { name: /^Unirse a una zona/ })).toHaveTextContent('Unirse a una zona (0)'));
+        expect(getJoinRequests.mock.calls.map(([params]) => params.limit)).toEqual([20, 20]);
+    });
+
+    test('without the count, the tab shows only its name', async () => {
+        // Arrange
+        getJoinRequests.mockRejectedValue(apiError('INTERNAL_ERROR'));
+
+        // Act
+        renderAt('/admin/parking-requests');
+
+        // Assert
+        await screen.findByRole('group', { name: 'Filtrar solicitudes por estado' });
+        await waitFor(() => expect(getJoinRequests).toHaveBeenCalledTimes(1));
+        expect(screen.getByRole('tab', { name: /^Unirse a una zona/ })).toHaveTextContent(/^Unirse a una zona$/);
     });
 });
 

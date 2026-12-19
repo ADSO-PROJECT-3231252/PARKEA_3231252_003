@@ -88,7 +88,7 @@ function JoinCard({ invitation, onAnswer }) {
 // HU-38 (#494) AC-03: "Unirse a una zona" in "Solicitudes". The super admin
 // approves or rejects the invitations of zone administrators that the
 // invited account accepted.
-export default function JoinZoneRequests({ headingRef }) {
+export default function JoinZoneRequests({ headingRef, onPendingCount }) {
     const [filter, setFilter] = useState('Accepted');
     const [page, setPage] = useState(1);
     const [version, setVersion] = useState(0);
@@ -101,6 +101,11 @@ export default function JoinZoneRequests({ headingRef }) {
     const [success, setSuccess] = useState('');
     const [successCount, setSuccessCount] = useState(0);
     const successRef = useRef(null);
+    // The latest callback, so a new one from the page does not read the list again
+    const onPendingCountRef = useRef(onPendingCount);
+    useEffect(() => {
+        onPendingCountRef.current = onPendingCount;
+    });
 
     useEffect(() => {
         let active = true;
@@ -117,6 +122,8 @@ export default function JoinZoneRequests({ headingRef }) {
                 }
                 setData(body);
                 setFailure(false);
+                // The tab "Unirse a una zona (n)" says the same count
+                if (typeof body.pendingCount === 'number') onPendingCountRef.current?.(body.pendingCount);
             })
             .catch((error) => {
                 if (active) setFailure(loadFailure(error));
