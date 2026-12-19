@@ -1182,3 +1182,109 @@ describe('Removing an administrator from one zone (AC-05)', () => {
         expect((await logsOf(zona.id)).filter((log) => log.action === 'zone_admin_removed')).toHaveLength(1);
     });
 });
+
+describe('What the first mutation pass of #494 found untested', () => {
+    test('approving an account that already administers the zone adds nothing and logs no second zone_admin_added', async () => {
+        // Arrange: the account got the zone some other way meanwhile
+        const admin = await createAdmin();
+        const { zona, invitee, invitation } = await acceptedInvitation();
+        await ZoneAdmin.create({ zoneId: zona.id, userId: invitee.usuario.id });
+
+        // Act
+        const res = await decide(admin.token, invitation.id, 'approve');
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(await ZoneAdmin.count({ where: { zoneId: zona.id, userId: invitee.usuario.id } })).toBe(1);
+        expect((await logsOf(zona.id)).filter((log) => log.action === 'zone_admin_added')).toEqual([]);
+        expect((await invitation.reload()).status).toBe('Approved');
+    });
+
+    test('one rejected by a super admin cannot be approved after', async () => {
+        // Arrange
+        const admin = await createAdmin();
+        const { invitee, invitation } = await acceptedInvitation();
+        await decide(admin.token, invitation.id, 'reject');
+
+        // Act
+        const res = await decide(admin.token, invitation.id, 'approve');
+
+        // Assert
+        expect(res.status).toBe(409);
+        expect(res.body).toEqual({ code: 'ZONE_INVITATION_ALREADY_REVIEWED', message: 'This invitation was already reviewed' });
+        expect(await ZoneAdmin.count({ where: { userId: invitee.usuario.id } })).toBe(0);
+    });
+
+    test('an invitation of the super admin is never in "Solicitudes", also once accepted', async () => {
+        // Arrange
+        const zona = await createZone(3);
+        const admin = await createAdmin();
+        const invitee = await createInvitee();
+        const invitation = await invited({ zona, by: admin, invitee });
+        await answer(invitee.token, invitation.id, 'accept');
+
+        // Act
+        const [approve, all] = await Promise.all([decide(admin.token, invitation.id, 'approve'), toReview(admin.token, '?limit=100')]);
+
+        // Assert
+        expect([approve.status, approve.body.code]).toEqual([404, 'ZONE_INVITATION_NOT_FOUND']);
+        expect(all.body.invitations.map((row) => row.id)).not.toContain(invitation.id);
+    });
+
+    test('"Todas" leaves out the Pending invitations and the ones the account rejected', async () => {
+        // Arrange
+        const admin = await createAdmin();
+        const zona = await createZone(3);
+        const owner = await createZoneAdmin([zona]);
+        const pending = await invited({ zona, by: owner, invitee: await createInvitee() });
+        const rejecter = await createInvitee();
+        const rejected = await invited({ zona, by: owner, invitee: rejecter });
+        await answer(rejecter.token, rejected.id, 'reject');
+        const { invitation: waiting } = await acceptedInvitation();
+
+        // Act
+        const all = await toReview(admin.token, '?limit=100');
+
+        // Assert
+        const ids = all.body.invitations.map((row) => row.id);
+        expect(ids).toContain(waiting.id);
+        expect(ids).not.toContain(pending.id);
+        expect(ids).not.toContain(rejected.id);
+    });
+
+    test('two requests that lock the same two accounts lock them in the same order, so neither ends in a deadlock', async () => {
+        // Arrange: each lock that is granted waits until the other request
+        // got one too (or 2 seconds). In the order of the id, the second
+        // request waits at MySQL for the first account and never gets a lock
+        // while the first holds it; in any other order they would each hold
+        // one account and wait for the other.
+        const zona = await createZone(3);
+        const admin = await createAdmin();
+        const owner = await createZoneAdmin([]);
+        const invitation = await invited({ zona, by: admin, invitee: owner });
+        await ZoneAdmin.create({ zoneId: zona.id, userId: owner.usuario.id });
+        const findByPk = Usuario.findByPk.bind(Usuario);
+        let granted = 0;
+        let bothHold;
+        const both = new Promise((resolve) => { bothHold = resolve; setTimeout(resolve, 2000); });
+        jest.spyOn(Usuario, 'findByPk').mockImplementation(async (...args) => {
+            const row = await findByPk(...args);
+            if (args[1]?.lock) {
+                granted += 1;
+                if (granted === 2) bothHold();
+                await both;
+            }
+            return row;
+        });
+
+        // Act: removing locks the super admin and the account; accepting
+        // locks the account and the super admin who invited
+        const [removed, accepted] = await Promise.all([
+            removeAdmin(admin.token, zona.id, owner.usuario.id),
+            answer(owner.userToken, invitation.id, 'accept'),
+        ]);
+
+        // Assert
+        expect([removed.status, accepted.status]).toEqual([200, 200]);
+    });
+});
