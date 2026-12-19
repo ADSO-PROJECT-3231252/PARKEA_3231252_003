@@ -5,7 +5,7 @@
 // log, also with requests that arrive at the same moment.
 const crypto = require('crypto');
 const request = require('supertest');
-const { Usuario, Rol, ZoneAdmin, ZoneAdminInvitation, AdminActionLog } = require('../../src/models');
+const { Usuario, Rol, ZoneAdmin, ZoneAdminInvitation, AdminActionLog, sequelize } = require('../../src/models');
 const { TERMS_VERSION } = require('../../src/constants/terms');
 const { createSessionToken } = require('../../src/utils/sessionToken');
 const mailer = require('../../src/utils/mailer');
@@ -1385,5 +1385,89 @@ describe('What the review with fresh eyes of #494 found untested', () => {
         // Assert
         expect(res.status).toBe(200);
         expect(locked).toEqual([invitee.usuario.id]);
+    });
+});
+
+describe('An account changed while the request waited at the lock (#348)', () => {
+    const CHANGES = [
+        ['loses the role', async (fila, t) => fila.update({ roleId: await roleId('user') }, { transaction: t }), 'FORBIDDEN_ROLE'],
+        ['is deactivated', (fila, t) => fila.update({ isActive: false }, { transaction: t }), 'ACCOUNT_DEACTIVATED'],
+    ];
+
+    // Another change holds the row of the account: the request is sent,
+    // waits at the lock and goes on once that change is saved
+    async function whileHeld(cuenta, send, change) {
+        const t = await sequelize.transaction();
+        const fila = await Usuario.findByPk(cuenta.usuario.id, { transaction: t, lock: t.LOCK.UPDATE });
+        // then() sends it now (supertest only sends a request when it is awaited)
+        const pending = send().then((res) => res);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await change(fila, t);
+        await t.commit();
+        return pending;
+    }
+
+    test.each(CHANGES)('a super admin who %s while removing an administrator gets 403, and the administrator stays', async (_, change, code) => {
+        // Arrange
+        const zona = await createZone(3);
+        const owner = await createZoneAdmin([zona]);
+        const admin = await createAdmin();
+
+        // Act
+        const res = await whileHeld(admin, () => removeAdmin(admin.token, zona.id, owner.usuario.id), change);
+
+        // Assert
+        expect([res.status, res.body.code]).toEqual([403, code]);
+        expect(await ZoneAdmin.count({ where: { zoneId: zona.id, userId: owner.usuario.id } })).toBe(1);
+    });
+
+    test.each([
+        ...CHANGES.map(([what, change, code]) => [what, 'approve', change, code]),
+        ...CHANGES.map(([what, change, code]) => [what, 'reject', change, code]),
+    ])('a super admin who %s while the %s waits gets 403, and the invitation stays Accepted', async (_, decision, change, code) => {
+        // Arrange
+        const { zona, invitee, invitation } = await acceptedInvitation();
+        const admin = await createAdmin();
+
+        // Act
+        const res = await whileHeld(admin, () => decide(admin.token, invitation.id, decision), change);
+
+        // Assert
+        expect([res.status, res.body.code]).toEqual([403, code]);
+        expect((await invitation.reload()).status).toBe('Accepted');
+        expect(await ZoneAdmin.count({ where: { zoneId: zona.id, userId: invitee.usuario.id } })).toBe(0);
+    });
+
+    test.each(CHANGES)('a super admin who %s while the invitation waits saves nothing and sends no email', async (_, change) => {
+        // Arrange
+        const zona = await createZone(3);
+        const admin = await createAdmin();
+        const invitee = await createInvitee();
+
+        // Act: the answer goes out at once, and the invitation waits at the lock
+        const res = await whileHeld(admin, () => inviteAsAdmin(admin.token, zona.id, invitee.usuario.email), change);
+        await waitForInvitations();
+
+        // Assert
+        expect([res.status, res.body]).toEqual([202, SAME_ANSWER]);
+        expect(await invitationsOf({ invitedUserId: invitee.usuario.id })).toEqual([]);
+        expect(sent).not.toHaveBeenCalled();
+    });
+
+    test('an invited account deactivated while its answer waits gets 403 ACCOUNT_DEACTIVATED, and the invitation stays Pending', async () => {
+        // Arrange
+        const zona = await createZone(3);
+        const admin = await createAdmin();
+        const invitee = await createInvitee();
+        const invitation = await invited({ zona, by: admin, invitee });
+        const [, deactivate] = CHANGES[1];
+
+        // Act
+        const res = await whileHeld(invitee, () => answer(invitee.token, invitation.id, 'accept'), deactivate);
+
+        // Assert
+        expect([res.status, res.body.code]).toEqual([403, 'ACCOUNT_DEACTIVATED']);
+        expect((await invitation.reload()).status).toBe('Pending');
+        expect(await ZoneAdmin.count({ where: { userId: invitee.usuario.id } })).toBe(0);
     });
 });
