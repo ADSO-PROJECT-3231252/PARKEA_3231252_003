@@ -91,6 +91,32 @@ describe('The release in the footer (#508)', () => {
     });
 });
 
+describe('Footer separators (#541)', () => {
+    test.each([['a visitor', null], ['an administrator', ADMIN]])(
+        'the dots for %s depend on the space available at the current text size and spacing',
+        (_who, user) => {
+            // Arrange
+            const year = new Date().getFullYear();
+
+            // Act
+            renderFooter(user);
+            const copyright = screen.getByText(/^PARKEA ©/);
+            const row = copyright.closest('p');
+            const dots = within(row).getAllByText('·').filter((dot) => !copyright.contains(dot));
+
+            // Assert
+            expect(row).toHaveClass('@container', 'w-full', 'lg:flex-1', 'md:flex-wrap');
+            expect(dots).toHaveLength(3);
+            for (const dot of dots) {
+                expect(dot).toHaveAttribute('aria-hidden', 'true');
+                expect(dot).toHaveClass('hidden', 'md:@min-[99ch]:[html:not(.a11y-spacing)_&]:inline', 'md:@min-[124ch]:inline');
+            }
+            expect(textWithout(row, '[aria-hidden="true"]')).not.toContain('·');
+            expect(textWithout(copyright, '[aria-hidden="true"]')).toBe(`PARKEA © ${year} versión ${RELEASE}`);
+        },
+    );
+});
+
 describe('releaseName (#508)', () => {
     test.each([
         ['0.5.0', 'v0.5'],

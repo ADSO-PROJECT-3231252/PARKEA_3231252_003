@@ -490,3 +490,23 @@ html.a11y-focus :focus-visible {
         right: -1rem;
     }
 }
+
+/* #532: the shared zone fields in Crear zona, Editar zona and Registrar mi
+   parqueadero. At 320 px the extra room keeps Motocarro and personalizado
+   whole. The day and its selector can take separate lines when needed. */
+@media (width < 30rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-zone-options] {
+        padding-inline: 0.5rem;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-zone-day] {
+        flex-wrap: wrap;
+    }
+}
+
+/* In landscape, let the actions wrap before Cancelar breaks inside the word. */
+@media (40rem <= width < 64rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) :is([data-zone-edit-actions], [data-zone-edit-actions] > div) {
+        flex-wrap: wrap;
+    }
+}
