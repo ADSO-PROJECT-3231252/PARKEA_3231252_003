@@ -1,4 +1,4 @@
-const { ZoneAdminInvitation, Usuario, Rol, Zona, AdminActionLog, sequelize } = require('../models');
+const { ZoneAdminInvitation, ZoneAdmin, Usuario, Rol, Zona, AdminActionLog, sequelize } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
 const { managesZone } = require('../services/zoneAdmins');
 const { shortName } = require('../utils/shortName');
@@ -17,6 +17,9 @@ const ZONE_NOT_FOUND = { code: ErrorCodes.ZONE_NOT_FOUND, message: 'Zone not fou
 
 // AC-01: the same answer whether the email has an account or not, and whether
 // that account can be invited or not
+const NOT_FOUND = { code: ErrorCodes.ZONE_INVITATION_NOT_FOUND, message: 'Invitation not found' };
+const EXPIRED = { code: ErrorCodes.ZONE_INVITATION_EXPIRED, message: 'This invitation has expired' };
+
 const SAME_ANSWER = { message: 'If the email belongs to an account that can administer this zone, it gets an invitation' };
 
 // A Pending invitation past its date counts as Expired. The row says so only
@@ -51,6 +54,11 @@ async function lockAccounts(ids, transaction) {
     }
     return accounts;
 }
+
+// #348: another super admin may have deactivated the account that acts or
+// changed its role while this request waited at the lock
+const DEACTIVATED = { code: ErrorCodes.ACCOUNT_DEACTIVATED, message: 'This account has been deactivated' };
+const FORBIDDEN = { code: ErrorCodes.FORBIDDEN_ROLE, message: 'You do not have permission for this action' };
 
 async function roleIds(transaction) {
     const roles = await Rol.findAll({ attributes: ['id', 'name'], transaction });
@@ -167,8 +175,133 @@ async function invite(req, res, next) {
     }
 }
 
+// AC-04: the account becomes an administrator of the zone, and a zone
+// administrator if it was a user. Its vehicles, reservations and sessions
+// stay. Nothing is added when it already administers the zone.
+async function addAdministrator({ account, zone, addedBy, actorId, roles, transaction }) {
+    const already = await ZoneAdmin.findOne({ where: { zoneId: zone.id, userId: account.id }, attributes: ['id'], transaction });
+    if (already) return;
+    await ZoneAdmin.create({ zoneId: zone.id, userId: account.id, addedBy }, { transaction });
+    if (account.roleId === roles.user) {
+        await account.update({ roleId: roles.zone_admin }, { transaction });
+    }
+    await AdminActionLog.create({
+        adminId: actorId,
+        targetUserId: account.id,
+        targetZoneId: zone.id,
+        action: 'zone_admin_added',
+        details: `Added as zone administrator by invitation: zone "${zone.name}"`,
+    }, { transaction });
+}
+
+// GET /api/zone-invitations — "Mis invitaciones": the invitations of the
+// account that it can still answer (Pending, before their date) and the ones
+// it accepted that wait for the super admin. Who invited goes as the short
+// name of the zone administrator, or null when the super admin invited.
+async function listMine(req, res, next) {
+    try {
+        const now = new Date();
+        const rows = await ZoneAdminInvitation.findAll({
+            where: { invitedUserId: req.usuario.id, status: OPEN },
+            include: [
+                { model: Zona, as: 'zone', attributes: ['id', 'name', 'address'] },
+                { model: Usuario, as: 'inviter', attributes: ['fullName'] },
+            ],
+            order: [['created_at', 'DESC'], ['id', 'ASC']],
+        });
+        const invitations = rows.filter((row) => !isExpired(row, now)).map((row) => ({
+            id: row.id,
+            status: row.status,
+            requiresApproval: row.requiresApproval,
+            zone: { id: row.zone.id, name: row.zone.name, address: row.zone.address },
+            inviterName: row.requiresApproval ? shortName(row.inviter?.fullName) : null,
+            createdAt: row.createdAt,
+            expiresAt: row.expiresAt,
+            respondedAt: row.respondedAt,
+        }));
+        return res.status(200).json({ invitations });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+// POST /api/zone-invitations/:id/accept and /reject — AC-02 to AC-04, with a
+// user session. Only the invited account sees its invitation: any other
+// answers as if it did not exist. An invitation past its date is saved as
+// Expired here, in the transaction of the answer, and cannot be accepted.
+function answer(accept) {
+    return async (req, res, next) => {
+        const userId = req.usuario.id;
+        try {
+            // Out of the transaction, to know whose accounts to lock (they
+            // never change)
+            const known = await ZoneAdminInvitation.findByPk(req.params.id, { attributes: ['id', 'invitedUserId', 'invitedBy'] });
+            if (!known || known.invitedUserId !== userId) return res.status(404).json(NOT_FOUND);
+
+            const reply = await sequelize.transaction(async (transaction) => {
+                // Accepting an invitation of the super admin adds the account
+                // with that super admin in added_by, so both are locked
+                const accounts = await lockAccounts([userId, accept ? known.invitedBy : null], transaction);
+                const roles = await roleIds(transaction);
+                // #348, but with the roles of this route: accepting an
+                // invitation of the super admin makes a user a zone
+                // administrator, and an answer that waited at the lock must
+                // then find the invitation answered (409), not a 403 that
+                // would end the session
+                const me = accounts[userId];
+                if (!me || !me.isActive) return { status: 403, body: DEACTIVATED };
+                if (![roles.user, roles.zone_admin].includes(me.roleId)) return { status: 403, body: FORBIDDEN };
+
+                const invitation = await ZoneAdminInvitation.findByPk(known.id, { transaction, lock: transaction.LOCK.UPDATE });
+                if (!invitation) return { status: 404, body: NOT_FOUND };
+                const now = thisSecond();
+                if (isExpired(invitation, now)) {
+                    await invitation.update({ status: 'Expired' }, { transaction });
+                    return { status: 409, body: EXPIRED };
+                }
+                if (invitation.status === 'Expired') return { status: 409, body: EXPIRED };
+                if (invitation.status !== 'Pending') {
+                    return { status: 409, body: { code: ErrorCodes.ZONE_INVITATION_ALREADY_ANSWERED, message: 'This invitation was already answered' } };
+                }
+
+                const zone = await Zona.findByPk(invitation.zoneId, { attributes: ['id', 'name'], transaction });
+                const log = (action, details) => AdminActionLog.create({
+                    adminId: userId, targetUserId: userId, targetZoneId: zone.id, action, details,
+                }, { transaction });
+
+                if (!accept) {
+                    await invitation.update({ status: 'Rejected', respondedAt: now }, { transaction });
+                    await log('zone_admin_invitation_rejected', `Invitation to administer zone "${zone.name}" rejected`);
+                    return { status: 200, body: { message: 'Invitation rejected', invitation: { id: invitation.id, status: invitation.status } } };
+                }
+                // AC-03: the invitation of a zone administrator now waits for
+                // the super admin; the one of the super admin is enough
+                await invitation.update({ status: invitation.requiresApproval ? 'Accepted' : 'Approved', respondedAt: now }, { transaction });
+                await log('zone_admin_invitation_accepted', `Invitation to administer zone "${zone.name}" accepted`);
+                if (!invitation.requiresApproval) {
+                    await addAdministrator({
+                        account: accounts[userId],
+                        zone,
+                        addedBy: invitation.invitedBy,
+                        actorId: invitation.invitedBy ?? userId,
+                        roles,
+                        transaction,
+                    });
+                }
+                return { status: 200, body: { message: 'Invitation accepted', invitation: { id: invitation.id, status: invitation.status } } };
+            });
+            return res.status(reply.status).json(reply.body);
+        } catch (error) {
+            return next(error);
+        }
+    };
+}
+
 module.exports = {
     invite,
+    listMine,
+    accept: answer(true),
+    reject: answer(false),
     // Exported only for the tests: the work that runs after the answer
     waitForInvitations,
 };
