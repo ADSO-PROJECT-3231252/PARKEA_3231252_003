@@ -8,6 +8,9 @@ const adminController = require('../controllers/admin.controller');
 const { verFotoDeSolicitud, verMiniaturaDeSolicitud } = require('../controllers/zonePhoto.controller');
 const zoneRequestController = require('../controllers/zoneRequest.controller');
 const { hideReview } = require('../controllers/zoneReview.controller');
+const { zoneInvitationLimiter } = require('../middlewares/rateLimit');
+const { validarInvitacion } = require('../middlewares/zoneInvitation.validator');
+const zoneInvitations = require('../controllers/zoneAdminInvitation.controller');
 
 // #481: with an administrator session
 router.use(verificarToken, verificarRol('admin'), verificarTipoSesion('admin'));
@@ -39,5 +42,17 @@ router.post('/zone-requests/:id/reject', zoneRequestController.rechazarSolicitud
 
 // HU-36: hide a review and record the moderation action.
 router.patch('/reviews/:reviewId/hide', hideReview);
+
+// HU-38 (#494): the administrators and open invitations of a zone, and
+// invite an account to administer it (it only has to accept)
+router.get('/zones/:id/admins', zoneInvitations.listForAdmin);
+router.post('/zones/:id/invitations', zoneInvitationLimiter, validarInvitacion, zoneInvitations.invite);
+// AC-05: only the super admin removes an administrator from one zone
+router.delete('/zones/:zoneId/admins/:userId', zoneInvitations.removeAdministrator);
+// HU-38 (#494) AC-03: "Unirse a una zona" in "Solicitudes", the invitations
+// of a zone administrator that the account accepted
+router.get('/zone-invitations', zoneInvitations.listToReview);
+router.post('/zone-invitations/:id/approve', zoneInvitations.approve);
+router.post('/zone-invitations/:id/reject', zoneInvitations.deny);
 
 module.exports = router;
