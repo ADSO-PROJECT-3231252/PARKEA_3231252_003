@@ -284,6 +284,7 @@ describe('The page /terminos', () => {
             'Tus reseñas:',
             'Tus PQRS:',
             'Tu solicitud de parqueadero:',
+            'Tus invitaciones a administrar un parqueadero:',
             'Los correos de PARKEA:',
         ]);
         expect(within(kinds).getByText(/Tu solicitud de parqueadero:/).closest('li')).toHaveTextContent(
@@ -291,7 +292,7 @@ describe('The page /terminos', () => {
         );
         expect(within(kinds).getByText(/Tus vehículos:/).closest('li')).toHaveTextContent('el serial del marco de una bicicleta');
         expect(within(kinds).getByText(/Los correos de PARKEA:/).closest('li')).toHaveTextContent(
-            'si tu solicitud de parqueadero fue aprobada o rechazada (con el motivo) y para enviarte la respuesta a tus PQRS',
+            'si tu solicitud de parqueadero fue aprobada o rechazada (con el motivo), para avisarte si te invitan a administrar un parqueadero y para enviarte la respuesta a tus PQRS',
         );
     });
 
@@ -333,9 +334,10 @@ describe('The page /terminos', () => {
             'La foto de una',
             'El teléfono y la',
             'Una reseña queda mientras',
+            'Una invitación a administrar',
         ]);
         expect(screen.getByText(/Si pides que borremos tus datos/)).toHaveTextContent(
-            'también tus solicitudes de parqueadero, tus reseñas y tus PQRS',
+            'también tus solicitudes de parqueadero, tus reseñas, tus PQRS y tus invitaciones, salvo',
         );
         // #488: a PQRS needs the current terms accepted, so revoking without
         // accepting them is done by email
@@ -348,7 +350,7 @@ describe('The page /terminos', () => {
         expect(screen.getByText(/Si pides que borremos tus datos/)).toHaveTextContent(
             'y la prueba de las versiones de estos términos que aceptaste (artículo 17 de la Ley 1581)',
         );
-        expect(within(screen.getByText('La versión 2.0 agrega:').nextElementSibling).getAllByRole('listitem')).toHaveLength(7);
+        expect(within(screen.getByText('La versión 2.0 agrega:').nextElementSibling).getAllByRole('listitem')).toHaveLength(8);
         expect(screen.getByText(/Tu nombre y tu teléfono los puedes cambiar/)).toHaveTextContent(
             'Para todo lo demás, escríbenos o envíanos una PQRS, como explicamos abajo.',
         );
