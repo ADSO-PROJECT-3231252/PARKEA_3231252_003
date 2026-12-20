@@ -149,7 +149,7 @@ PARKEA_3231252_003/
 │   │   └── 📁 utils/         # Helpers (mailer and email layout, link and session tokens, simulated payment, stay pricing, zone hours, validation, the checks of a photo, log of server errors)
 │   ├── 📁 tests/             # Jest + Supertest tests (npm test)
 │   │   └── 📁 integration/   # Tests against a MySQL database (npm run test:integration)
-│   ├── 📁 scripts/           # CP-060 load test (prepare-cp060.js, load-cp060.js)
+│   ├── 📁 scripts/           # CP-060 load test (prepare-cp060.js, load-cp060.js) and the deletion of the data of an account (delete-account-data.js, #498)
 │   ├── .env.example
 │   ├── .sequelizerc          # Paths used by sequelize-cli
 │   ├── API_REFERENCE.md      # Every endpoint with its rules and error codes
