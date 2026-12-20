@@ -102,10 +102,15 @@ describe('The photo in the zone list (HU-35 AC-03)', () => {
 });
 
 describe('The photo in the window of the map (HU-35 AC-03)', () => {
+    // The map is downloaded apart (lazy, like in zonesTypeFilter.test.js), so
+    // with the whole suite on a slow computer its window takes more than the
+    // default second of findByRole
+    const MAP_WAIT = { timeout: 5000 };
+
     test('the window of a zone with a photo shows its small version; the other one shows as it did', async () => {
         // Act
         renderZones('map');
-        const reserve = await screen.findByRole('button', { name: 'Reservar en Centro' });
+        const reserve = await screen.findByRole('button', { name: 'Reservar en Centro' }, MAP_WAIT);
 
         // Assert
         const window = reserve.closest('.p-4');
@@ -118,7 +123,7 @@ describe('The photo in the window of the map (HU-35 AC-03)', () => {
         // Arrange
         const user = userEvent.setup();
         renderZones('map');
-        await user.click(await screen.findByRole('button', { name: 'Foto de Centro' }));
+        await user.click(await screen.findByRole('button', { name: 'Foto de Centro' }, MAP_WAIT));
 
         // Act
         await user.keyboard('{Escape}');
