@@ -9,7 +9,7 @@ jest.mock('../src/utils/mailer', () => ({
     enviarCorreoRecuperacion: jest.fn().mockResolvedValue(),
     enviarCorreoVerificacion: jest.fn().mockResolvedValue(),
 }));
-const { Usuario, Rol, EmailVerificationToken, sequelize } = require('../src/models');
+const { Usuario, Rol, EmailVerificationToken, TermsAcceptance, sequelize } = require('../src/models');
 const app = require('../src/app');
 const { TERMS_VERSION } = require('../src/constants/terms');
 
@@ -36,6 +36,7 @@ const SIGN_UP = {
 };
 
 let passwordHash;
+const TRANSACTION = { LOCK: { UPDATE: 'UPDATE' } };
 
 beforeAll(async () => {
     passwordHash = await bcrypt.hash(PASSWORD, 4);
@@ -43,7 +44,10 @@ beforeAll(async () => {
 
 beforeEach(() => {
     // Runs the code of each transaction without a database
-    jest.spyOn(sequelize, 'transaction').mockImplementation(async (work) => work({ LOCK: { UPDATE: 'UPDATE' } }));
+    jest.spyOn(sequelize, 'transaction').mockImplementation(async (work) => work(TRANSACTION));
+    // #488: the history of the acceptances; by default no row is there yet
+    jest.spyOn(TermsAcceptance, 'create').mockResolvedValue({});
+    jest.spyOn(TermsAcceptance, 'count').mockResolvedValue(0);
 });
 
 afterEach(() => {
@@ -75,6 +79,11 @@ describe('Signing up asks for the terms (#376)', () => {
         expect(saved.termsAcceptedAt).toBeInstanceOf(Date);
         expect(saved.termsAcceptedAt.getTime()).toBeGreaterThanOrEqual(before);
         expect(saved.termsAcceptedAt.getTime()).toBeLessThanOrEqual(Date.now());
+        // #488: and the first row of its history, in the same transaction
+        expect(TermsAcceptance.create.mock.calls).toEqual([[
+            { userId: 'user-laura', termsVersion: TERMS_VERSION, acceptedAt: saved.termsAcceptedAt, guardianConsentAt: null },
+            { transaction: TRANSACTION },
+        ]]);
     });
 
     test.each([
@@ -116,6 +125,7 @@ describe('Signing up asks for the terms (#376)', () => {
         expect(res.status).toBe(409);
         expect(res.body.code).toBe('TERMS_VERSION_OUTDATED');
         expect(createUser).not.toHaveBeenCalled();
+        expect(TermsAcceptance.create).not.toHaveBeenCalled();
     });
 
     // #383: a network may get 20 sign-ups rejected for a taken email or
@@ -184,6 +194,7 @@ describe('Signing up asks for the terms (#376)', () => {
         expect(saved.guardianConsentAt).toBeInstanceOf(Date);
         // The same moment, so MySQL keeps the same second for both
         expect(saved.guardianConsentAt).toBe(saved.termsAcceptedAt);
+        expect(TermsAcceptance.create.mock.calls[0][0].guardianConsentAt).toBe(saved.termsAcceptedAt);
     });
 
     test.each(['CC', 'CE', 'PASSPORT'])('%s does not need the authorization and saves none, even if it comes', async (documentType) => {
@@ -197,14 +208,18 @@ describe('Signing up asks for the terms (#376)', () => {
 });
 
 describe('Signing in says whether the account accepted the current terms (#376)', () => {
+    // #481: a zone administrator, the role that both logins open a session for
     function account(changes) {
         jest.spyOn(Usuario, 'findOne').mockResolvedValue({
             id: 'user-laura', fullName: 'Laura Gómez', email: 'laura@correo.test', password: passwordHash,
-            isActive: true, emailVerifiedAt: new Date(), passwordVersion: 0, role: { name: 'admin' }, ...changes,
+            isActive: true, emailVerifiedAt: new Date(), passwordVersion: 0, role: { name: 'zone_admin' }, ...changes,
         });
     }
 
-    test.each(['/api/auth/login', '/api/auth/login-admin'])('%s: an account with the current version gets termsAccepted true', async (path) => {
+    test.each([
+        ['/api/auth/login', 'user'],
+        ['/api/auth/login-admin', 'admin'],
+    ])('%s: an account with the current version gets termsAccepted true', async (path, session) => {
         // Arrange
         account({ termsVersion: TERMS_VERSION });
 
@@ -213,7 +228,7 @@ describe('Signing in says whether the account accepted the current terms (#376)'
 
         // Assert
         expect(res.status).toBe(200);
-        expect(res.body.user).toEqual({ id: 'user-laura', fullName: 'Laura Gómez', email: 'laura@correo.test', role: 'admin', termsAccepted: true });
+        expect(res.body.user).toEqual({ id: 'user-laura', fullName: 'Laura Gómez', email: 'laura@correo.test', role: 'zone_admin', session, termsAccepted: true });
     });
 
     test.each([
@@ -341,11 +356,12 @@ describe('An account without the current terms can only read its profile and acc
             accept = jest.spyOn(Usuario, 'update').mockResolvedValue([1]);
         });
 
-        test('saves the current version and the date, only on an account without it', async () => {
+        test('locks the account, saves the current version and the date, and writes them in the history', async () => {
             // Arrange
             const saved = account({});
             const acceptedAt = new Date('2026-12-06T15:00:00.000Z');
             Usuario.findByPk
+                .mockResolvedValueOnce(saved)
                 .mockResolvedValueOnce(saved)
                 .mockResolvedValueOnce({ termsVersion: TERMS_VERSION, termsAcceptedAt: acceptedAt });
             const before = Date.now();
@@ -356,15 +372,86 @@ describe('An account without the current terms can only read its profile and acc
             // Assert
             expect(res.status).toBe(200);
             expect(res.body).toEqual({ termsAccepted: true, termsVersion: TERMS_VERSION, termsAcceptedAt: acceptedAt.toISOString() });
+            // The account is read again, locked, before anything changes
+            expect(Usuario.findByPk.mock.calls[1]).toEqual(['user-laura', expect.objectContaining({ transaction: TRANSACTION, lock: 'UPDATE' })]);
             expect(accept).toHaveBeenCalledTimes(1);
-            const [changes, { where }] = accept.mock.calls[0];
+            const [changes, options] = accept.mock.calls[0];
             expect(changes.termsVersion).toBe(TERMS_VERSION);
             expect(changes.termsAcceptedAt.getTime()).toBeGreaterThanOrEqual(before);
-            expect(where.id).toBe('user-laura');
-            // The account without the current version: NULL, or another one
-            const [isNull, isOther] = Object.getOwnPropertySymbols(where).map((key) => where[key])[0];
-            expect(isNull).toEqual({ termsVersion: null });
-            expect(Object.getOwnPropertySymbols(isOther.termsVersion).map((key) => isOther.termsVersion[key])).toEqual([TERMS_VERSION]);
+            expect(options).toEqual({ where: { id: 'user-laura' }, transaction: TRANSACTION });
+            // #488: the same date in the history, in the same transaction
+            expect(TermsAcceptance.create.mock.calls).toEqual([[
+                { userId: 'user-laura', termsVersion: TERMS_VERSION, acceptedAt: changes.termsAcceptedAt, guardianConsentAt: null },
+                { transaction: TRANSACTION },
+            ]]);
+            expect(Usuario.findByPk.mock.invocationCallOrder[1]).toBeLessThan(accept.mock.invocationCallOrder[0]);
+        });
+
+        test('an account that already accepted the current version changes nothing and writes no row', async () => {
+            // Arrange: another acceptance got the lock first
+            const saved = account({});
+            Usuario.findByPk
+                .mockResolvedValueOnce(saved)
+                .mockResolvedValueOnce({ ...saved, termsVersion: TERMS_VERSION, termsAcceptedAt: new Date() });
+
+            // Act
+            const res = await withSession(request(app).post('/api/users/me/terms')).send({ termsVersion: TERMS_VERSION });
+
+            // Assert
+            expect(res.status).toBe(200);
+            expect(accept).not.toHaveBeenCalled();
+            expect(TermsAcceptance.create).not.toHaveBeenCalled();
+        });
+
+        // #488: an acceptance saved in users by the API of v0.4 after the
+        // migration copied the history
+        test.each([
+            ['an adult', null, null],
+            ['a person with TI, with the declaration of that moment', 'same', 'same'],
+            ['a person who turned 18, with an older declaration', new Date('2026-12-01T15:00:00.000Z'), null],
+        ])('the last acceptance of %s that is not in the history is copied before the new one', async (_, guardian, expected) => {
+            // Arrange
+            const acceptedAt = new Date('2026-12-10T15:00:00.000Z');
+            const guardianConsentAt = guardian === 'same' ? new Date(acceptedAt) : guardian;
+            account({ termsVersion: '0.9', termsAcceptedAt: acceptedAt, guardianConsentAt });
+
+            // Act
+            const res = await withSession(request(app).post('/api/users/me/terms')).send({ termsVersion: TERMS_VERSION });
+
+            // Assert
+            expect(res.status).toBe(200);
+            expect(TermsAcceptance.count).toHaveBeenCalledWith({
+                where: { userId: 'user-laura', termsVersion: '0.9', acceptedAt }, transaction: TRANSACTION,
+            });
+            const [[old, options], [current]] = TermsAcceptance.create.mock.calls;
+            expect(old).toEqual({ userId: 'user-laura', termsVersion: '0.9', acceptedAt, guardianConsentAt: expected ? guardianConsentAt : null });
+            expect(options).toEqual({ transaction: TRANSACTION });
+            expect(current.termsVersion).toBe(TERMS_VERSION);
+            expect(TermsAcceptance.create.mock.invocationCallOrder[0]).toBeLessThan(accept.mock.invocationCallOrder[0]);
+        });
+
+        test('the last acceptance that is already in the history is not copied again', async () => {
+            // Arrange
+            account({ termsVersion: '0.9', termsAcceptedAt: new Date('2026-12-10T15:00:00.000Z') });
+            TermsAcceptance.count.mockResolvedValue(1);
+
+            // Act
+            await withSession(request(app).post('/api/users/me/terms')).send({ termsVersion: TERMS_VERSION });
+
+            // Assert
+            expect(TermsAcceptance.create.mock.calls.map(([row]) => row.termsVersion)).toEqual([TERMS_VERSION]);
+        });
+
+        test('an account that never accepted looks for nothing to copy', async () => {
+            // Arrange
+            account({});
+
+            // Act
+            await withSession(request(app).post('/api/users/me/terms')).send({ termsVersion: TERMS_VERSION });
+
+            // Assert
+            expect(TermsAcceptance.count).not.toHaveBeenCalled();
+            expect(TermsAcceptance.create).toHaveBeenCalledTimes(1);
         });
 
         test('an account with TI must declare the authorization of the legal representative', async () => {
@@ -378,6 +465,7 @@ describe('An account without the current terms can only read its profile and acc
             expect(res.status).toBe(400);
             expect(res.body.errors.map((error) => error.path)).toEqual(['guardianConsent']);
             expect(accept).not.toHaveBeenCalled();
+            expect(TermsAcceptance.create).not.toHaveBeenCalled();
         });
 
         test('an account with TI that declares it saves the date of the authorization with the terms', async () => {
@@ -392,6 +480,7 @@ describe('An account without the current terms can only read its profile and acc
             const [changes] = accept.mock.calls[0];
             expect(changes.guardianConsentAt).toBeInstanceOf(Date);
             expect(changes.guardianConsentAt).toBe(changes.termsAcceptedAt);
+            expect(TermsAcceptance.create.mock.calls[0][0].guardianConsentAt).toBe(changes.termsAcceptedAt);
         });
 
         test('an adult account saves no authorization, even if it comes', async () => {
@@ -403,6 +492,7 @@ describe('An account without the current terms can only read its profile and acc
 
             // Assert
             expect(Object.keys(accept.mock.calls[0][0]).sort()).toEqual(['termsAcceptedAt', 'termsVersion']);
+            expect(TermsAcceptance.create.mock.calls[0][0].guardianConsentAt).toBeNull();
         });
 
         test('an old version answers 409 TERMS_VERSION_OUTDATED and changes nothing', async () => {
@@ -416,6 +506,7 @@ describe('An account without the current terms can only read its profile and acc
             expect(res.status).toBe(409);
             expect(res.body.code).toBe('TERMS_VERSION_OUTDATED');
             expect(accept).not.toHaveBeenCalled();
+            expect(TermsAcceptance.create).not.toHaveBeenCalled();
         });
 
         test.each([
@@ -432,6 +523,7 @@ describe('An account without the current terms can only read its profile and acc
             expect(res.status).toBe(400);
             expect(res.body.errors.map((error) => error.path)).toEqual(['termsVersion']);
             expect(accept).not.toHaveBeenCalled();
+            expect(TermsAcceptance.create).not.toHaveBeenCalled();
         });
 
         test('without a session answers 401 and changes nothing', async () => {
@@ -441,6 +533,7 @@ describe('An account without the current terms can only read its profile and acc
             // Assert
             expect(res.status).toBe(401);
             expect(accept).not.toHaveBeenCalled();
+            expect(TermsAcceptance.create).not.toHaveBeenCalled();
         });
 
         test('a deactivated account cannot accept', async () => {
@@ -453,6 +546,7 @@ describe('An account without the current terms can only read its profile and acc
             // Assert
             expect(res.body.code).toBe('ACCOUNT_DEACTIVATED');
             expect(accept).not.toHaveBeenCalled();
+            expect(TermsAcceptance.create).not.toHaveBeenCalled();
         });
     });
 });

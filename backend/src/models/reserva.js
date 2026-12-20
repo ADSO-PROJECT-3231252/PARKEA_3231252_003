@@ -9,6 +9,8 @@ module.exports = (sequelize, DataTypes) => {
       Reserva.belongsTo(models.Vehiculo, { foreignKey: 'vehicleId', as: 'vehicle' });
       // HU-27: besides the initial payment, a balance (HU-27) or extensions (HU-28)
       Reserva.hasMany(models.Pago, { foreignKey: 'reservationId', as: 'payments' });
+      // HU-36: a reservation can have only one review, even if hidden.
+      Reserva.hasOne(models.ZoneReview, { foreignKey: 'reservationId', as: 'review' });
       Reserva.belongsTo(models.ParkingSpot, { foreignKey: 'parkingSpotId', as: 'parkingSpot' });
     }
   }
@@ -75,11 +77,28 @@ module.exports = (sequelize, DataTypes) => {
       defaultValue: false,
       field: 'open_ended',
     },
+    // #391: when it was cancelled or became Finished (by the user or by the
+    // job); NULL until then, and for the cancellations before #391
+    cancelledAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: 'cancelled_at',
+    },
+    finishedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: 'finished_at',
+    },
   }, {
     sequelize,
     modelName: 'Reserva',
     tableName: 'reservations',
-    timestamps: false,
+    // #391: created_at is written when the reservation is created (read as
+    // reserva.created_at, like in the other models); a reservation has no
+    // updated_at
+    timestamps: true,
+    createdAt: 'created_at',
+    updatedAt: false,
   });
   return Reserva;
 };

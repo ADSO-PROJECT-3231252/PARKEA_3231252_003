@@ -52,6 +52,13 @@ module.exports = (sequelize, DataTypes) => {
             allowNull: true,
             field: 'paid_at',
         },
+        // #391: when it was refunded (a cancellation before the entry);
+        // NULL until then, and for the refunds before #391
+        refundedAt: {
+            type: DataTypes.DATE,
+            allowNull: true,
+            field: 'refunded_at',
+        },
     }, {
         sequelize,
         modelName: 'Pago',

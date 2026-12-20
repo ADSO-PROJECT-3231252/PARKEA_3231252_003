@@ -92,11 +92,15 @@ describe('A session token stops working when the password changes (#199)', () =>
         expect(res.body.code).toBe('INVALID_TOKEN');
     });
 
-    test.each(['/api/auth/login', '/api/auth/login-admin'])('%s issues the token with the password version of the account', async (path) => {
+    // #481: a zone administrator, the role that both logins open a session for
+    test.each([
+        ['/api/auth/login', 'user'],
+        ['/api/auth/login-admin', 'admin'],
+    ])('%s issues the token with the password version of the account and its kind of session', async (path, session) => {
         // Arrange
         jest.spyOn(Usuario, 'findOne').mockResolvedValue({
             id: 'user-laura', fullName: 'Laura', email: 'laura@correo.test', password: passwordHash,
-            isActive: true, emailVerifiedAt: new Date(), passwordVersion: 4, termsVersion: TERMS_VERSION, role: { name: 'admin' },
+            isActive: true, emailVerifiedAt: new Date(), passwordVersion: 4, termsVersion: TERMS_VERSION, role: { name: 'zone_admin' },
         });
 
         // Act
@@ -104,7 +108,7 @@ describe('A session token stops working when the password changes (#199)', () =>
 
         // Assert
         expect(res.status).toBe(200);
-        expect(jwt.decode(res.body.token)).toEqual(expect.objectContaining({ id: 'user-laura', rol: 'admin', pv: 4 }));
+        expect(jwt.decode(res.body.token)).toEqual(expect.objectContaining({ id: 'user-laura', rol: 'zone_admin', session, pv: 4 }));
     });
 });
 

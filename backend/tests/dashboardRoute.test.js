@@ -164,7 +164,7 @@ describe.each(Object.keys(searchedRange))('GET /api/admin/dashboard/%s uses the 
     });
 });
 
-test('reservations-by-zone counts the reservations that start inside the range, in UTC (#298)', async () => {
+test('reservations-by-zone counts Active and Finished reservations that overlap the range in UTC (#298, #501)', async () => {
     // Arrange
     jest.spyOn(Zona, 'findAll').mockResolvedValue([]);
 
@@ -175,6 +175,9 @@ test('reservations-by-zone counts the reservations that start inside the range, 
     // written in the time zone of the server (America/Bogota on Azure).
     const { attributes, replacements } = Zona.findAll.mock.calls[0][0];
     const [count] = attributes.find(Array.isArray);
-    expect(count.val).toContain('r.start_time BETWEEN :inicio AND :fin');
+    expect(Zona.findAll.mock.calls[0][0].where).toEqual({ isActive: true });
+    expect(count.val).toContain("r.status IN ('Active', 'Finished')");
+    expect(count.val).toContain('r.start_time <= :fin');
+    expect(count.val).toContain('r.end_time >= :inicio');
     expect(replacements).toEqual({ inicio: '2026-11-04 05:00:00', fin: '2026-11-10 15:00:00' });
 });

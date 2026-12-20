@@ -228,3 +228,79 @@ describe('Verification email (HU-30)', () => {
         await expect(sending).rejects.toThrow('550 domain not verified');
     });
 });
+
+test('sends the PQRS answer in text and safely escaped in the PARKEA email (#492)', async () => {
+    // Arrange
+    const { enviarRespuestaPqrs } = loadMailer({});
+    const answer = 'Usa <entrada B>\r\n\r\nGracias.\nPARKEA';
+
+    // Act
+    await enviarRespuestaPqrs('ana@correo.test', 'Ana', '**Urgente** cobro <A>', answer, 'https://example.test/pqrs');
+
+    // Assert
+    const [email] = sendMail.mock.calls[0];
+    expect(email.to).toBe('ana@correo.test');
+    expect(email.text).toContain('Asunto: **Urgente** cobro <A>');
+    expect(email.html).toContain('Asunto: **Urgente** cobro &lt;A&gt;');
+    expect(email.text).toContain(answer);
+    expect(email.html).toContain('Usa &lt;entrada B&gt;<br><br>Gracias.<br>PARKEA');
+    expect(email.attachments[0].cid).toBe('parkea-logo');
+});
+
+test.each([['Ana', 'Hola, Ana:'], ['', 'Hola:']])('the PQRS email greets %j and links to the request list in both formats', async (name, greeting) => {
+    // Arrange
+    const { enviarRespuestaPqrs } = loadMailer({});
+    const url = 'https://example.test/pqrs';
+
+    // Act
+    await enviarRespuestaPqrs('ana@correo.test', name, 'Acceso', 'Listo', url);
+
+    // Assert
+    const [email] = sendMail.mock.calls[0];
+    expect(email.html).toContain(greeting);
+    expect(email.text).toContain(greeting);
+    expect(email.html).toMatch(/<a href="https:\/\/example\.test\/pqrs"[^>]*>Ver mi PQRS<\/a>/);
+    expect(email.text).toContain(`Ver mi PQRS:
+${url}`);
+});
+
+describe('Zone administrator invitation email (HU-38, #494)', () => {
+    const URL_ = 'http://localhost:5173/zone-invitations';
+
+    test('an invitation of a zone administrator names them, the zone, the date and the approval', async () => {
+        // Arrange
+        const { enviarInvitacionZona } = loadMailer({ MAIL_FROM: 'no-reply@parkeaweb.me' });
+
+        // Act
+        await enviarInvitacionZona('andres@correo.test', 'Andrés', 'Plaza <Central>', 'Laura G.', '25 de diciembre de 2026 a las 8:40 p. m.', URL_);
+
+        // Assert
+        const email = sendMail.mock.calls[0][0];
+        expect(email.to).toBe('andres@correo.test');
+        expect(email.subject).toBe('Te invitaron a administrar Plaza <Central> en PARKEA');
+        expect(email.text).toContain('Laura G. te invitó a administrar el parqueadero "Plaza <Central>" en PARKEA. Tienes hasta el 25 de diciembre de 2026 a las 8:40 p. m. (hora de Colombia) para aceptarla o rechazarla.');
+        // The hour ends in "p. m.": no sentence ends in two periods
+        expect(email.text).not.toContain('..');
+        expect(email.html).toContain('Plaza &lt;Central&gt;');
+        expect(email.html).not.toContain('Plaza <Central>');
+        expect(email.html).toContain('Hola, Andrés:');
+        expect(email.html).toContain(`href="${URL_}"`);
+        expect(email.text).toContain(`Ver invitación:\n${URL_}`);
+        expect(email.text).toContain('Si la aceptas, el administrador de PARKEA la revisará antes de que puedas administrar la zona.');
+        expect(email.attachments[0].cid).toBe('parkea-logo');
+    });
+
+    test('an invitation of the super admin says the platform invited, and that accepting is enough', async () => {
+        // Arrange
+        const { enviarInvitacionZona } = loadMailer({});
+
+        // Act
+        await enviarInvitacionZona('andres@correo.test', 'Andrés', 'Plaza Central', null, '25 de diciembre de 2026 a las 8:40 p. m.', URL_);
+
+        // Assert
+        const email = sendMail.mock.calls[0][0];
+        expect(email.text).toContain('El administrador de PARKEA te invitó a administrar el parqueadero "Plaza Central"');
+        expect(email.text).toContain('Si la aceptas, administrarás la zona desde el login de administradores.');
+        expect(email.html).toContain('desde el <strong>login de administradores</strong>.');
+    });
+});

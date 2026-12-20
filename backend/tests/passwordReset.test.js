@@ -21,12 +21,15 @@ const flushBackground = () => new Promise((resolve) => setTimeout(resolve, 20));
 let findUser;
 let saveToken;
 let expireLinks;
+let findLinks;
 
 beforeEach(() => {
     findUser = jest.spyOn(Usuario, 'findOne').mockResolvedValue(LAURA);
     jest.spyOn(Usuario, 'findByPk').mockResolvedValue(LAURA);
     saveToken = jest.spyOn(PasswordResetToken, 'create').mockResolvedValue({});
-    expireLinks = jest.spyOn(PasswordResetToken, 'update').mockResolvedValue([0]);
+    expireLinks = jest.spyOn(PasswordResetToken, 'update').mockResolvedValue([1]);
+    // #546: the unused links of the account, found before they are expired
+    findLinks = jest.spyOn(PasswordResetToken, 'findAll').mockResolvedValue([{ id: 'link-old' }]);
     // Runs the code of the transaction without a database
     jest.spyOn(sequelize, 'transaction').mockImplementation(async (work) => work({ LOCK: { UPDATE: 'UPDATE' } }));
     enviarCorreoRecuperacion.mockReset().mockResolvedValue();
@@ -90,13 +93,31 @@ describe('Asking for a recovery link (HU-07, #241, #280)', () => {
         await askForLink('198.51.100.4', LAURA.email);
         await flushBackground();
 
-        // Assert: the account is locked first, then its unused links are closed
+        // Assert: the account is locked first, then its unused links are
+        // found and closed by their id (#546), and then the new one is saved
         expect(Usuario.findByPk).toHaveBeenCalledWith(LAURA.id, expect.objectContaining({ lock: 'UPDATE' }));
+        expect(findLinks).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: LAURA.id, usedAt: null } }));
+        expect(expireLinks).toHaveBeenCalledTimes(1);
         expect(expireLinks).toHaveBeenCalledWith(
             { usedAt: expect.any(Date) },
-            expect.objectContaining({ where: { userId: LAURA.id, usedAt: null } })
+            expect.objectContaining({ where: { id: ['link-old'] } })
         );
-        expect(expireLinks.mock.invocationCallOrder[0]).toBeLessThan(saveToken.mock.invocationCallOrder[0]);
+        const order = [Usuario.findByPk, findLinks, expireLinks, saveToken].map((spy) => spy.mock.invocationCallOrder[0]);
+        expect(order).toEqual([...order].sort((a, b) => a - b));
+    });
+
+    test('an account without unused links gets its new link without expiring anything (#546)', async () => {
+        // Arrange
+        findLinks.mockResolvedValue([]);
+
+        // Act
+        await askForLink('198.51.100.5', LAURA.email);
+        await flushBackground();
+
+        // Assert
+        expect(expireLinks).not.toHaveBeenCalled();
+        expect(saveToken).toHaveBeenCalledTimes(1);
+        expect(enviarCorreoRecuperacion).toHaveBeenCalledTimes(1);
     });
 
     test('if the link cannot be saved, the answer is still 200 and no email goes out (#199)', async () => {

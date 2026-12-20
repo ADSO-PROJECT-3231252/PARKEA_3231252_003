@@ -79,6 +79,50 @@ describe('Errors handled by app.js', () => {
     });
 });
 
+describe('The body of the routes that take a photo (HU-35)', () => {
+    // A photo and its small version at their limits are about 587 kB in base64
+    const withPhoto = { photo: 'A'.repeat(546136), thumbnail: 'A'.repeat(54616) };
+    const tooLarge = { photo: 'A'.repeat(701 * 1024) };
+
+    test.each([
+        ['PUT', '/api/zones/zona-1/photo'],
+        ['POST', '/api/zone-requests'],
+    ])('%s %s reads up to 700 kB, and then checks the session', async (method, path) => {
+        // Act
+        const res = await request(app)[method.toLowerCase()](path).send(withPhoto);
+
+        // Assert
+        expect(res.status).toBe(401);
+        expect(res.body.code).toBe('NO_TOKEN');
+    });
+
+    test.each([
+        ['PUT', '/api/zones/zona-1/photo'],
+        ['POST', '/api/zone-requests'],
+    ])('%s %s with more than 700 kB answers 413 PAYLOAD_TOO_LARGE', async (method, path) => {
+        // Act
+        const res = await request(app)[method.toLowerCase()](path).send(tooLarge);
+
+        // Assert
+        expect(res.status).toBe(413);
+        expect(res.body).toEqual({ code: 'PAYLOAD_TOO_LARGE', message: 'The request body is too large' });
+    });
+
+    test.each([
+        ['PUT', '/api/zones/zona-1'],
+        ['POST', '/api/zone-requests/otra'],
+        ['PATCH', '/api/zones/zona-1/photo'],
+        ['POST', '/api/zones'],
+    ])('%s %s keeps the 100 kB', async (method, path) => {
+        // Act
+        const res = await request(app)[method.toLowerCase()](path).send(withPhoto);
+
+        // Assert
+        expect(res.status).toBe(413);
+        expect(res.body.code).toBe('PAYLOAD_TOO_LARGE');
+    });
+});
+
 describe('Damaged or unsupported request bodies (#258)', () => {
     // The answer has the project's code and message only, never the parser's
     // (for example "Z_DATA_ERROR" or "unsupported charset").

@@ -4,6 +4,7 @@
 // stay that ended 3 days ago was not in the last 7 days while its payment was
 // in the revenue.
 const request = require('supertest');
+const { colombiaDay } = require('../../src/utils/zoneHours');
 const { Reserva, Pago } = require('../../src/models');
 const { app, inMinutes, createUser, adminToken, createZone } = require('./helpers');
 
@@ -89,5 +90,48 @@ describe('The active reservations of the dashboard cross the range (#377)', () =
         expect(growth(before, after, 'activeReservations')).toEqual({ today: 2, week: 3, month: 4 });
         // The payment of 3 days ago is in the revenue of the same ranges as its reservation
         expect(growth(before, after, 'revenue')).toEqual({ today: 0, week: 4000, month: 4000 });
+    });
+
+    test('the counts of three active zones add up to the increase in active reservations for each range (HU-22 AC-05, #501)', async () => {
+        // Arrange: use fresh zones because the database also holds other tests' reservations.
+        const first = await createZone(1);
+        const second = await createZone(1);
+        const empty = await createZone(1);
+        const token = await adminToken();
+        const before = await metricsByRange();
+        const { midnight } = colombiaDay(new Date());
+
+        // A stay that began yesterday and ended exactly at the start of today still counts.
+        await reservation(-60, 0, {
+            zoneId: first.id,
+            status: 'Finished',
+            startTime: new Date(midnight - 60 * 60 * 1000),
+            endTime: new Date(midnight),
+        });
+        await reservation(-30, 30, { zoneId: second.id });
+        await reservation(-3 * DAY - HOUR, -3 * DAY, { zoneId: first.id, status: 'Finished' });
+        await reservation(-10 * DAY - HOUR, -10 * DAY, { zoneId: second.id, status: 'Finished' });
+        await reservation(-40 * DAY - HOUR, -40 * DAY, { zoneId: first.id, status: 'Finished' });
+        await reservation(HOUR, 2 * HOUR, { zoneId: second.id });
+        for (const status of ['Pending', 'Cancelled', 'Expired']) {
+            await reservation(0, 30, { zoneId: empty.id, status });
+        }
+
+        // Act
+        const after = await metricsByRange();
+        const increase = growth(before, after, 'activeReservations');
+        const expected = { today: [1, 1, 0], week: [2, 1, 0], month: [2, 2, 0] };
+        for (const range of RANGES) {
+            const res = await request(app)
+                .get(`/api/admin/dashboard/reservations-by-zone?range=${range}`)
+                .set('Authorization', `Bearer ${token}`);
+
+            // Assert
+            expect(res.status).toBe(200);
+            const counts = [first, second, empty].map((zone) =>
+                res.body.reservationsByZone.find((row) => row.zoneId === zone.id)?.reservationCount);
+            expect(counts).toEqual(expected[range]);
+            expect(counts.reduce((sum, count) => sum + count, 0)).toBe(increase[range]);
+        }
     });
 });

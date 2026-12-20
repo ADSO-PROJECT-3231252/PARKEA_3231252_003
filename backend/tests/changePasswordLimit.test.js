@@ -47,7 +47,7 @@ function accounts(...ids) {
 // Each request comes from the IP address given (X-Forwarded-For, trusted
 // because of "trust proxy" in app.js)
 function change(id, currentPassword, ip = '198.51.100.1') {
-    const token = createSessionToken({ id, email: `${id}@correo.test`, passwordVersion: 0 }, 'user');
+    const token = createSessionToken({ id, email: `${id}@correo.test`, passwordVersion: 0 }, 'user', 'user');
     return request(app)
         .put('/api/users/me/password')
         .set('X-Forwarded-For', ip)
@@ -107,7 +107,7 @@ describe('Password change limit (5 failed changes per account every 15 minutes)'
         // Arrange: 5 tries with the right current password but a new one
         // without a special character (the validator answers 400)
         accounts('user-fer');
-        const token = createSessionToken({ id: 'user-fer', email: 'user-fer@correo.test', passwordVersion: 0 }, 'user');
+        const token = createSessionToken({ id: 'user-fer', email: 'user-fer@correo.test', passwordVersion: 0 }, 'user', 'user');
         for (let i = 0; i < 5; i++) {
             await request(app)
                 .put('/api/users/me/password')

@@ -139,11 +139,48 @@ async function conflictsLimiter(req, res, next) {
 // accounts, which counts the sign-ups that are running: at most 30 answers.
 const registerLimiter = [createdAccountsLimiter, conflictsLimiter];
 
+// HU-37: a separate per-account quota for PQRS submissions.
+const pqrsLimiter = rateLimit({ ...common, keyGenerator: userKey, windowMs: ONE_HOUR, limit: 30 });
+
+// HU-35: 30 photos of a zone every hour for each account (the route checks
+// the session first). Each one is up to 440 kB that the database writes, and
+// every try counts: the browser makes the photo, so a try that is refused
+// is not a mistake of the person.
+const zonePhotoLimiter = rateLimit({ ...common, keyGenerator: userKey, windowMs: ONE_HOUR, limit: 30 });
+
+// HU-33: 30 requests to register a parking lot every hour for each account
+// (the route checks the session first), from any network. Every try counts,
+// also a name that is taken or a word that is not allowed, which only the API
+// finds: 30 leave room to fix the form, and still stop a script.
+const zoneRequestLimiter = rateLimit({ ...common, keyGenerator: userKey, windowMs: ONE_HOUR, limit: 30 });
+
+// HU-38 (#494): 20 invitations to administer a zone every hour for each
+// account (the route checks the session first), from any network. Every
+// request counts, also one to an email without an account, which gets the
+// same answer: an invitation sends an email, so nobody can use it to send
+// emails without end.
+const zoneInvitationLimiter = rateLimit({ ...common, keyGenerator: userKey, windowMs: ONE_HOUR, limit: 20 });
+
+// HU-36: limit review creation attempts per signed-in account.
+// Every attempt counts, including invalid comments and duplicate
+// reviews, so repeated submissions cannot overload the API.
+const createReviewLimiter = rateLimit({
+    ...common,
+    keyGenerator: userKey,
+    windowMs: ONE_HOUR,
+    limit: 30,
+});
+
 module.exports = {
+    pqrsLimiter,
     loginLimiter,
     forgotPasswordLimiter,
     resendVerificationLimiter,
     registerLimiter,
     changePasswordLimiter,
     resetPasswordLimiter,
+    zonePhotoLimiter,
+    zoneRequestLimiter,
+    createReviewLimiter,
+    zoneInvitationLimiter,
 };
