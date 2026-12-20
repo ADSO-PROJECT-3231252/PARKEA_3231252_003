@@ -357,6 +357,56 @@ describe('The page /terminos', () => {
     });
 });
 
+describe('The terms 2.0 and the invitations to administer a parking lot (#565)', () => {
+    // #494: only invitations to registered accounts are saved, the inviter
+    // never learns whether the email has an account, the other administrators
+    // see a short name and never an email, and the super admin sees them all
+    test('say what is saved of an invitation and what for', () => {
+        // Act
+        render(<MemoryRouter><Terms /></MemoryRouter>);
+
+        // Assert
+        const kinds = screen.getByRole('heading', { name: 'Qué datos recogemos y para qué' }).nextElementSibling;
+        const invitations = within(kinds).getByText('Tus invitaciones a administrar un parqueadero:').closest('li');
+        expect(invitations).toHaveTextContent(
+            'el parqueadero, quién te invitó, las fechas, tu respuesta y, si te invitó su administrador, si el super administrador la aprobó o la rechazó.',
+        );
+        expect(invitations).toHaveTextContent(
+            'solo guardamos la invitación si el correo es de una cuenta de PARKEA, y a quien invita nunca le decimos si lo es.',
+        );
+    });
+
+    test('say who sees an invitation and the name of whoever sent or accepted it', () => {
+        // Act
+        render(<MemoryRouter><Terms /></MemoryRouter>);
+
+        // Assert
+        const who = screen.getByRole('heading', { name: 'Quién ve tus datos' }).nextElementSibling;
+        expect(within(who).getByText('El super administrador de PARKEA').closest('li')).toHaveTextContent(
+            'su foto, las invitaciones a administrar los parqueaderos, las PQRS',
+        );
+        expect(within(who).getByText('El administrador de un parqueadero').closest('li')).toHaveTextContent(
+            'Si aceptas una invitación a administrar su parqueadero, ve tu nombre corto, pero no tu correo.',
+        );
+        expect(screen.getByText(/Si invitas a alguien a administrar tu parqueadero/)).toHaveTextContent(
+            'esa persona ve tu nombre corto en la invitación y en el correo que le llega.',
+        );
+    });
+
+    test('say how long an invitation stays, and list it among the changes', () => {
+        // Act
+        render(<MemoryRouter><Terms /></MemoryRouter>);
+
+        // Assert
+        expect(screen.getByText(/Una invitación a administrar un parqueadero queda/)).toHaveTextContent(
+            'queda mientras tu cuenta exista, también después de responderla o de que venza, como registro de quién administra cada parqueadero.',
+        );
+        expect(within(screen.getByText('La versión 2.0 agrega:').nextElementSibling).getAllByRole('listitem').at(-1)).toHaveTextContent(
+            'Las invitaciones a administrar un parqueadero y el correo que las avisa.',
+        );
+    });
+});
+
 describe('An account without the current terms sees them before anything else', () => {
     function CurrentPath() {
         const { pathname } = useLocation();
