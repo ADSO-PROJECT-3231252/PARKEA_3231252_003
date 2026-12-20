@@ -386,10 +386,10 @@ describe('The terms 2.0 and the invitations to administer a parking lot (#565)',
             'su foto, las invitaciones a administrar los parqueaderos, las PQRS',
         );
         expect(within(who).getByText('El administrador de un parqueadero').closest('li')).toHaveTextContent(
-            'Si aceptas una invitación a administrar su parqueadero, ve tu nombre corto, pero no tu correo.',
+            'Si aceptas una invitación a administrar su parqueadero, ve tu nombre corto y el día en que la aceptaste, pero no tu correo.',
         );
         expect(screen.getByText(/Si invitas a alguien a administrar tu parqueadero/)).toHaveTextContent(
-            'esa persona ve tu nombre corto en la invitación y en el correo que le llega. Los demás administradores de tu parqueadero ven tu nombre corto, pero no tu correo.',
+            'esa persona ve tu nombre corto en la invitación y en el correo que le llega. Los demás administradores de tu parqueadero ven tu nombre corto y desde qué día lo administras, pero no tu correo.',
         );
         expect(within(who).getByText('El super administrador de PARKEA').closest('li')).toHaveTextContent(
             'el registro de los cambios que hacen los administradores y de las respuestas a las invitaciones.',

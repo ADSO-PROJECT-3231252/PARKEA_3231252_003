@@ -138,7 +138,7 @@ export default function TermsText({ headingLevel = 2 }) {
                         ve, de cada reserva pagada para el día de hoy en su parqueadero, tu nombre corto (tu primer nombre y la inicial
                         de tu apellido, como «Laura M.»), tu teléfono y la placa de tu vehículo o el serial del marco de tu bicicleta,
                         para recibirte y llamarte por esa reserva. No ve tu nombre completo, tu correo ni tu documento. Si aceptas una
-                        invitación a administrar su parqueadero, ve tu nombre corto, pero no tu correo.
+                        invitación a administrar su parqueadero, ve tu nombre corto y el día en que la aceptaste, pero no tu correo.
                     </Item>
                     <Item name="Cualquier persona,">
                         aunque no tenga cuenta, ve el nombre, la dirección, la ubicación, el horario, las tarifas, el teléfono y la
@@ -164,7 +164,8 @@ export default function TermsText({ headingLevel = 2 }) {
                 </p>
                 <p className={p}>
                     Si invitas a alguien a administrar tu parqueadero, esa persona ve tu nombre corto en la invitación y en el correo
-                    que le llega. Los demás administradores de tu parqueadero ven tu nombre corto, pero no tu correo.
+                    que le llega. Los demás administradores de tu parqueadero ven tu nombre corto y desde qué día lo administras,
+                    pero no tu correo.
                 </p>
             </Section>
 
