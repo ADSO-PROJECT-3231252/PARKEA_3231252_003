@@ -402,6 +402,20 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-res
     html.a11y-text-150.a11y-spacing [data-header-mobile-nav] {
         display: block;
     }
+
+    /* #506: wider fallback fonts can push the six super administrator
+       links beyond the screen. Keep the mobile menu until Barlow loads. */
+    html:not(.header-font-ready) [data-admin-header] [data-header-nav] {
+        display: none;
+    }
+
+    html:not(.header-font-ready) [data-admin-header] [data-header-menu-button] {
+        display: flex;
+    }
+
+    html:not(.header-font-ready) [data-admin-header] [data-header-mobile-nav] {
+        display: block;
+    }
 }
 
 /* #493: the six links need the mobile menu through 1359 px with
@@ -416,6 +430,23 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-res
     }
 
     html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-admin-header] [data-header-mobile-nav] {
+        display: block;
+    }
+}
+
+/* #506: with a fallback font, 150 % and more spacing, the six links of the
+   super admin still do not fit up to 1387 px, so the menu of a phone stays up
+   to 1407 px until Barlow loads. */
+@media (85rem <= width < 88rem) {
+    html.a11y-text-150.a11y-spacing:not(.header-font-ready) [data-admin-header] [data-header-nav] {
+        display: none;
+    }
+
+    html.a11y-text-150.a11y-spacing:not(.header-font-ready) [data-admin-header] [data-header-menu-button] {
+        display: flex;
+    }
+
+    html.a11y-text-150.a11y-spacing:not(.header-font-ready) [data-admin-header] [data-header-mobile-nav] {
         display: block;
     }
 }

@@ -341,6 +341,27 @@ describe('The motion of the three homes (#330)', () => {
         getZones.mockReset().mockResolvedValue({ data: { zones: [] } });
     });
 
+    test('the admin title can wrap inside words only while the display font loads (#506)', async () => {
+        // Arrange
+        signIn('admin');
+
+        // Act
+        renderHome();
+        await act(async () => {});
+
+        // Assert
+        const title = screen.getByRole('heading', {
+            level: 1,
+            name: /Bienvenido, Administrador/i,
+        });
+
+        expect(title).toHaveClass(
+            '[html:not(.display-font-ready)_&]:wrap-anywhere',
+        );
+        expect(title).not.toHaveClass('wrap-anywhere');
+        expect(title).toHaveClass('text-display', 'min-[400px]:text-hero-sm');
+    });
+
     test.each([
         ['visitor', null],
         ['user', 'user'],

@@ -446,7 +446,7 @@ function AdminHome() {
                         <ShieldCheck className="h-8 w-8" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 max-w-xl">
-                        <h1 className="text-display font-display uppercase text-neutral-900 min-[400px]:text-hero-sm motion-safe:animate-fade-up">
+                        <h1 className="text-display font-display uppercase text-neutral-900 min-[400px]:text-hero-sm motion-safe:animate-fade-up [html:not(.display-font-ready)_&]:wrap-anywhere">
                             Bienvenido, Administrador
                         </h1>
                         <p className="mt-2 text-subtitle-sm text-neutral-900 motion-safe:animate-fade-up-2">
