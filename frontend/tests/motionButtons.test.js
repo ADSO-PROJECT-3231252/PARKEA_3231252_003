@@ -45,6 +45,26 @@ describe('The press feedback of the primary buttons (#529)', () => {
         expect(screen.getByRole('link', { name: 'Volver al inicio' })).toHaveClass('press');
     });
 
+    test('no element with an animation of its own has it, so releasing it does not play the animation again', () => {
+        // Arrange: the lines of the screens that use press and an animate- class
+        const src = path.join(path.dirname(expect.getState().testPath), '..', 'src');
+        const found = [];
+        const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((entry) => {
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) return walk(full);
+            if (!/\.jsx$/.test(entry.name)) return;
+            fs.readFileSync(full, 'utf8').split('\n').forEach((line, index) => {
+                if (/\bpress\b/.test(line) && /\banimate-/.test(line)) found.push(`${entry.name}:${index + 1}`);
+            });
+        });
+
+        // Act
+        walk(src);
+
+        // Assert
+        expect(found).toEqual([]);
+    });
+
     test('every button that sends a form has it, also one added later', () => {
         // Arrange: each type="submit" of the screens and its className, read as text
         const src = path.join(path.dirname(expect.getState().testPath), '..', 'src');
