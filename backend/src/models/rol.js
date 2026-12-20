@@ -14,7 +14,8 @@ module.exports = (sequelize, DataTypes) => {
       primaryKey: true,
     },
     name: {
-      type: DataTypes.ENUM('admin', 'user'),
+      // HU-32: zone_admin is a user who also manages their own zones
+      type: DataTypes.ENUM('admin', 'user', 'zone_admin'),
       allowNull: false,
       unique: true,
     },

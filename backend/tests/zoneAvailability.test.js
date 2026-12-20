@@ -4,7 +4,7 @@ const { Op } = require('sequelize');
 
 // The database is replaced by spies on the models (tests/setup.js: the tests
 // never reach MySQL)
-const { Usuario, Zona, ZoneSchedule, ZoneVehicleType, ParkingSpot, Reserva, sequelize } = require('../src/models');
+const { Usuario, Zona, ZoneSchedule, ZoneVehicleType, ZonePhoto, ZoneReview, ParkingSpot, Reserva, sequelize } = require('../src/models');
 const app = require('../src/app');
 const { TERMS_VERSION } = require('../src/constants/terms');
 
@@ -47,8 +47,11 @@ const carsOf = (...zones) => vehicleTypes(...zones.map((z) => [z.id, 'car', carS
 
 beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
+    // HU-35: the zones have no photo (services/zonePhotos.js)
+    jest.spyOn(ZonePhoto, 'findAll').mockResolvedValue([]);
     // A managed transaction: it runs the function with its transaction
     jest.spyOn(sequelize, 'transaction').mockImplementation(async (work) => work(TRANSACTION));
+    jest.spyOn(ZoneReview, 'findAll').mockResolvedValue([]);
 });
 
 // Every read was made in the same transaction, so they see the same moment
@@ -243,6 +246,84 @@ describe('The zones of the administrator (HU-19, HU-21, #373)', () => {
     });
 });
 
+describe('The version of the photo of each zone (HU-35)', () => {
+    beforeEach(() => {
+        // The session of the administrator (auth middleware)
+        jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'admin' } });
+        // Norte has the version 3 of its photo, and Centro has none
+        jest.spyOn(ZonePhoto, 'findAll').mockResolvedValue([ZonePhoto.build({ zoneId: NORTE, version: 3 })]);
+    });
+
+    // The two zones with their car spots, all free
+    function arrange() {
+        const zonas = [zone(CENTRO, 'Centro', 4), zone(NORTE, 'Norte', 4)];
+        jest.spyOn(Zona, 'findAll').mockResolvedValue(zonas);
+        carsOf(...zonas);
+        jest.spyOn(ParkingSpot, 'findAll').mockResolvedValue([]);
+        jest.spyOn(Reserva, 'findAll').mockResolvedValue([]);
+        return zonas;
+    }
+
+    test.each([
+        ['GET /api/zones', (req) => req.get('/api/zones')],
+        ['GET /api/zones/all', (req) => asAdmin(req.get('/api/zones/all'))],
+    ])('%s sends it, or null, for all the zones with one query after the counts', async (_case, send) => {
+        // Arrange
+        arrange();
+
+        // Act
+        const res = await send(request(app));
+
+        // Assert: out of the transaction of the counts, which it does not change
+        expect(res.status).toBe(200);
+        expect(Object.fromEntries(res.body.zones.map((z) => [z.name, z.photoVersion]))).toEqual({ Centro: null, Norte: 3 });
+        expect(ZonePhoto.findAll).toHaveBeenCalledTimes(1);
+        expect(ZonePhoto.findAll.mock.calls[0][0]).toMatchObject({ where: { zoneId: [CENTRO, NORTE] }, transaction: undefined });
+        expect(ZonePhoto.findAll.mock.invocationCallOrder[0]).toBeGreaterThan(ParkingSpot.findAll.mock.invocationCallOrder[0]);
+    });
+
+    test('GET /api/zones/:id sends it', async () => {
+        // Arrange
+        arrange();
+        jest.spyOn(Zona, 'findByPk').mockResolvedValue(zone(NORTE, 'Norte', 4));
+
+        // Act
+        const res = await request(app).get(`/api/zones/${NORTE}`);
+
+        // Assert
+        expect(res.body.zone.photoVersion).toBe(3);
+        expect(ZonePhoto.findAll.mock.calls[0][0].where.zoneId).toEqual([NORTE]);
+    });
+
+    test('a zone that does not exist answers 404 without asking for its photo', async () => {
+        // Arrange
+        jest.spyOn(Zona, 'findByPk').mockResolvedValue(null);
+
+        // Act
+        const res = await request(app).get(`/api/zones/${NORTE}`);
+
+        // Assert
+        expect(res.status).toBe(404);
+        expect(ZonePhoto.findAll).not.toHaveBeenCalled();
+    });
+
+    test('PATCH /api/zones/:id/toggle sends it, read with the counts before saving', async () => {
+        // Arrange
+        arrange();
+        const norte = zone(NORTE, 'Norte', 4);
+        jest.spyOn(norte, 'update').mockImplementation(async (values) => norte.set(values));
+        jest.spyOn(Zona, 'findByPk').mockResolvedValue(norte);
+
+        // Act
+        const res = await asAdmin(request(app).patch(`/api/zones/${NORTE}/toggle`).send({ isActive: false }));
+
+        // Assert
+        expect(res.body.zone).toMatchObject({ isActive: false, photoVersion: 3 });
+        expectOneMoment(Zona.findByPk, ZonePhoto.findAll, ZoneVehicleType.findAll);
+        expect(ZonePhoto.findAll.mock.invocationCallOrder[0]).toBeLessThan(norte.update.mock.invocationCallOrder[0]);
+    });
+});
+
 describe('The vehicle types of the zones (HU-31)', () => {
     beforeEach(() => {
         // The session of the administrator (auth middleware)
@@ -362,5 +443,161 @@ describe('GET /api/zones/:id/spots (#373)', () => {
         expect(res.status).toBe(404);
         expect(res.body.code).toBe('ROUTE_NOT_FOUND');
         expect(Zona.findByPk).not.toHaveBeenCalled();
+    });
+});
+
+describe('Zone review statistics (HU-36, #490)', () => {
+    test('returns the average rating and review count for each zone', async () => {
+        // Arrange
+        const zones = [
+            zone(CENTRO, 'Centro', 10),
+            zone(NORTE, 'Norte', 5),
+        ];
+
+        jest.spyOn(Zona, 'findAll').mockResolvedValue(zones);
+        carsOf(...zones);
+        jest.spyOn(ParkingSpot, 'findAll').mockResolvedValue([]);
+
+        ZoneReview.findAll.mockResolvedValue([
+            { zoneId: CENTRO, averageRating: '4.5000', reviewCount: '12' },
+            { zoneId: NORTE, averageRating: '3.7500', reviewCount: '8' },
+        ]);
+
+        // Act
+        const res = await request(app).get('/api/zones');
+
+        // Assert
+        expect(res.status).toBe(200);
+
+        const centro = res.body.zones.find((item) => item.id === CENTRO);
+        const norte = res.body.zones.find((item) => item.id === NORTE);
+
+        expect(centro.averageRating).toBe(4.5);
+        expect(centro.reviewCount).toBe(12);
+        expect(norte.averageRating).toBe(3.75);
+        expect(norte.reviewCount).toBe(8);
+    });
+
+    test('returns null and zero for a zone without reviews', async () => {
+        // Arrange
+        const zones = [zone(CENTRO, 'Centro', 10)];
+
+        jest.spyOn(Zona, 'findAll').mockResolvedValue(zones);
+        carsOf(...zones);
+        jest.spyOn(ParkingSpot, 'findAll').mockResolvedValue([]);
+        ZoneReview.findAll.mockResolvedValue([]);
+
+        // Act
+        const res = await request(app).get('/api/zones');
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.zones[0].averageRating).toBeNull();
+        expect(res.body.zones[0].reviewCount).toBe(0);
+    });
+
+    test('requests only visible reviews when calculating statistics', async () => {
+        // Arrange
+        const zones = [zone(CENTRO, 'Centro', 10)];
+
+        jest.spyOn(Zona, 'findAll').mockResolvedValue(zones);
+        carsOf(...zones);
+        jest.spyOn(ParkingSpot, 'findAll').mockResolvedValue([]);
+
+        // Act
+        const res = await request(app).get('/api/zones');
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(ZoneReview.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    zoneId: [CENTRO],
+                    isHidden: false,
+                },
+                group: ['zone_id'],
+                transaction: TRANSACTION,
+            }),
+        );
+    });
+
+    test('calculates statistics for all zones in one grouped query', async () => {
+        // Arrange
+        const zones = [
+            zone(CENTRO, 'Centro', 10),
+            zone(NORTE, 'Norte', 5),
+            zone(SUR, 'Sur', 8),
+        ];
+
+        jest.spyOn(Zona, 'findAll').mockResolvedValue(zones);
+        carsOf(...zones);
+        jest.spyOn(ParkingSpot, 'findAll').mockResolvedValue([]);
+
+        // Act
+        const res = await request(app).get('/api/zones');
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(ZoneReview.findAll).toHaveBeenCalledTimes(1);
+
+        const options = ZoneReview.findAll.mock.calls[0][0];
+
+        expect(options.where.zoneId).toEqual([CENTRO, NORTE, SUR]);
+        expect(options.group).toEqual(['zone_id']);
+        expect(options.transaction).toBe(TRANSACTION);
+        expect(options.attributes).toEqual(expect.arrayContaining([
+            [expect.objectContaining({
+                fn: 'AVG',
+                args: [expect.objectContaining({ col: 'rating' })],
+            }), 'averageRating'],
+            [expect.objectContaining({
+                fn: 'COUNT',
+                args: [expect.objectContaining({ col: 'id' })],
+            }), 'reviewCount'],
+        ]));
+    });
+
+    test('returns review statistics for a single zone', async () => {
+        // Arrange
+        const centro = zone(CENTRO, 'Centro', 10);
+
+        jest.spyOn(Zona, 'findByPk').mockResolvedValue(centro);
+        carsOf(centro);
+        jest.spyOn(ParkingSpot, 'findAll').mockResolvedValue([]);
+
+        ZoneReview.findAll.mockResolvedValue([
+            { zoneId: CENTRO, averageRating: '4.8000', reviewCount: '15' },
+        ]);
+
+        // Act
+        const res = await request(app).get(`/api/zones/${CENTRO}`);
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.zone.averageRating).toBe(4.8);
+        expect(res.body.zone.reviewCount).toBe(15);
+        expect(ZoneReview.findAll).toHaveBeenCalledTimes(1);
+        expect(ZoneReview.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: {
+                    zoneId: [CENTRO],
+                    isHidden: false,
+                },
+                transaction: TRANSACTION,
+            }),
+        );
+    });
+
+    test('does not query reviews when there are no active zones', async () => {
+        // Arrange
+        jest.spyOn(Zona, 'findAll').mockResolvedValue([]);
+
+        // Act
+        const res = await request(app).get('/api/zones');
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(res.body.zones).toEqual([]);
+        expect(ZoneReview.findAll).not.toHaveBeenCalled();
     });
 });

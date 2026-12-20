@@ -5,6 +5,7 @@ const ErrorCodes = require('../constants/errorCodes');
 const { crearEnlaceVerificacion, enviarEnlaceVerificacion } = require('./emailVerification.controller');
 const { createSessionToken } = require('../utils/sessionToken');
 const { TERMS_VERSION } = require('../constants/terms');
+const { recordAcceptance, forgetAcceptances } = require('../utils/termsAcceptances');
 const { logServerError } = require('../utils/logServerError');
 
 const SALT_ROUNDS = 10;
@@ -135,8 +136,14 @@ async function register(req, res, next) {
             const usuario = emailAccount
                 ? await emailAccount.update(datos, { transaction })
                 : await Usuario.create(datos, { transaction });
+            // #488: the history of the terms starts with this acceptance. The
+            // ones of the account it replaces were of another person.
+            if (emailAccount) await forgetAcceptances(usuario.id, transaction);
+            await recordAcceptance(usuario.id, { acceptedAt, guardianConsentAt: datos.guardianConsentAt }, transaction);
 
-            const token = await crearEnlaceVerificacion(usuario.id, transaction);
+            // #502: an account that takes the place of an expired one still
+            // expires its old links; a new account has none
+            const token = await crearEnlaceVerificacion(usuario.id, transaction, { isNew: !emailAccount });
             return { usuario, token };
         });
 
@@ -165,16 +172,24 @@ async function register(req, res, next) {
 
 // The account that signs in, as the web app keeps it. #376: termsAccepted
 // says whether it accepted the current version of the terms; if not, the web
-// app shows them before anything else (the API refuses the rest meanwhile)
-function sessionUser(usuario) {
+// app shows them before anything else (the API refuses the rest meanwhile).
+// #481: session is the kind of session of its token, so the web app does not
+// read the token.
+function sessionUser(usuario, session) {
     return {
         id: usuario.id,
         fullName: usuario.fullName,
         email: usuario.email,
         role: usuario.role.name,
+        session,
         termsAccepted: usuario.termsVersion === TERMS_VERSION,
     };
 }
+
+// #481: the roles each login opens a session for. A zone administrator has
+// both: a user session to reserve, and an administrator session for their zones.
+const ROLES_OF_USER_LOGIN = ['user', 'zone_admin'];
+const ROLES_OF_ADMIN_LOGIN = ['admin', 'zone_admin'];
 
 // HU-05: User Login
 async function login(req, res, next) {
@@ -196,12 +211,18 @@ async function login(req, res, next) {
             return res.status(403).json({ code: ErrorCodes.EMAIL_NOT_VERIFIED, message: 'Please verify your email before signing in' });
         }
 
-        const token = createSessionToken(usuario, usuario.role.name);
+        // #481 (HU-32 AC-03): the role at the end, after the right password,
+        // like NOT_ADMIN_ACCOUNT on the administrator login
+        if (!ROLES_OF_USER_LOGIN.includes(usuario.role.name)) {
+            return res.status(403).json({ code: ErrorCodes.USE_ADMIN_LOGIN, message: 'This account signs in on the administrator login' });
+        }
+
+        const token = createSessionToken(usuario, usuario.role.name, 'user');
 
         return res.status(200).json({
             message: 'Login successful',
             token,
-            user: sessionUser(usuario),
+            user: sessionUser(usuario, 'user'),
         });
     } catch (error) {
         return next(error);
@@ -230,16 +251,17 @@ async function loginAdmin(req, res, next) {
 
         // Credentials are valid at this point — unlike wrong credentials, revealing
         // that the account lacks admin privileges is intentional and required (AC-06)
-        if (usuario.role.name !== 'admin') {
+        // #481: a zone administrator also gets an administrator session
+        if (!ROLES_OF_ADMIN_LOGIN.includes(usuario.role.name)) {
             return res.status(403).json({ code: ErrorCodes.NOT_ADMIN_ACCOUNT, message: 'This account does not have administrator privileges' });
         }
 
-        const token = createSessionToken(usuario, usuario.role.name);
+        const token = createSessionToken(usuario, usuario.role.name, 'admin');
 
         return res.status(200).json({
             message: 'Login successful',
             token,
-            user: sessionUser(usuario),
+            user: sessionUser(usuario, 'admin'),
         });
     } catch (error) {
         return next(error);

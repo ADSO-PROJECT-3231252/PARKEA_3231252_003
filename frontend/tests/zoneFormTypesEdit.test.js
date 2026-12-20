@@ -12,6 +12,8 @@ jest.mock('../src/services/zoneService', () => ({
     updateZone: jest.fn(),
     toggleZone: jest.fn(),
 }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 // HU-31 AC-04 and AC-05: the vehicle types of a zone in "Editar zona": the
 // ones turned off, the minimum of each type, and the question before a type
@@ -67,6 +69,26 @@ async function renderEdit({ zone = ZONE, adminTypes = ADMIN_TYPES } = {}) {
 
 beforeEach(() => {
     jest.clearAllMocks();
+});
+
+// #532: jsdom checks the elements targeted by the rules in a11yStyles.test.js.
+test('the zone options, custom days and edit actions have their large text attributes (#532)', async () => {
+    // Arrange
+    const user = await renderEdit();
+    const custom = screen.getByRole('radio', { name: /Horario personalizado/ });
+
+    // Act
+    await user.click(custom);
+
+    // Assert
+    const types = checkbox('Motocarro').closest('[data-zone-options]');
+    const schedule = custom.closest('[data-zone-options]');
+    expect(types).toContainElement(checkbox('Bicicleta'));
+    expect(schedule).toContainElement(screen.getByText('Miércoles'));
+    expect(schedule).not.toBe(types);
+    expect(screen.getByText('Miércoles').closest('[data-zone-day]')).toContainElement(screen.getByLabelText(/¿Abre el miércoles/i));
+    const actions = screen.getByRole('button', { name: 'Cancelar' }).closest('[data-zone-edit-actions]');
+    expect(actions).toContainElement(screen.getByRole('button', { name: 'Guardar cambios' }));
 });
 
 describe('"Editar zona" with its vehicle types (HU-31 AC-04, AC-05)', () => {

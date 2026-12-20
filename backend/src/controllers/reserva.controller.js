@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { Reserva, Zona, Vehiculo, Pago, Usuario, ZoneSchedule, ParkingSpot } = require('../models');
+const { Reserva, Zona, Vehiculo, Pago, Usuario, ZoneSchedule, ParkingSpot, ZoneReview } = require('../models');
 const { sequelize } = require('../models');
 const ErrorCodes = require('../constants/errorCodes');
 const { provisionalEndTime, openStayCharge, paidBeforeBalance, firstPaymentAmount, extensionCharge } = require('../utils/stayPricing');
@@ -16,6 +16,16 @@ const { acceptedType } = require('../services/zoneVehicleTypes');
 // its number ("Cupo 3 · Moto"). Read with the reservation; a spot never
 // changes its type.
 const CON_TIPO_DE_CUPO = { model: ParkingSpot, as: 'parkingSpot', attributes: ['vehicleType'] };
+
+// HU-36: only the review id is needed to know whether the reservation
+// has already been reviewed. Hidden reviews still count because the
+// user cannot publish another review for the same reservation.
+const CON_RESENA = {
+    model: ZoneReview,
+    as: 'review',
+    attributes: ['id'],
+    required: false,
+};
 const tipoDeCupo = (reserva) => reserva.parkingSpot?.vehicleType ?? null;
 
 const MAX_PENDING_RESERVATIONS = 2;
@@ -43,7 +53,8 @@ async function responderReservaCreada(res, reserva, spotVehicleType) {
     try {
         reservaCompleta = await Reserva.findByPk(reserva.id, {
             include: [
-                { model: Zona, as: 'zone' },
+                // #391: the dates of the zone are not sent by the API
+                { model: Zona, as: 'zone', attributes: { exclude: ['created_at', 'updated_at'] } },
                 { model: Vehiculo, as: 'vehicle' },
             ],
         });
@@ -109,9 +120,10 @@ async function crear(req, res, next) {
             return res.status(404).json({ code: ErrorCodes.USER_NOT_FOUND, message: 'User not found' });
         }
         // #348: the session was checked when the request arrived, but an admin
-        // may have deactivated the account or made it administrator while this
+        // may have deactivated the account or changed its role while this
         // request waited at the lock of the user. The locked read is the
-        // account as it is now; a new role means it is no longer a user.
+        // account as it is now: any change of role answers FORBIDDEN_ROLE,
+        // also between user and zone_admin (#481).
         if (!usuario.isActive) {
             await t.rollback();
             return res.status(403).json({ code: ErrorCodes.ACCOUNT_DEACTIVATED, message: 'This account has been deactivated' });
@@ -352,6 +364,7 @@ async function obtenerConfirmacion(req, res, next) {
                 { model: Vehiculo, as: 'vehicle', paranoid: false },
                 { model: Pago, as: 'payments', attributes: ['amount', 'paymentStatus', 'type'] },
                 CON_TIPO_DE_CUPO,
+                CON_RESENA,
             ],
         });
 
@@ -375,12 +388,17 @@ async function obtenerConfirmacion(req, res, next) {
             reservation: {
                 id: reserva.id,
                 status: reserva.status,
+                hasReview: Boolean(reserva.review),
                 spotNumber: reserva.spotNumber,
                 spotVehicleType: tipoDeCupo(reserva),
                 startTime: reserva.startTime,
                 endTime: sinSalidaAun ? null : reserva.endTime,
                 durationHours: duracionMostrada,
                 holdExpiresAt: reserva.holdExpiresAt,
+                // #391: when it was created, cancelled or finished
+                createdAt: reserva.created_at,
+                cancelledAt: reserva.cancelledAt,
+                finishedAt: reserva.finishedAt,
                 openEnded: reserva.openEnded,
                 latestEndTime: salidaMaxima(reserva),
                 spotFreeUntil: await cupoLibreHasta(reserva),
@@ -454,7 +472,8 @@ async function cancelar(req, res, next) {
         // #316: a Pending reservation was not paid, so it can be cancelled
         // while it waits for its payment, even after its entry time. A paid
         // one (Active) only before its entry time.
-        const yaEmpezo = new Date(reserva.startTime) <= new Date();
+        const ahora = new Date();
+        const yaEmpezo = new Date(reserva.startTime) <= ahora;
         if (reserva.status === 'Active' && yaEmpezo) {
             await t.rollback();
             return res.status(409).json({ code: ErrorCodes.RESERVATION_ALREADY_STARTED, message: 'This reservation has already started and cannot be cancelled' });
@@ -463,13 +482,14 @@ async function cancelar(req, res, next) {
         // #373: a Cancelled reservation no longer holds its spot, so its
         // hours are free again with this change alone: no spot or counter of
         // the zone is changed
-        await reserva.update({ status: 'Cancelled' }, { transaction: t });
+        // #391: the moment of the cancellation and of its refunds
+        await reserva.update({ status: 'Cancelled', cancelledAt: ahora }, { transaction: t });
         // Before the entry, what was paid is refunded: the initial payment and
         // any extension paid in advance (HU-27 AC-14, HU-28). A balance only
         // exists after the stay ends, so there is none here.
         const reembolsables = reserva.payments.filter((p) => ['initial', 'extension'].includes(p.type) && p.paymentStatus === 'Paid');
         for (const pago of reembolsables) {
-            await pago.update({ paymentStatus: 'Refunded' }, { transaction: t });
+            await pago.update({ paymentStatus: 'Refunded', refundedAt: ahora }, { transaction: t });
         }
         await t.commit();
         return res.status(200).json({ message: 'Reservation cancelled successfully' });
@@ -530,7 +550,8 @@ async function terminar(req, res, next) {
 
         // AC-09: real exit time and Finished, in one transaction. #373: from
         // that exit time the spot is free again, with no other change.
-        await reserva.update({ endTime: cobro.endTime, status: 'Finished' }, { transaction: t });
+        // #391: finishedAt is the moment it was finished
+        await reserva.update({ endTime: cobro.endTime, status: 'Finished', finishedAt: ahora }, { transaction: t });
 
         // AC-07/AC-08: what was paid is subtracted; under one hour nothing is owed
         if (cobro.balance > 0) {
@@ -766,6 +787,7 @@ async function misReservas(req, res, next) {
                 { model: Vehiculo, as: 'vehicle', paranoid: false, attributes: ['id', 'plate', 'vehicleType', 'frameSerial', 'brand', 'model', 'color'] },
                 { model: Pago, as: 'payments', attributes: ['amount', 'paymentStatus', 'type'] },
                 CON_TIPO_DE_CUPO,
+                CON_RESENA,
             ],
         });
 
@@ -808,6 +830,7 @@ async function misReservas(req, res, next) {
             return {
                 id: r.id,
                 status: r.status,
+                hasReview: Boolean(r.review),
                 spotNumber: r.spotNumber,
                 spotVehicleType: tipoDeCupo(r),
                 startTime: r.startTime,
@@ -815,6 +838,10 @@ async function misReservas(req, res, next) {
                 // #347: the end of the 15 minutes to pay a Pending reservation,
                 // so the list can hide "Pagar" and "Cancelar" when they end
                 holdExpiresAt: r.holdExpiresAt,
+                // #391: when it was created, cancelled or finished
+                createdAt: r.created_at,
+                cancelledAt: r.cancelledAt,
+                finishedAt: r.finishedAt,
                 openEnded: r.openEnded,
                 latestEndTime: salidaMaxima(r),
                 spotFreeUntil: libresHasta[i],

@@ -48,7 +48,7 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
         pagoId = (await Pago.findOne({ where: { reservationId: reservaId } })).id;
     });
 
-    test('after db:migrate the database lists the ten checks (two of them of #428)', async () => {
+    test('after db:migrate the database lists the thirty-four checks (two of them of #428, one of HU-32, ten of HU-33, six of HU-35, three of HU-36, one of HU-37, one of #488, two of HU-38)', async () => {
         // Act
         const [rows] = await run(`
             SELECT CONSTRAINT_NAME AS name FROM information_schema.CHECK_CONSTRAINTS
@@ -57,16 +57,40 @@ describe('Checks, indexes and required columns of the database (#372)', () => {
 
         // Assert
         expect(rows.map((row) => row.name)).toEqual([
+            'admin_action_logs_has_target',
             'payments_amount_not_negative',
+            'pqrs_status_fields',
+            'terms_acceptances_guardian_with_acceptance',
             'users_terms_version_with_date',
             'vehicles_frame_serial_only_bicycle',
             'vehicles_plate_unless_bicycle',
+            'zone_admin_invitations_expires_in_7_days',
+            'zone_admin_invitations_status_fields',
+            'zone_photos_all_or_nothing',
+            'zone_photos_photo_size',
+            'zone_photos_thumbnail_size',
+            'zone_photos_version_positive',
+            'zone_request_photos_photo_size',
+            'zone_request_photos_thumbnail_size',
+            'zone_request_schedules_day_of_week_range',
+            'zone_request_schedules_open_30_minutes',
+            'zone_request_schedules_times_in_day',
+            'zone_request_schedules_whole_minutes',
+            'zone_request_vehicle_types_hourly_rate_positive',
+            'zone_request_vehicle_types_total_slots_range',
+            'zone_requests_contact_phone_format',
+            'zone_requests_rejection_reason_length',
+            'zone_requests_status_fields',
+            'zone_reviews_hidden_fields',
+            'zone_reviews_rating_range',
+            'zone_reviews_reply_fields',
             'zone_schedules_day_of_week_range',
             'zone_schedules_open_30_minutes',
             'zone_schedules_times_in_day',
             'zone_schedules_whole_minutes',
             'zone_vehicle_types_hourly_rate_positive',
             'zone_vehicle_types_total_slots_range',
+            'zones_contact_phone_format',
         ]);
     });
 
@@ -366,7 +390,9 @@ describe('The vehicle types of the zones and of the spots in the database (HU-31
         `);
 
         // Assert
-        expect(columns.map((column) => column.name)).toEqual(['id', 'name', 'address', 'latitude', 'longitude', 'is_active', 'open_24h']);
+        // #391: and the dates of the zone
+        // HU-33: contact_phone is the phone of the parking lot, not a count
+        expect(columns.map((column) => column.name)).toEqual(['id', 'name', 'address', 'latitude', 'longitude', 'contact_phone', 'is_active', 'open_24h', 'created_at', 'updated_at']);
     });
 
     test('the spots and the types of a zone go with it, and the spots of a type with their type, so the order of the cascades does not matter', async () => {
@@ -398,5 +424,23 @@ describe('The vehicle types of the zones and of the spots in the database (HU-31
 
         // Assert
         expect(left).toEqual({ spots: 0, types: 0 });
+    });
+});
+
+describe('The PQRS in the database (HU-37)', () => {
+    test.each([
+        ['New', 'unexpected', null],
+        ['InReview', null, new Date()],
+        ['Answered', null, new Date()],
+        ['Answered', 'done', null],
+    ])('pqrs_status_fields rejects inconsistent %s records', async (status, answer, answeredAt) => {
+        // Arrange
+        const { usuario } = await createUser();
+        const sql = `INSERT INTO pqrs (id,user_id,type,subject,message,status,answer,answered_at)
+                     VALUES (UUID(), ?, 'Claim', 'Asunto', 'Mensaje', ?, ?, ?)`;
+        // Act
+        const error = await errnoOf(sql, [usuario.id, status, answer, answeredAt]);
+        // Assert
+        expect(error).toBe(CHECK_VIOLATED);
     });
 });

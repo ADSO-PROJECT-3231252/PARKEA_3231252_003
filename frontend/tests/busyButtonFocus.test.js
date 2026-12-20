@@ -54,6 +54,8 @@ jest.mock('../src/services/userService', () => ({
     changePassword: jest.fn(),
 }));
 jest.mock('../src/services/authService', () => ({ resendVerification: jest.fn() }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 // #412: Chrome moves the focus to <body> when the focused button becomes
 // disabled. While these buttons wait for the API they are aria-disabled
@@ -378,7 +380,7 @@ describe('"Marcar como predeterminado" (#412)', () => {
 
     async function markLogan(user) {
         render(<MemoryRouter initialEntries={['/vehicles']}><VehicleList /></MemoryRouter>);
-        const button = await screen.findByRole('button', { name: /marcar .*XYZ987 como vehículo predeterminado/i });
+        const button = await screen.findByRole('button', { name: /^Marcar como predeterminado: .*XYZ987/i });
         await sendTwice(user, button);
         return button;
     }
@@ -395,6 +397,8 @@ describe('"Marcar como predeterminado" (#412)', () => {
         const button = await markLogan(user);
 
         // Assert
+        expect(button).toHaveTextContent('Marcando…');
+        expect(button).toHaveAccessibleName('Marcando…: Renault Logan, placa XYZ987');
         expect(setDefaultVehicle).toHaveBeenCalledTimes(1);
         expectWaiting(button);
 
@@ -444,7 +448,7 @@ describe('"Marcar como predeterminado" (#412)', () => {
         await user.click(retry);
 
         // Assert
-        await screen.findByRole('button', { name: /marcar .*ABC123 como vehículo predeterminado/i });
+        await screen.findByRole('button', { name: /^Marcar como predeterminado: .*ABC123/i });
         expect(document.getElementById('default-badge-8')).not.toHaveFocus();
     });
 });

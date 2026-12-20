@@ -23,6 +23,8 @@ jest.mock('../src/pages/AdminZones', () => ({ __esModule: true, default: () => '
 jest.mock('../src/services/userService', () => ({
     getProfile: jest.fn(() => Promise.resolve({ data: { user: { role: 'admin' } } })),
 }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 // Shows the address the router ended on
 function CurrentPath() {

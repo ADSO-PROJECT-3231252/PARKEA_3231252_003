@@ -32,6 +32,7 @@ Notes:
 - The live site runs the code of the branch that was last deployed. For Sprint 4 that is `integration/sprint-4`.
 - App changes follow the normal flow: personal branch, PR to `frontend` or `backend`, review, merge. To publish them, merge `frontend` and `backend` into the branch you deploy from, then deploy.
 - Changes for the hosted version follow the same flow. The encrypted database connection of `backend/src/config/config.js` is in `backend` too (#380): it is only used when `NODE_ENV` is `production`. A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint.
+- The version of each release (#508): before the integration of a sprint, write it in both `package.json` and their `package-lock.json`, with a pull request to `backend` and another to `frontend`. In each folder run, for example for Sprint 5, `npm version 0.5.0 --no-git-tag-version`: it changes both files and makes no commit or tag. The footer of the site shows it with the name of the release, the same as its tag on `main` (`0.5.0` is `v0.5`, and a later fix `0.5.1` is `v0.5.1`), so after a deploy anyone can tell which release is live. A fix released later, such as `v0.5.1`, first changes the version the same way (`npm version 0.5.1 --no-git-tag-version`) in both folders, also when the fix changes only one of them, so the footer and the tag say the same.
 
 ## Prerequisites
 
@@ -183,7 +184,7 @@ If the backend also changed, deploy the backend first.
    az webapp deploy --resource-group parkea-rg --name parkea-web-sena --src-path ../parkea-frontend.zip --type zip
    ```
 
-5. Open the web app URL and reload with Ctrl + F5.
+5. Open the web app URL and reload with Ctrl + F5. The footer must show the release you deployed, for example `v0.5` (#508).
 
 6. Check the security headers: press F12, open the **Network** tab, reload, click the first row (the page) and look at **Response Headers**. `Content-Security-Policy`, `X-Content-Type-Options` and `X-Frame-Options` must be there. The **Console** tab must not show messages that say `Content Security Policy`.
 
@@ -301,7 +302,7 @@ The primary administrator uses `admin@parkeaweb.me`, so its password recovery em
 
 ### Personal data requests
 
-`contacto@parkeaweb.me` is the only channel of the terms and the personal data policy (`/terminos`, #376): there people ask what data PARKEA has, correct it, ask to delete it or revoke the authorization. Since December 2, 2026, Namecheap forwards it to the same team inbox as `admin@parkeaweb.me` (step 2 of Administrator email). The development team answers from that inbox.
+`contacto@parkeaweb.me` is the main channel of the terms and the personal data policy (`/terminos`, #376): there people ask what data PARKEA has, correct it, ask to delete it or revoke the authorization. Since December 2, 2026, Namecheap forwards it to the same team inbox as `admin@parkeaweb.me` (step 2 of Administrator email). The development team answers from that inbox. Since version 2.0 of the terms (#488), a person with a session who already accepted the current terms can also send these requests as a PQRS (#492): they are handled the same way, with the same deadlines counted from the day the PQRS arrived, and the super admin answers them in "PQRS". An account that has not accepted the current version gets 403 `TERMS_NOT_ACCEPTED` on PQRS too, so to revoke the authorization without accepting it, the person writes to the email, as `/terminos` says.
 
 Deadlines, in business days from the day the email arrives (Ley 1581 de 2012, articles 14 and 15):
 
@@ -312,12 +313,12 @@ Deadlines, in business days from the day the email arrives (Ley 1581 de 2012, ar
 
 Before answering:
 
-1. **Check who writes.** A request from the email of the account needs nothing else. From another email, the person attaches a copy of their document, and the legal representative of a minor also a document that shows it, like the registro civil. Without it, ask for it, and do not give or change any data.
+1. **Check who writes.** A request from the email of the account, or a PQRS (it comes from the session of the account), needs nothing else. From another email, the person attaches a copy of their document, and the legal representative of a minor also a document that shows it, like the registro civil. Without it, ask for it, and do not give or change any data.
 2. **Delete the copy of the document once the request is answered**, as `/terminos` promises: delete the email with the attachment and then empty it from the **Trash** of Gmail, which keeps deleted emails for 30 days. Do not download the copy.
 
 Each request, with a MySQL client connected to `parkea-db-sena` and always on the account of the request only:
 
-- **Consulta:** read (`SELECT`) the row of the account in `users` and its `vehicles`, `reservations` and `payments`. The [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary) says what each column is, including the version and the date of the terms it accepted.
+- **Consulta:** read (`SELECT`) the row of the account in `users` and its rows in `vehicles`, `reservations`, `payments`, `terms_acceptances` (every version of the terms it accepted, #488), `zone_requests` (with `zone_request_photos`), `zone_reviews`, `pqrs` and `zone_admin_invitations` (the ones it received in `invited_user_id` and the ones it sent in `invited_by`, #494), the rows of `admin_action_logs` with its id in `target_user_id`, and, if it administers parking lots, also `zone_admins`, those zones and the photos it uploaded (`zone_photos.updated_by`). The [Data dictionary](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Data-dictionary) says what each column is, including the version and the date of the terms it accepted.
 - **Correct or update:** the person changes the name and the phone in "Mi perfil". The email and the document cannot be changed there: the team changes them with an `UPDATE` of that account.
 - **A minor who turns 18:** the person writes from the email of the account, with the cédula. Run:
 
@@ -327,10 +328,18 @@ Each request, with a MySQL client connected to `parkea-db-sena` and always on th
     WHERE email = 'EMAIL_OF_THE_ACCOUNT' AND document_type = 'TI';
     ```
 
-    It must answer `1 row(s) affected`. `guardian_consent_at` stays, as proof of the authorization given while the person was a minor. The next time the person uses PARKEA, the terms appear with the box for adults only, and nothing else works until they accept them. If another account already has that number, MySQL answers `Duplicate entry` and changes nothing: ask the person.
-- **Delete the data or revoke the authorization:** there is no tested script yet to delete the data as `/terminos` promises (the account is deactivated and its data deleted, except the reservations and payments, which lose the name, email, phone and document); it comes in its own card after the sustentación, like #391. Deactivate the account at once from "Gestión de usuarios", so it is not used anymore (an account with an open reservation or a balance to pay must finish it first). That does not answer the request: the data must still be deleted within the 15 business days, and the person is told when it is done.
+    It must answer `1 row(s) affected`. `guardian_consent_at` stays, as proof of the authorization given while the person was a minor, and so does the acceptance as a minor in `terms_acceptances` (#488). The next time the person uses PARKEA, the terms appear with the box for adults only, and nothing else works until they accept them. If another account already has that number, MySQL answers `Duplicate entry` and changes nothing: ask the person.
+- **Delete the data or revoke the authorization (#498):** run `backend/scripts/delete-account-data.js` from the folder `backend` of the deployed version, in a terminal with the `DATABASE_URL` of `parkea-db-sena` exported as for the migrations, and `unset DATABASE_URL` afterwards:
 
-**When the terms change:** change the text in `frontend/src/components/TermsText.jsx`, give it a new version and date in `frontend/src/constants/terms.js`, put the same version in `backend/src/constants/terms.js`, and deploy the API and the web app together. Every account then sees the new version the next time it uses PARKEA and must accept it. Each account keeps only the last version it accepted, so a history of the acceptances by version must come first.
+    ```bash
+    NODE_ENV=production node scripts/delete-account-data.js EMAIL_OF_THE_ACCOUNT
+    ```
+
+    It saves nothing: it shows how many rows of each table it would change. If that is right, run it again with `--confirm` at the end. In one transaction it does what `/terminos` promises: the account is deactivated and loses its name (it becomes "Cuenta eliminada"), its email, phone, document and password; its PQRS, reviews, parking requests (with their photos), the invitations it received and its links are deleted; in the invitations it sent, `invited_by` becomes `NULL`; its vehicles are deleted, except the ones of its reservations, which lose the plate, the serial and the description and are removed from its list (`deleted_at`); its reservations and payments stay for the history of the zones and the dashboard, without the last digits of the card; and its rows in `terms_acceptances` stay as proof of the authorization. The change log keeps its lines, which now point to an account that no longer says who it was; the line of a rejected parking request keeps only `Request rejected`, without the name the person gave it. The phone and the photo of a zone it administered stay with the zone, as `/terminos` says; if the person asks, change them in "Editar zona". Do not activate the account again.
+
+    It refuses an administrator or a zone administrator (change the role to "user" first in "Gestión de usuarios") and an account with a reservation that holds a spot or a balance to pay (it must finish it first): it answers `Refused (...)`, ends with code 1 and changes nothing. If it answers "Deadlock", run it again. Running it again with the id it printed says that the data was already deleted; the email no longer exists. Then tell the person that it is done, within the 15 business days.
+
+**When the terms change:** change the text in `frontend/src/components/TermsText.jsx`, give it a new version and date in `frontend/src/constants/terms.js`, put the same version in `backend/src/constants/terms.js`, and deploy the API first and the web app right after it. Every account then sees the new version the next time it uses PARKEA and must accept it. Between the two deploys the web app still shows the old text, and accepting it answers 409 `TERMS_VERSION_OUTDATED`, which asks the person to reload the page. In the other order, the old API would let the accounts of the old version keep using PARKEA, and would answer 409 to every sign-up with the new one. Every version an account accepts stays in `terms_acceptances` (#488), so a new version never loses the date of the old one; an acceptance saved by the old API while its migration ran is copied there when the account accepts the new version.
 
 ## Free tier behavior and costs
 

@@ -69,7 +69,10 @@ function LimitToColombia() {
     return null;
 }
 
-export default function LocationPicker({ position, onPick, focusKey }) {
+// HU-34 AC-06 (#487): `readOnly` shows where the zone is without letting it
+// move, for a zone administrator, who does not change the location: the
+// click places nothing and the pin is not dragged.
+export default function LocationPicker({ position, onPick, focusKey = 0, readOnly = false }) {
     const [map, setMap] = useState(null);
     // #431: no glide after a drag and no animated arrow keys when the animations must stop
     useStillMap(map);
@@ -83,7 +86,10 @@ export default function LocationPicker({ position, onPick, focusKey }) {
         if (!map) return;
         const container = map.getContainer();
         container.setAttribute('role', 'region');
-        container.setAttribute('aria-label', 'Mapa para ubicar la zona. También puedes escribir la latitud y la longitud.');
+        container.setAttribute(
+            'aria-label',
+            readOnly ? 'Mapa con la ubicación de la zona.' : 'Mapa para ubicar la zona. También puedes escribir la latitud y la longitud.',
+        );
 
         // Pressing the map takes the focus out of a coordinate field. The view
         // must not move then, or the click would land somewhere else.
@@ -104,7 +110,7 @@ export default function LocationPicker({ position, onPick, focusKey }) {
             document.removeEventListener('pointerup', release);
             document.removeEventListener('pointercancel', release);
         };
-    }, [map]);
+    }, [map, readOnly]);
 
     // focusKey changes when the coordinates were typed or pasted (not when
     // they came from the map): the view moves to the pin only if it is out
@@ -152,13 +158,13 @@ export default function LocationPicker({ position, onPick, focusKey }) {
             >
                 <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} maxZoom={19} eventHandlers={tileHandlers} />
                 <ZoomControl position="topright" zoomInTitle="Acercar" zoomOutTitle="Alejar" />
-                <ClickToPlace onPick={onPick} />
+                {!readOnly && <ClickToPlace onPick={onPick} />}
                 <LimitToColombia />
                 {position && (
                     <Marker
                         position={position}
                         icon={PIN_ICON}
-                        draggable
+                        draggable={!readOnly}
                         keyboard={false}
                         eventHandlers={markerHandlers}
                     />
@@ -176,7 +182,7 @@ export default function LocationPicker({ position, onPick, focusKey }) {
                     <LocateFixed className="h-4 w-4" aria-hidden="true" />
                 </button>
             ) : (
-                !failed && (
+                !failed && !readOnly && (
                     <p className="pointer-events-none absolute bottom-10 left-1/2 z-[1000] sm:bottom-auto sm:top-3 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/95 px-3 py-1 text-caption font-medium text-neutral-900 shadow-sm">
                         <MapPin className="h-3.5 w-3.5 text-parkea-600" aria-hidden="true" />
                         Haz clic donde está la zona
@@ -191,7 +197,11 @@ export default function LocationPicker({ position, onPick, focusKey }) {
                 >
                     <AlertCircle className="h-6 w-6 text-neutral-600" aria-hidden="true" />
                     <p className="text-body text-neutral-900">No pudimos cargar el mapa.</p>
-                    <p className="text-caption text-neutral-600">Puedes escribir la latitud y la longitud en los campos de arriba.</p>
+                    <p className="text-caption text-neutral-600">
+                        {readOnly
+                            ? 'La latitud y la longitud de la zona están arriba del mapa.'
+                            : 'Puedes escribir la latitud y la longitud en los campos de arriba.'}
+                    </p>
                 </div>
             )}
         </div>

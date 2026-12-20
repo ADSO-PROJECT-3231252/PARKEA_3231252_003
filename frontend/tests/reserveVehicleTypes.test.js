@@ -15,6 +15,8 @@ import { REQUIRED_MESSAGE } from '../src/utils/validators';
 jest.mock('../src/services/zoneService', () => ({ getZone: jest.fn(), getAvailabilityForHours: jest.fn() }));
 jest.mock('../src/services/vehicleService', () => ({ getVehicles: jest.fn(), createVehicle: jest.fn(), getVehicleBrands: jest.fn() }));
 jest.mock('../src/services/reservationService', () => ({ createReservation: jest.fn() }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 
 // HU-31: the zone accepts cars and trucks, the trucks full now. Its id is a
 // UUID, as the API gives it: the register screen only comes back to one.
@@ -73,6 +75,7 @@ async function renderScreen({ zone = ZONE, vehicles = [MOTO, KIA, NHR], state, u
                 <Route path="/reservations/:id" element={<p>Confirmación</p>} />
                 <Route path="/vehicles/new" element={<RegisterVehicle />} />
                 <Route path="/zones" element={<p>Lista de zonas</p>} />
+                <Route path="/vehicles" element={<p>Lista de vehículos</p>} />
             </Routes>
             <Where />
         </MemoryRouter>,
@@ -443,6 +446,47 @@ describe('None of the vehicles fits (AC-11)', () => {
         // Assert
         expect(screen.getByText('Vehículo registrado correctamente.')).toHaveAttribute('role', 'status');
         expect(screen.getByRole('link', { name: 'Ver zonas para motos' })).toBeInTheDocument();
+    });
+});
+
+// #500: with 5 vehicles (the most allowed) and none of a type the zone accepts
+describe('The limit of 5 vehicles when none fits (#500)', () => {
+    const motos = (count) => Array.from({ length: count }, (_, i) => ({ ...MOTO, id: `v-moto-${i}`, plate: `ABC1${i}D`, isDefault: i === 0 }));
+
+    test('with 4 vehicles it offers "Registrar un vehículo" as before', async () => {
+        // Act
+        await renderScreen({ vehicles: motos(4) });
+
+        // Assert
+        expect(screen.getByRole('link', { name: 'Registrar un vehículo' })).toHaveAttribute('href', '/vehicles/new');
+        expect(screen.queryByText('Tienes el máximo de 5 vehículos. Elimina uno para registrar otro.')).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Mis vehículos' })).not.toBeInTheDocument();
+    });
+
+    test.each([5, 6])('with %i vehicles it shows the notice and the link to "Mis vehículos", not "Registrar un vehículo"', async (count) => {
+        // Act
+        await renderScreen({ vehicles: motos(count) });
+
+        // Assert
+        const notice = screen.getByText('Tienes el máximo de 5 vehículos. Elimina uno para registrar otro.');
+        const link = screen.getByRole('link', { name: 'Mis vehículos' });
+        expect(link).toHaveAttribute('href', '/vehicles');
+        expect(link).toHaveAttribute('aria-describedby', notice.id);
+        expect(screen.queryByRole('link', { name: 'Registrar un vehículo' })).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Ver zonas para motos' })).toBeInTheDocument();
+    });
+
+    test('with 5 vehicles, "Mis vehículos" opens the list and not the vehicle form', async () => {
+        // Arrange
+        const user = await renderScreen({ vehicles: motos(5) });
+
+        // Act
+        await user.click(screen.getByRole('link', { name: 'Mis vehículos' }));
+
+        // Assert
+        expect(screen.getByText('Lista de vehículos')).toBeInTheDocument();
+        expect(where()).toBe('/vehicles');
+        expect(screen.queryByRole('button', { name: 'Registrar vehículo' })).not.toBeInTheDocument();
     });
 });
 

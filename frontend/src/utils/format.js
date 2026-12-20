@@ -8,6 +8,19 @@ export function getInitials(fullName) {
         .join('');
 }
 
+// HU-33 AC-09: a phone of 10 digits as it is read ("300 123 4567"), and its
+// link to call it from a phone ("tel:+573001234567"). Anything else is shown
+// as it came, and gets no link.
+const TEN_DIGITS = /^\d{10}$/;
+export function formatPhone(phone) {
+    const value = String(phone ?? '').trim();
+    return TEN_DIGITS.test(value) ? `${value.slice(0, 3)} ${value.slice(3, 6)} ${value.slice(6)}` : value;
+}
+export function phoneHref(phone) {
+    const value = String(phone ?? '').trim();
+    return TEN_DIGITS.test(value) ? `tel:+57${value}` : null;
+}
+
 // #357: the time zone of Colombia, for the screens that must show its day
 // whatever the time zone of the computer
 export const COLOMBIA_TIME_ZONE = 'America/Bogota';

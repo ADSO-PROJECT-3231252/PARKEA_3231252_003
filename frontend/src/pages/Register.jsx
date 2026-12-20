@@ -203,7 +203,7 @@ export default function Register() {
     return (
         <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 pt-3 pb-20">
             <title>Crear cuenta | PARKEA</title>
-            <div className="w-full max-w-5xl bg-white rounded-lg shadow-sm border border-neutral-200 flex flex-col md:flex-row overflow-hidden">
+            <div className="motion-safe:animate-fade-up w-full max-w-5xl bg-white rounded-lg shadow-sm border border-neutral-200 flex flex-col md:flex-row overflow-hidden">
                 {/* Form column */}
                 <div className="flex-1 px-5 py-4">
                     <div className="flex flex-col items-center mb-1">
@@ -220,7 +220,7 @@ export default function Register() {
                     </div>
 
                     {serverError && (
-                        <p role="alert" className="mb-2 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
+                        <p role="alert" className="motion-safe:animate-fade-in mb-2 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
                             {serverError}
                         </p>
                     )}
@@ -444,7 +444,7 @@ export default function Register() {
                         <button
                             type="submit"
                             aria-disabled={loading || undefined}
-                            className="w-full rounded-md bg-parkea-600 text-white font-sans font-medium py-2 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                            className="press w-full rounded-md bg-parkea-600 text-white font-sans font-medium py-2 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                         >
                             {loading ? 'Creando cuenta...' : 'Crear cuenta'}
                         </button>

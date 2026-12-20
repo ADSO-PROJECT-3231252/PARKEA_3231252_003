@@ -11,6 +11,8 @@ module.exports = (sequelize, DataTypes) => {
       // HU-31: the vehicle types the zone accepts, with the spots and the
       // rate of each one
       Zona.hasMany(models.ZoneVehicleType, { foreignKey: 'zoneId', as: 'vehicleTypes' });
+      // HU-32: its administrators. A zone without them belongs to the platform.
+      Zona.hasMany(models.ZoneAdmin, { foreignKey: 'zoneId', as: 'admins' });
     }
 
     // HU-29: the API sends the hours as `schedule`, one item for each day the
@@ -22,6 +24,9 @@ module.exports = (sequelize, DataTypes) => {
     // accepts. The controllers add them too (services/zoneVehicleTypes.js).
     toJSON() {
       const values = { ...this.get() };
+      // #391: the dates are kept for the history, but not sent by the API
+      delete values.created_at;
+      delete values.updated_at;
       if (values.schedules !== undefined) {
         values.schedule = values.open24h ? [] : values.schedules
           .map((s) => ({ day: s.dayOfWeek, opensAt: s.opensAt, closesAt: s.closesAt }))
@@ -53,6 +58,13 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.DECIMAL(10, 7),
       allowNull: false,
     },
+    // HU-33 AC-09: the phone of the parking lot, shown to users. NULL when it
+    // has none; never the personal phone of the owner.
+    contactPhone: {
+      type: DataTypes.STRING(20),
+      allowNull: true,
+      field: 'contact_phone',
+    },
     isActive: {
       type: DataTypes.BOOLEAN,
       allowNull: false,
@@ -67,11 +79,23 @@ module.exports = (sequelize, DataTypes) => {
       defaultValue: true,
       field: 'open_24h',
     },
+    // #391: written by Sequelize when the zone is created and changed. NULL
+    // for the zones created before #391, whose dates are not known
+    created_at: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+    updated_at: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
   }, {
     sequelize,
     modelName: 'Zona',
     tableName: 'zones',
-    timestamps: false,
+    timestamps: true,
+    createdAt: 'created_at',
+    updatedAt: 'updated_at',
   });
   return Zona;
 };

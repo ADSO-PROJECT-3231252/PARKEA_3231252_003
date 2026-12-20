@@ -374,6 +374,69 @@ describe('zoneToForm', () => {
     });
 });
 
+// #487 (HU-34 AC-06): the form of a zone administrator, who changes the
+// hours, the types and the phone of the parking lot, and keeps the name, the
+// address and the location
+describe('The zone form of a zone administrator (#487)', () => {
+    const zoneAdminForm = () => ({ ...validForm(), contactPhone: '3001234567' });
+
+    test('the body has no name, address or location, which the API locks', () => {
+        // Act
+        const payload = buildZonePayload(zoneAdminForm(), { forZoneAdmin: true });
+
+        // Assert
+        expect(payload).toEqual({
+            contactPhone: '3001234567',
+            vehicleTypes: [{ vehicleType: 'car', totalSlots: 20, hourlyRate: 2500 }],
+            open24h: true,
+        });
+        for (const locked of ['name', 'address', 'latitude', 'longitude']) expect(payload).not.toHaveProperty(locked);
+    });
+
+    test('the phone goes with its digits only, as people type it, or null when it was deleted', () => {
+        const typed = buildZonePayload({ ...zoneAdminForm(), contactPhone: ' (300) 123-4567 ' }, { forZoneAdmin: true });
+        const deleted = buildZonePayload({ ...zoneAdminForm(), contactPhone: '  ' }, { forZoneAdmin: true });
+        expect([typed.contactPhone, deleted.contactPhone]).toEqual(['3001234567', null]);
+    });
+
+    test('zoneToForm leaves the phone to each screen, and a form without it does not send it', () => {
+        // Act: a zone with a phone, as zoneToForm gives it. "Editar zona" adds
+        // the saved phone itself, for the zone admin and the super admin (#531)
+        const form = zoneToForm({ ...validForm(), contactPhone: '3001234567' });
+
+        // Assert
+        expect(form).not.toHaveProperty('contactPhone');
+        expect(buildZonePayload(form)).not.toHaveProperty('contactPhone');
+    });
+
+    test('a valid form has no errors, and an empty phone is valid', () => {
+        expect(validateZoneForm(zoneAdminForm(), { forZoneAdmin: true })).toEqual({});
+        expect(validateZoneForm({ ...zoneAdminForm(), contactPhone: '' }, { forZoneAdmin: true })).toEqual({});
+    });
+
+    test('the name, the address and the location saved are not checked: they are not sent', () => {
+        // Arrange: a zone saved before a rule of today
+        const form = { ...zoneAdminForm(), name: '', address: '', latitude: '40', longitude: '-3' };
+
+        // Act
+        const errors = validateZoneForm(form, { forZoneAdmin: true });
+
+        // Assert
+        expect(errors).toEqual({});
+    });
+
+    test('a phone that is not a mobile of 10 digits that starts with 3 has its message', () => {
+        const errors = validateZoneForm({ ...zoneAdminForm(), contactPhone: '6061234567' }, { forZoneAdmin: true });
+        expect(errors).toEqual({ contactPhone: 'Ingresa un celular de 10 dígitos que empiece por 3.' });
+    });
+
+    test('the rules of the hours and the types still apply', () => {
+        const form = { ...zoneAdminForm(), vehicleTypes: types(['car', '20', '']), open24h: null };
+        const errors = validateZoneForm(form, { forZoneAdmin: true });
+        expect(Object.keys(errors)).toEqual(['car.hourlyRate', 'open24h']);
+    });
+});
+
 // HU-29: the opening hours of the zone (AC-01, AC-02, AC-07)
 describe('Opening hours of the zone form (HU-29)', () => {
     // Open Monday to Friday from 6:00 a. m. to 8:00 p. m.; closed on weekends

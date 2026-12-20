@@ -9,7 +9,7 @@ jest.mock('../src/utils/mailer', () => ({
     enviarCorreoVerificacion: jest.fn(),
 }));
 const { enviarCorreoVerificacion } = require('../src/utils/mailer');
-const { Usuario, Rol, EmailVerificationToken, PasswordResetToken, AdminActionLog, sequelize } = require('../src/models');
+const { Usuario, Rol, EmailVerificationToken, PasswordResetToken, AdminActionLog, TermsAcceptance, sequelize } = require('../src/models');
 const app = require('../src/app');
 const { TERMS_VERSION } = require('../src/constants/terms');
 
@@ -36,6 +36,9 @@ beforeEach(() => {
     enviarCorreoVerificacion.mockReset().mockResolvedValue();
     // Runs the code of each transaction without a database
     jest.spyOn(sequelize, 'transaction').mockImplementation(async (work) => work({ LOCK: { UPDATE: 'UPDATE' } }));
+    // #488: the history of the terms of a sign-up (tests/terms.test.js checks it)
+    jest.spyOn(TermsAcceptance, 'create').mockResolvedValue({});
+    jest.spyOn(TermsAcceptance, 'findAll').mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -58,6 +61,7 @@ describe('Signing up creates the account as not verified (HU-30, AC-01)', () => 
     let createUser;
     let saveToken;
     let expireTokens;
+    let findLinks;
     let validLinks;
 
     // findOne is asked first for the email and then for the document. Inside
@@ -86,6 +90,8 @@ describe('Signing up creates the account as not verified (HU-30, AC-01)', () => 
         createUser = jest.spyOn(Usuario, 'create').mockImplementation(async (data) => ({ id: 'user-laura', ...data }));
         saveToken = jest.spyOn(EmailVerificationToken, 'create').mockResolvedValue({});
         expireTokens = jest.spyOn(EmailVerificationToken, 'update').mockResolvedValue([0]);
+        // #502: the unused links of an account that takes the place of another
+        findLinks = jest.spyOn(EmailVerificationToken, 'findAll').mockResolvedValue([]);
         // By default the old account has no valid link and no admin log
         validLinks = jest.spyOn(EmailVerificationToken, 'count').mockResolvedValue(0);
         jest.spyOn(AdminActionLog, 'count').mockResolvedValue(0);
@@ -119,6 +125,11 @@ describe('Signing up creates the account as not verified (HU-30, AC-01)', () => 
         const lifetime = new Date(stored.expiresAt).getTime() - Date.now();
         expect(lifetime).toBeGreaterThan(24 * HOUR - 60 * 1000);
         expect(lifetime).toBeLessThanOrEqual(24 * HOUR);
+        // #502: a new account has no links, so they are not even looked for
+        expect(findLinks).not.toHaveBeenCalled();
+        expect(expireTokens).not.toHaveBeenCalled();
+        // #488: nor acceptances of the terms
+        expect(TermsAcceptance.findAll).not.toHaveBeenCalled();
     });
 
     test('if the email provider fails, the account is still created (the user can ask again)', async () => {
@@ -199,6 +210,9 @@ describe('Signing up creates the account as not verified (HU-30, AC-01)', () => 
         // Arrange
         const expired = unverifiedAccount({ documentNumber: '1001' });
         existingAccounts({ byEmail: expired, byDocument: expired });
+        findLinks.mockResolvedValue([{ id: 'link-old' }]);
+        TermsAcceptance.findAll.mockResolvedValue([{ id: 'acceptance-old' }]);
+        const forget = jest.spyOn(TermsAcceptance, 'destroy').mockResolvedValue(1);
 
         // Act
         const res = await post('/api/auth/register', NEW_USER);
@@ -207,14 +221,26 @@ describe('Signing up creates the account as not verified (HU-30, AC-01)', () => 
         // Assert
         expect(res.status).toBe(201);
         expect(createUser).not.toHaveBeenCalled();
+        // #488: the acceptances of the old account were of another person,
+        // found first and deleted by their id, and the new one is saved
+        expect(TermsAcceptance.findAll).toHaveBeenCalledWith(
+            expect.objectContaining({ where: { userId: 'user-old' } })
+        );
+        expect(forget).toHaveBeenCalledWith(expect.objectContaining({ where: { id: ['acceptance-old'] } }));
+        expect(TermsAcceptance.create.mock.calls[0][0]).toMatchObject({ userId: 'user-old', termsVersion: TERMS_VERSION });
+        expect(forget.mock.invocationCallOrder[0]).toBeLessThan(TermsAcceptance.create.mock.invocationCallOrder[0]);
         const data = expired.update.mock.calls[0][0];
         expect(data.fullName).toBe(NEW_USER.fullName);
         expect(data.roleId).toBe('role-user');
         expect(await bcrypt.compare(PASSWORD, data.password)).toBe(true);
-        // The links it had before stop working, and the new one goes to the email
+        // The links it had before stop working, found first and expired by
+        // their id (#502), and the new one goes to the email
+        expect(findLinks).toHaveBeenCalledWith(
+            expect.objectContaining({ where: { userId: 'user-old', usedAt: null } })
+        );
         expect(expireTokens).toHaveBeenCalledWith(
             { usedAt: expect.any(Date) },
-            expect.objectContaining({ where: { userId: 'user-old', usedAt: null } })
+            expect.objectContaining({ where: { id: ['link-old'] } })
         );
         expect(saveToken.mock.calls[0][0].userId).toBe('user-old');
         expect(enviarCorreoVerificacion.mock.calls[0][0]).toBe(NEW_USER.email);
@@ -247,6 +273,9 @@ describe('Signing up creates the account as not verified (HU-30, AC-01)', () => 
         expect(res.status).toBe(201);
         expect(other.destroy).toHaveBeenCalled();
         expect(createUser.mock.calls[0][0].documentNumber).toBe('1001');
+        // #502: the account is new, so it has no links to look for
+        expect(findLinks).not.toHaveBeenCalled();
+        expect(expireTokens).not.toHaveBeenCalled();
     });
 
     test('if an administrator already acted on that account, it only loses the document', async () => {
@@ -415,10 +444,12 @@ describe('Opening the verification link (HU-30, AC-02 and AC-03)', () => {
 describe('Asking for the verification email again (HU-30, AC-05)', () => {
     const GENERIC_ANSWER = { message: "If that account still needs to be verified, we've sent a new link" };
     let expireTokens;
+    let findLinks;
     let saveToken;
 
     beforeEach(() => {
         expireTokens = jest.spyOn(EmailVerificationToken, 'update').mockResolvedValue([1]);
+        findLinks = jest.spyOn(EmailVerificationToken, 'findAll').mockResolvedValue([{ id: 'link-1' }, { id: 'link-2' }]);
         saveToken = jest.spyOn(EmailVerificationToken, 'create').mockResolvedValue({});
     });
 
@@ -435,13 +466,36 @@ describe('Asking for the verification email again (HU-30, AC-05)', () => {
         // Assert
         expect(res.status).toBe(200);
         expect(res.body).toEqual(GENERIC_ANSWER);
+        // #502: found first and expired by their id, so no gap of user_id is locked
+        expect(findLinks).toHaveBeenCalledWith(
+            expect.objectContaining({ where: { userId: 'user-laura', usedAt: null } })
+        );
+        expect(expireTokens).toHaveBeenCalledTimes(1);
         expect(expireTokens).toHaveBeenCalledWith(
             { usedAt: expect.any(Date) },
-            expect.objectContaining({ where: { userId: 'user-laura', usedAt: null } })
+            expect.objectContaining({ where: { id: ['link-1', 'link-2'] } })
         );
         const [to, link] = enviarCorreoVerificacion.mock.calls[0];
         expect(to).toBe('laura@correo.test');
         expect(saveToken.mock.calls[0][0].tokenHash).toBe(sha256(new URL(link).searchParams.get('token')));
+    });
+
+    test('an account whose links were all used gets a new link without expiring anything (#502)', async () => {
+        // Arrange
+        const laura = { id: 'user-laura', fullName: 'Laura Gómez', email: 'laura@correo.test', emailVerifiedAt: null };
+        jest.spyOn(Usuario, 'findOne').mockResolvedValue(laura);
+        jest.spyOn(Usuario, 'findByPk').mockResolvedValue(laura);
+        findLinks.mockResolvedValue([]);
+
+        // Act
+        const res = await post('/api/auth/resend-verification', { email: 'laura@correo.test' });
+        await flushBackground();
+
+        // Assert
+        expect(res.status).toBe(200);
+        expect(expireTokens).not.toHaveBeenCalled();
+        expect(saveToken.mock.calls[0][0].userId).toBe('user-laura');
+        expect(enviarCorreoVerificacion).toHaveBeenCalledTimes(1);
     });
 
     test.each([

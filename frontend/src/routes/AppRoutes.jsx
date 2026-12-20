@@ -5,6 +5,7 @@ import GuestRoute from './GuestRoute';
 import ProtectedRoute from './ProtectedRoute';
 import NotForAdminRoute from './NotForAdminRoute';
 import Layout from '../components/Layout';
+import { MY_PARKING_PATH } from '../utils/sessionKind';
 
 // Shown instead of a blank screen when the file of a page can't be downloaded:
 // the connection dropped for a moment, or a new version was published and the
@@ -60,6 +61,14 @@ const CheckEmail = lazyPage(() => import('../pages/CheckEmail'), true);
 const VerifyEmail = lazyPage(() => import('../pages/VerifyEmail'), true);
 const ResendVerification = lazyPage(() => import('../pages/ResendVerification'), true);
 const Terms = lazyPage(() => import('../pages/Terms'));
+const MyParking = lazyPage(() => import('../pages/MyParking'));
+const MyParkingZone = lazyPage(() => import('../pages/MyParkingZone'));
+const ParkingRequest = lazyPage(() => import('../pages/ParkingRequest'));
+const Pqrs = lazyPage(() => import('../pages/Pqrs'));
+// HU-38 (#494)
+const ZoneInvitations = lazyPage(() => import('../pages/ZoneInvitations'));
+const AdminPqrs = lazyPage(() => import('../pages/AdminPqrs'));
+const AdminParkingRequests = lazyPage(() => import('../pages/AdminParkingRequests'));
 
 // Shown while the file of a page is being downloaded
 function PageFallback() {
@@ -76,10 +85,15 @@ export default function AppRoutes() {
             <Routes>
                 {/* Standalone auth screens — no shared Header */}
                 <Route element={<GuestRoute />}>
-                    <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
-                    <Route path="/admin/login" element={<AdminLogin />} />
                     <Route path="/forgot-password" element={<ForgotPassword />} />
+                </Route>
+                {/* #482: each kind of session has its own login */}
+                <Route element={<GuestRoute session="user" />}>
+                    <Route path="/login" element={<Login />} />
+                </Route>
+                <Route element={<GuestRoute session="admin" />}>
+                    <Route path="/admin/login" element={<AdminLogin />} />
                 </Route>
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/verify-email" element={<VerifyEmail />} />
@@ -98,20 +112,34 @@ export default function AppRoutes() {
 
                     <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
                     {/* #316: vehicles and reservations are only for users */}
-                    <Route path="/vehicles" element={<ProtectedRoute role="user"><VehicleList /></ProtectedRoute>} />
-                    <Route path="/vehicles/new" element={<ProtectedRoute role="user"><RegisterVehicle /></ProtectedRoute>} />
-                    <Route path="/vehicles/:id/edit" element={<ProtectedRoute role="user"><EditVehicle /></ProtectedRoute>} />
-                    <Route path="/reserve/:zoneId" element={<ProtectedRoute role="user"><ReserveSpot /></ProtectedRoute>} />
-                    <Route path="/reservations" element={<ProtectedRoute role="user"><Reservations /></ProtectedRoute>} />
-                    <Route path="/reservations/:id" element={<ProtectedRoute role="user"><ReservationConfirmation /></ProtectedRoute>} />
-                    <Route path="/reservations/:id/payment" element={<ProtectedRoute role="user"><PayReservation /></ProtectedRoute>} />
+                    <Route path="/vehicles" element={<ProtectedRoute view="user"><VehicleList /></ProtectedRoute>} />
+                    <Route path="/vehicles/new" element={<ProtectedRoute view="user"><RegisterVehicle /></ProtectedRoute>} />
+                    <Route path="/vehicles/:id/edit" element={<ProtectedRoute view="user"><EditVehicle /></ProtectedRoute>} />
+                    <Route path="/reserve/:zoneId" element={<ProtectedRoute view="user"><ReserveSpot /></ProtectedRoute>} />
+                    <Route path="/reservations" element={<ProtectedRoute view="user"><Reservations /></ProtectedRoute>} />
+                    <Route path="/reservations/:id" element={<ProtectedRoute view="user"><ReservationConfirmation /></ProtectedRoute>} />
+                    <Route path="/reservations/:id/payment" element={<ProtectedRoute view="user"><PayReservation /></ProtectedRoute>} />
+                    {/* HU-33: a user (or a zone administrator in a user session) asks to register a parking lot */}
+                    <Route path="/parking-request" element={<ProtectedRoute view="user"><ParkingRequest /></ProtectedRoute>} />
+                    <Route path="/pqrs" element={<ProtectedRoute view="user"><Pqrs /></ProtectedRoute>} />
+                    {/* HU-38 (#494): the invitations to administer a zone, with a user session */}
+                    <Route path="/zone-invitations" element={<ProtectedRoute view="user"><ZoneInvitations /></ProtectedRoute>} />
 
-                    <Route path="/admin/dashboard" element={<ProtectedRoute role="admin"><Home /></ProtectedRoute>} />
-                    <Route path="/admin/panel" element={<ProtectedRoute role="admin"><AdminPanel /></ProtectedRoute>} />
-                    <Route path="/admin/zones" element={<ProtectedRoute role="admin"><AdminZones /></ProtectedRoute>} />
-                    <Route path="/admin/zones/new" element={<ProtectedRoute role="admin"><CreateZone /></ProtectedRoute>} />
-                    <Route path="/admin/zones/:id/edit" element={<ProtectedRoute role="admin"><EditZone /></ProtectedRoute>} />
-                    <Route path="/admin/users" element={<ProtectedRoute role="admin"><AdminUsers /></ProtectedRoute>} />
+                    <Route path="/admin/dashboard" element={<ProtectedRoute view="admin"><Home /></ProtectedRoute>} />
+                    <Route path="/admin/panel" element={<ProtectedRoute view="admin"><AdminPanel /></ProtectedRoute>} />
+                    <Route path="/admin/zones" element={<ProtectedRoute view="admin"><AdminZones /></ProtectedRoute>} />
+                    <Route path="/admin/zones/new" element={<ProtectedRoute view="admin"><CreateZone /></ProtectedRoute>} />
+                    <Route path="/admin/zones/:id/edit" element={<ProtectedRoute view="admin"><EditZone /></ProtectedRoute>} />
+                    <Route path="/admin/users" element={<ProtectedRoute view="admin"><AdminUsers /></ProtectedRoute>} />
+                    <Route path="/admin/pqrs" element={<ProtectedRoute view="admin"><AdminPqrs /></ProtectedRoute>} />
+                    {/* #485 (HU-32 AC-09): only the super admin answers the requests */}
+                    <Route path="/admin/parking-requests" element={<ProtectedRoute view="admin"><AdminParkingRequests /></ProtectedRoute>} />
+
+                    {/* #482: a zone administrator in an administrator session */}
+                    <Route path={MY_PARKING_PATH} element={<ProtectedRoute view="zoneAdmin"><MyParking /></ProtectedRoute>} />
+                    {/* #487 (HU-34): one of their zones, and its edit form */}
+                    <Route path={`${MY_PARKING_PATH}/zones/:id`} element={<ProtectedRoute view="zoneAdmin"><MyParkingZone /></ProtectedRoute>} />
+                    <Route path={`${MY_PARKING_PATH}/zones/:id/edit`} element={<ProtectedRoute view="zoneAdmin"><EditZone forZoneAdmin /></ProtectedRoute>} />
                 </Route>
 
                 {/* Unknown address: full-screen 404, no shared Header */}

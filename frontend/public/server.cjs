@@ -36,10 +36,18 @@ const CONTENT_TYPES = {
 // What the pages may load. The fonts come from Google, the map tiles from
 // OpenStreetMap and the zone pins are data: images; scripts and styles are
 // only the files of the build. No page may show this site inside a frame.
+// HU-35 (#489): the photos of the zones come from the API, so images may
+// come from its origin too, and only from it (a private photo is shown as a
+// data: image). Without a valid http or https API_URL no origin is added.
 function contentSecurityPolicy(apiUrl) {
     let api = 'https:';
+    let photos = '';
     try {
-        if (apiUrl) api = new URL(apiUrl).origin;
+        if (apiUrl) {
+            const url = new URL(apiUrl);
+            api = url.origin;
+            if (url.protocol === 'https:' || url.protocol === 'http:') photos = ` ${url.origin}`;
+        }
     } catch {
         // A wrong API_URL keeps "https:", the same as when it is not set
     }
@@ -48,7 +56,7 @@ function contentSecurityPolicy(apiUrl) {
         "script-src 'self'",
         "style-src 'self' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com",
-        "img-src 'self' data: https://tile.openstreetmap.org",
+        `img-src 'self' data: https://tile.openstreetmap.org${photos}`,
         `connect-src 'self' ${api}`,
         "object-src 'none'",
         "base-uri 'self'",

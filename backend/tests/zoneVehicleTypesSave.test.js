@@ -4,7 +4,7 @@ const availability = require('../src/services/availability');
 
 // The database is replaced by spies on the models (tests/setup.js: the tests
 // never reach MySQL)
-const { Usuario, Zona, ZoneSchedule, ZoneVehicleType, ParkingSpot, sequelize } = require('../src/models');
+const { Usuario, Zona, ZoneSchedule, ZoneVehicleType, ZonePhoto, ParkingSpot, sequelize } = require('../src/models');
 const app = require('../src/app');
 const { TERMS_VERSION } = require('../src/constants/terms');
 
@@ -79,6 +79,8 @@ beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
     transaction = { LOCK: { UPDATE: 'UPDATE' }, commit: jest.fn(), rollback: jest.fn() };
     jest.spyOn(sequelize, 'transaction').mockResolvedValue(transaction);
+    // HU-35: the zones have no photo (services/zonePhotos.js)
+    jest.spyOn(ZonePhoto, 'findAll').mockResolvedValue([]);
     // The session of the administrator (auth middleware)
     jest.spyOn(Usuario, 'findByPk').mockResolvedValue({ id: ADMIN_ID, isActive: true, passwordVersion: 0, termsVersion: TERMS_VERSION, role: { name: 'admin' } });
     jest.spyOn(ZoneVehicleType, 'create').mockResolvedValue({});
@@ -137,7 +139,9 @@ describe('Creating a zone with its vehicle types (HU-31, AC-01 to AC-03)', () =>
 
         // Assert
         const [values] = Zona.create.mock.calls[0];
-        expect(Object.keys(values).sort()).toEqual(['address', 'latitude', 'longitude', 'name', 'open24h']);
+        // HU-33: and the phone of the parking lot, NULL when it has none
+        expect(Object.keys(values).sort()).toEqual(['address', 'contactPhone', 'latitude', 'longitude', 'name', 'open24h']);
+        expect(values.contactPhone).toBeNull();
     });
 
     test('answers 201 with the types counted in the transaction, as the administrator sees them', async () => {
@@ -311,6 +315,7 @@ describe('Editing the vehicle types of a zone (HU-31, AC-04 and AC-05)', () => {
 
         // Assert
         const [values, options] = zona.update.mock.calls[0];
+        // HU-33: an edit without contactPhone keeps the saved phone
         expect(Object.keys(values).sort()).toEqual(['address', 'latitude', 'longitude', 'name', 'open24h']);
         expect(options).toEqual({ transaction });
     });

@@ -56,7 +56,7 @@ function DayRow({ row, error, onChange, onApplyToAll, fieldRef }) {
     return (
         <li className="border-t border-neutral-200 py-3 first:border-t-0">
             <div className={`grid grid-cols-1 gap-x-3 gap-y-2 lg:items-center ${ROW_COLUMNS}`}>
-                <div className="flex items-center justify-between gap-3 lg:contents">
+                <div data-zone-day className="flex items-center justify-between gap-3 lg:contents">
                     <span className="text-label text-neutral-900">{capitalized(name)}</span>
                     <div className="w-36 min-w-0 lg:w-auto">
                         <label htmlFor={`${id}-status`} className="sr-only">
@@ -155,7 +155,7 @@ export default function ZoneScheduleFields({ zoneForm, hint }) {
     const choiceDescribedBy = errors.open24h ? 'open24h-error' : hint ? 'open24h-hint' : undefined;
 
     return (
-        <fieldset className="min-w-0 border-t border-neutral-200 p-5 sm:p-8">
+        <fieldset data-zone-options className="min-w-0 border-t border-neutral-200 p-5 sm:p-8">
             <legend className="float-left w-full text-subtitle font-display uppercase text-neutral-900">
                 Horario de atención <span className="text-danger" aria-hidden="true">*</span>
             </legend>
@@ -217,7 +217,7 @@ export default function ZoneScheduleFields({ zoneForm, hint }) {
                     </div>
 
                     {errors.schedule && (
-                        <p ref={fieldRef('schedule')} tabIndex={-1} role="alert" className="mb-2 rounded-md bg-danger-soft px-3 py-2 text-caption text-danger focus:outline-none">
+                        <p ref={fieldRef('schedule')} tabIndex={-1} role="alert" className="motion-safe:animate-fade-in mb-2 rounded-md bg-danger-soft px-3 py-2 text-caption text-danger focus:outline-none">
                             {errors.schedule}
                         </p>
                     )}

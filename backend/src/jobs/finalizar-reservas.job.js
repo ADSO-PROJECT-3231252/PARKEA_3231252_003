@@ -35,7 +35,9 @@ async function finalizarReservasVencidas() {
             // #373: the spot is free from the exit time whether this job ran
             // or not, so no spot or counter of the zone is changed: the job
             // marks the reservation Finished and charges an open stay
-            await reservaActual.update({ status: 'Finished' }, { transaction: t });
+            // #391: finishedAt is the run of the job that finished it, at most a
+            // minute after its exit time
+            await reservaActual.update({ status: 'Finished', finishedAt: ahora }, { transaction: t });
 
             // HU-27 AC-10: an open stay not finished in time closes here. Its
             // exit time is already entry + 24 h, or the closing time of its

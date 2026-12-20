@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const { body, query } = require('express-validator');
-const { verificarToken, verificarRol } = require('../middlewares/auth.middleware');
+const { verificarToken, verificarRol, verificarTipoSesion } = require('../middlewares/auth.middleware');
 const vehiculoController = require('../controllers/vehiculo.controller');
 const { isTextOrMissing } = require('../utils/validation');
 const { normalizeVehicleText, isValidVehicleText } = require('../utils/vehicleRules');
@@ -11,7 +11,8 @@ const { brandsOf } = require('../constants/vehicleBrands');
 const { findBrand, suggestBrands } = require('../utils/brandRules');
 
 // #316: vehicles belong to user accounts; an administrator gets 403 FORBIDDEN_ROLE
-const soloUsuarios = [verificarToken, verificarRol('user')];
+// #481: a user, or a zone administrator, with a user session
+const soloUsuarios = [verificarToken, verificarRol('user', 'zone_admin'), verificarTipoSesion('user')];
 
 // The model, the color and the visual description, which a vehicle can
 // change when it is edited (HU-12)

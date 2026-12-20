@@ -113,6 +113,17 @@
     --animate-fade-up-3: fade-up 500ms cubic-bezier(0.22, 1, 0.36, 1) 240ms backwards;
     --animate-hero-illustration: slide-in 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards, float 2s ease-in-out 700ms 2;
 
+    /* #529: the motion of the rest of the app, always with motion-safe:.
+    A screen rises once when it opens (screen-in, 500 ms): it moves with top
+    and not translate, because the dialogs have no portal and a translate on
+    the screen would hold them inside it while it moves. A dialog appears with
+    a short fade and scale (dialog-in), and its backdrop, the menus and the
+    messages with a short fade (fade-in). Nothing loops, and the end state is
+    the one of the element, so nothing waits for an animation to be read. */
+    --animate-screen-in: screen-in 500ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    --animate-dialog-in: dialog-in 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    --animate-fade-in: fade-in 200ms ease-out backwards;
+
     @keyframes fade-up {
         from {
             opacity: 0;
@@ -130,6 +141,26 @@
     @keyframes float {
         50% {
             translate: 0 -0.5rem;
+        }
+    }
+
+    @keyframes screen-in {
+        from {
+            opacity: 0;
+            top: 0.75rem;
+        }
+    }
+
+    @keyframes dialog-in {
+        from {
+            opacity: 0;
+            scale: 0.96;
+        }
+    }
+
+    @keyframes fade-in {
+        from {
+            opacity: 0;
         }
     }
 }
@@ -285,6 +316,17 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-res
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr));
 }
 
+/* #551: "Detalles de la reserva" puts the zone and "Cupo asignado", and
+   "Entrada" and "Salida", in two columns from 27rem. With a bigger text or
+   more spacing two dates side by side need up to 37.5rem (150 % with more
+   spacing), so below 40rem each datum goes under the other, as on a phone,
+   instead of squeezing the zone and the dates into narrow columns */
+@container (width < 40rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-reservation-rows] {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 /* Below 1024 px "Editar" and "Eliminar" of the card share a row; when they
    no longer fit side by side, they go one under the other instead of breaking
    their words (from 1024 px they are already one under the other) */
@@ -330,6 +372,19 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-res
     html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-header-mobile-nav] {
         display: block;
     }
+
+    /* #493: only the super admin has six links, even at normal text size. */
+    [data-admin-header] [data-header-nav] {
+        display: none;
+    }
+
+    [data-admin-header] [data-header-menu-button] {
+        display: flex;
+    }
+
+    [data-admin-header] [data-header-mobile-nav] {
+        display: block;
+    }
 }
 
 /* At 150 % with more spacing the header of the administrator still does not
@@ -345,6 +400,53 @@ html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-res
     }
 
     html.a11y-text-150.a11y-spacing [data-header-mobile-nav] {
+        display: block;
+    }
+
+    /* #506: wider fallback fonts can push the six super administrator
+       links beyond the screen. Keep the mobile menu until Barlow loads. */
+    html:not(.header-font-ready) [data-admin-header] [data-header-nav] {
+        display: none;
+    }
+
+    html:not(.header-font-ready) [data-admin-header] [data-header-menu-button] {
+        display: flex;
+    }
+
+    html:not(.header-font-ready) [data-admin-header] [data-header-mobile-nav] {
+        display: block;
+    }
+}
+
+/* #493: the six links need the mobile menu through 1359 px with
+   enlarged text or extra spacing. Other roles keep their usual menu. */
+@media (64rem <= width < 85rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-admin-header] [data-header-nav] {
+        display: none;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-admin-header] [data-header-menu-button] {
+        display: flex;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-admin-header] [data-header-mobile-nav] {
+        display: block;
+    }
+}
+
+/* #506: with a fallback font, 150 % and more spacing, the six links of the
+   super admin still do not fit up to 1387 px, so the menu of a phone stays up
+   to 1407 px until Barlow loads. */
+@media (85rem <= width < 88rem) {
+    html.a11y-text-150.a11y-spacing:not(.header-font-ready) [data-admin-header] [data-header-nav] {
+        display: none;
+    }
+
+    html.a11y-text-150.a11y-spacing:not(.header-font-ready) [data-admin-header] [data-header-menu-button] {
+        display: flex;
+    }
+
+    html.a11y-text-150.a11y-spacing:not(.header-font-ready) [data-admin-header] [data-header-mobile-nav] {
         display: block;
     }
 }
@@ -405,10 +507,70 @@ html.a11y-no-motion .motion-safe\:opacity-0 {
     opacity: 1;
 }
 
+/* #529: the press feedback of the primary buttons. It shrinks the button a
+   little while it is pressed, with scale, so nothing around it moves. Only
+   when nobody asked to reduce the motion, in the system or with "Detener las
+   animaciones", and never on a button that is disabled or waiting. */
+@keyframes press {
+    to {
+        scale: 0.97;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.a11y-no-motion) .press:active:not(:disabled, [aria-disabled="true"]) {
+        animation: press 150ms ease-out forwards;
+    }
+}
+
 /* A stronger keyboard focus: a thick dark outline with a white edge, seen on
    light and on dark backgrounds */
 html.a11y-focus :focus-visible {
     outline: 3px solid var(--color-neutral-900);
     outline-offset: 2px;
     box-shadow: 0 0 0 5px #ffffff;
+}
+
+/* #496: in "Registrar vehículo" and "Editar vehículo" each field of FieldRow
+   had little room for its text at 320 px, and with a bigger text or more
+   spacing brands such as International broke inside the word up to 375 px.
+   Below 26rem (416 px) the form keeps 1.5rem of padding instead of 2rem and
+   hides the round icon of each field, which is only decorative
+   (aria-hidden), so the text gets 72 px more. The list of brands of
+   BrandCombobox went over that icon (max-[26rem]:-left-14): without it, it
+   stays under the field, 1rem wider on each side, inside the form. With the
+   normal size, and from 26rem, the forms look as before */
+@media (width < 26rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-form] {
+        padding: 1.5rem;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-form] [data-field-row-icon] {
+        display: none;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-vehicle-form] [data-brand-list] {
+        left: -1rem;
+        right: -1rem;
+    }
+}
+
+/* #532: the shared zone fields in Crear zona, Editar zona and Registrar mi
+   parqueadero. At 320 px the extra room keeps Motocarro and personalizado
+   whole. The day and its selector can take separate lines when needed. */
+@media (width < 30rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-zone-options] {
+        padding-inline: 0.5rem;
+    }
+
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) [data-zone-day] {
+        flex-wrap: wrap;
+    }
+}
+
+/* In landscape, let the actions wrap before Cancelar breaks inside the word. */
+@media (40rem <= width < 64rem) {
+    html:is(.a11y-text-115, .a11y-text-130, .a11y-text-150, .a11y-spacing) :is([data-zone-edit-actions], [data-zone-edit-actions] > div) {
+        flex-wrap: wrap;
+    }
 }

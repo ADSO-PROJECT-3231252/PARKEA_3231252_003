@@ -163,7 +163,7 @@ function ProcessingOverlay({ amount }) {
 
     return (
         <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
-            <div className="absolute inset-0 bg-neutral-900/50" aria-hidden="true" />
+            <div className="motion-safe:animate-fade-in absolute inset-0 bg-neutral-900/50" aria-hidden="true" />
             <div
                 ref={boxRef}
                 tabIndex={-1}
@@ -171,7 +171,7 @@ function ProcessingOverlay({ amount }) {
                 aria-modal="true"
                 aria-labelledby="processing-title"
                 aria-describedby="processing-message"
-                className="relative flex w-full max-w-sm flex-col items-center rounded-lg bg-white p-8 text-center shadow-lg focus:outline-none"
+                className="motion-safe:animate-dialog-in relative flex w-full max-w-sm flex-col items-center rounded-lg bg-white p-8 text-center shadow-lg focus:outline-none"
             >
                 <Loader2 className="h-10 w-10 animate-spin text-parkea-600 motion-reduce:animate-none" aria-hidden="true" />
                 <h2 id="processing-title" className="mt-4 text-title font-display uppercase text-neutral-900">
@@ -369,7 +369,7 @@ export default function PayReservation() {
             <div className={PAGE_SHELL}>
                 <title>Pago de reserva | PARKEA</title>
                 <h1 className="sr-only">Pago de reserva</h1>
-                <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
+                <div role="alert" className="motion-safe:animate-fade-in flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                     <p className="flex items-center gap-2 text-body text-danger">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {loadErrorText('No pudimos cargar esta reserva.', loadError, null)}
@@ -826,7 +826,7 @@ export default function PayReservation() {
                         ref={expiredRef}
                         tabIndex={-1}
                         role="alert"
-                        className="mt-6 flex flex-col items-start gap-3 rounded-md bg-danger-soft px-4 py-3 text-body text-danger focus:outline-none"
+                        className="motion-safe:animate-fade-in mt-6 flex flex-col items-start gap-3 rounded-md bg-danger-soft px-4 py-3 text-body text-danger focus:outline-none"
                     >
                         <p className="flex items-center gap-2">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -856,7 +856,7 @@ export default function PayReservation() {
                         // #412: aria-disabled, so the button keeps the focus when the time
                         // runs out; handleSubmit returns at once while it is disabled
                         aria-disabled={payDisabled || undefined}
-                        className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                        className="press flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                     >
                         <CreditCard className="h-4 w-4" aria-hidden="true" />
                         Confirmar pago

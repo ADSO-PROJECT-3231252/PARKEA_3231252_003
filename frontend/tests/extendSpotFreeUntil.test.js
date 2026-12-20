@@ -171,7 +171,7 @@ describe('The dialog takes spotFreeUntil from the screen that opens it (#375)', 
         render(<MemoryRouter><Reservations /></MemoryRouter>);
 
         // Act: the list shows each reservation twice (the table and the cards)
-        await user.click((await screen.findAllByRole('button', { name: /^Ampliar la estadía/ }))[0]);
+        await user.click((await screen.findAllByRole('button', { name: /^Ampliar estadía/ }))[0]);
 
         // Assert
         const dialog = screen.getByRole('alertdialog');
