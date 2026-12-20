@@ -153,7 +153,7 @@ describe('Deleting the data of an account (#498)', () => {
             id: userId, applied: true,
             counts: {
                 emailVerificationTokens: 0, passwordResetTokens: 1, pqrs: 1, zoneReviews: 1, zoneRequests: 1,
-                zoneAdminInvitations: 1, zoneAdminInvitationsSent: 0, vehiclesDeleted: 1, vehiclesAnonymized: 2, paymentsAnonymized: 2, account: 1,
+                zoneAdminInvitations: 1, zoneAdminInvitationsSent: 0, rejectedRequestLines: 0, vehiclesDeleted: 1, vehiclesAnonymized: 2, paymentsAnonymized: 2, account: 1,
             },
         });
         expect(await findInDatabase(identifying)).toEqual([]);
@@ -212,6 +212,33 @@ describe('Deleting the data of an account (#498)', () => {
             { replacements: { id: invitation.id }, type: QueryTypes.SELECT },
         );
         expect(rows).toEqual([{ invited: other.usuario.id, sender: null }]);
+    });
+
+    test('the line of a rejected parking request keeps what happened, without the name the person gave it', async () => {
+        // Arrange: the request is rejected, so the change log has its name
+        const account = await createUser();
+        const name = `Parqueadero de Carlos ${unique()}`;
+        const sent = await request(app).post('/api/zone-requests').set(bearer(account.token)).send({
+            name, address: 'Calle 10 # 5-20', latitude: 4.8133, longitude: -75.6961, open24h: true,
+            vehicleTypes: [{ vehicleType: 'car', totalSlots: 3, hourlyRate: 3000 }],
+            description: 'Parqueadero cubierto con vigilancia todo el día.',
+        });
+        expect(sent.status).toBe(201);
+        const [{ id: requestId }] = await sequelize.query(
+            'SELECT id FROM zone_requests WHERE user_id = :userId', { replacements: { userId: account.usuario.id }, type: QueryTypes.SELECT },
+        );
+        expect((await request(app).post(`/api/admin/zone-requests/${requestId}/reject`).set(bearer(await adminToken()))
+            .send({ reason: 'La dirección no corresponde al parqueadero.' })).status).toBe(200);
+        expect(await findInDatabase([name])).toEqual([`${name} in admin_action_logs.details`, `${name} in zone_requests.name`]);
+
+        // Act
+        const result = await deleteAccountData({ id: account.usuario.id }, { apply: true });
+
+        // Assert
+        expect(result.counts).toMatchObject({ zoneRequests: 1, rejectedRequestLines: 1 });
+        expect(await findInDatabase([name])).toEqual([]);
+        const lines = await AdminActionLog.findAll({ where: { targetUserId: account.usuario.id, action: 'request_rejected' } });
+        expect(lines.map((line) => line.details)).toEqual(['Request rejected']);
     });
 
     test('the dashboard keeps its numbers', async () => {

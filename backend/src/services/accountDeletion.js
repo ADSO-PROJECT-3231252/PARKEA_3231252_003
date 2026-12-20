@@ -113,6 +113,16 @@ async function deleteAccountData({ email, id }, { apply = false, now = new Date(
         const sent = await select('SELECT id FROM zone_admin_invitations WHERE invited_by = :userId', { userId }, transaction);
         counts.zoneAdminInvitationsSent = await run('UPDATE zone_admin_invitations SET invited_by = NULL WHERE id IN (:ids)', { ids: ids(sent) }, transaction);
 
+        // A rejected request is deleted, but the change log keeps its line,
+        // whose details have the name the person gave it: the line keeps only
+        // what happened
+        const rejected = await select(
+            "SELECT id FROM admin_action_logs WHERE target_user_id = :userId AND action = 'request_rejected'", { userId }, transaction,
+        );
+        counts.rejectedRequestLines = await run(
+            "UPDATE admin_action_logs SET details = 'Request rejected' WHERE id IN (:ids)", { ids: ids(rejected) }, transaction,
+        );
+
         // A vehicle that a reservation keeps loses its plate, its serial and
         // its description and is removed from the account; the others are
         // deleted
