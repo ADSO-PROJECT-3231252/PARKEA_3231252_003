@@ -36,8 +36,10 @@ test('the map is not drawn until the detail opens, and then shows the pin withou
     // Act
     await user.click(toggle);
 
-    // Assert: the coordinates as numbers, not as the text of MySQL
-    expect(await screen.findByTestId('map')).toBeInTheDocument();
+    // Assert: the coordinates as numbers, not as the text of MySQL. The map
+    // is downloaded apart (lazy), so on a slow computer it takes more than
+    // the default second of findByTestId
+    expect(await screen.findByTestId('map', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(mockMapProps.at(-1)).toEqual({ position: [4.8391, -75.6721], readOnly: true });
     // The coordinates go above the map, where its message of error says they are
     const coordinates = screen.getByText('4.8391, -75.6721');
