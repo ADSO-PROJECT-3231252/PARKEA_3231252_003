@@ -99,7 +99,7 @@ export default function ConfirmDialog({
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
             <div
-                className="absolute inset-0 bg-neutral-900/50"
+                className="motion-safe:animate-fade-in absolute inset-0 bg-neutral-900/50"
                 aria-hidden="true"
                 onClick={() => {
                     if (!confirming) onCancel();
@@ -113,7 +113,7 @@ export default function ConfirmDialog({
                 aria-describedby="confirm-dialog-message"
                 // Never taller than the screen (a phone held sideways): the
                 // content scrolls inside, so the title and buttons stay reachable.
-                className="relative max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-lg bg-white p-6 shadow-lg"
+                className="motion-safe:animate-dialog-in relative max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-lg bg-white p-6 shadow-lg"
             >
                 <div className="flex items-start gap-3">
                     {variant === 'danger' && (
@@ -145,7 +145,7 @@ export default function ConfirmDialog({
                 {error && (
                     <p
                         role="alert"
-                        className={`mt-4 rounded-md bg-danger-soft px-3 py-2 text-caption
+                        className={`motion-safe:animate-fade-in mt-4 rounded-md bg-danger-soft px-3 py-2 text-caption
                             text-danger`}
                     >
                         {error}
@@ -171,7 +171,7 @@ export default function ConfirmDialog({
                         type="button"
                         onClick={onConfirm}
                         disabled={confirming || confirmDisabled}
-                        className={`whitespace-nowrap rounded-md border border-transparent px-4 py-2 text-label font-medium text-white
+                        className={`press whitespace-nowrap rounded-md border border-transparent px-4 py-2 text-label font-medium text-white
                             transition-colors disabled:cursor-not-allowed
                             disabled:opacity-60 ${
                               variant === 'danger'

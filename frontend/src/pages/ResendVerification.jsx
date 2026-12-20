@@ -66,7 +66,7 @@ export default function ResendVerification() {
                     ref={sentRef}
                     tabIndex={-1}
                     role="status"
-                    className="text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center focus:outline-none"
+                    className="motion-safe:animate-fade-in text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center focus:outline-none"
                 >
                     Si la cuenta aún no está confirmada, te enviamos un nuevo enlace. Revisa tu correo.
                 </p>
@@ -77,7 +77,7 @@ export default function ResendVerification() {
                         activar tu cuenta.
                     </p>
                     {serverError && (
-                        <p role="alert" className="mb-4 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
+                        <p role="alert" className="motion-safe:animate-fade-in mb-4 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
                             {serverError}
                         </p>
                     )}
@@ -109,7 +109,7 @@ export default function ResendVerification() {
                         <button
                             type="submit"
                             aria-disabled={loading || undefined}
-                            className="w-full rounded-md bg-parkea-600 text-white font-sans font-medium py-2.5 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                            className="press w-full rounded-md bg-parkea-600 text-white font-sans font-medium py-2.5 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                         >
                             {loading ? 'Enviando...' : 'Enviar nuevo enlace'}
                         </button>

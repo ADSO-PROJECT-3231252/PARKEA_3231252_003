@@ -233,6 +233,8 @@ describe('The page /terminos', () => {
         expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
             'Quién es el responsable de tus datos',
             'Qué datos recogemos y para qué',
+            'Quién ve tus datos',
+            'Si administras un parqueadero',
             'Tus derechos',
             'Cómo hacer una consulta o un reclamo',
             'Menores de edad',
@@ -266,6 +268,145 @@ describe('The page /terminos', () => {
             screen.getByText(/se guardan y se procesan fuera de Colombia: en Chile, en Brasil, en Estados Unidos y en los otros países donde Google/),
         ).toBeInTheDocument();
         expect(screen.getByText(/Esa copia solo la usamos para eso, y la borramos cuando respondemos tu solicitud/)).toBeInTheDocument();
+    });
+
+    // #488: the data of Sprint 5, who sees each one and for how long
+    test('version 2.0 lists the data of Sprint 5 and what it is for', () => {
+        // Act
+        render(<MemoryRouter><Terms /></MemoryRouter>);
+
+        // Assert
+        const kinds = screen.getByRole('heading', { name: 'Qué datos recogemos y para qué' }).nextElementSibling;
+        expect([...kinds.querySelectorAll('strong')].map((name) => name.textContent)).toEqual([
+            'Tu cuenta:',
+            'Tus vehículos:',
+            'Tus reservas y pagos:',
+            'Tus reseñas:',
+            'Tus PQRS:',
+            'Tu solicitud de parqueadero:',
+            'Tus invitaciones a administrar un parqueadero:',
+            'Los correos de PARKEA:',
+        ]);
+        expect(within(kinds).getByText(/Tu solicitud de parqueadero:/).closest('li')).toHaveTextContent(
+            'el horario y, si los pones, su teléfono, el NIT o RUT y una foto',
+        );
+        expect(within(kinds).getByText(/Tus vehículos:/).closest('li')).toHaveTextContent('el serial del marco de una bicicleta');
+        expect(within(kinds).getByText(/Los correos de PARKEA:/).closest('li')).toHaveTextContent(
+            'si tu solicitud de parqueadero fue aprobada o rechazada (con el motivo), para avisarte si te invitan a administrar un parqueadero y para enviarte la respuesta a tus PQRS',
+        );
+    });
+
+    test('version 2.0 says who sees the data, and what an administrator of a parking lot can do with them', () => {
+        // Act
+        render(<MemoryRouter><Terms /></MemoryRouter>);
+
+        // Assert
+        const who = screen.getByRole('heading', { name: 'Quién ve tus datos' }).nextElementSibling;
+        expect([...who.querySelectorAll('strong')].map((name) => name.textContent)).toEqual([
+            'El super administrador de PARKEA',
+            'El administrador de un parqueadero',
+            'Cualquier persona,',
+            'El equipo de desarrollo',
+        ]);
+        const zoneAdmin = within(who).getByText('El administrador de un parqueadero').closest('li');
+        expect(zoneAdmin).toHaveTextContent('tu nombre corto (tu primer nombre y la inicial de tu apellido, como «Laura M.»), tu teléfono y la placa');
+        expect(zoneAdmin).toHaveTextContent('No ve tu nombre completo, tu correo ni tu documento.');
+        expect(within(who).getByText('El super administrador de PARKEA').closest('li')).toHaveTextContent(
+            'los últimos pagos en su panel (con la reserva, el parqueadero y el nombre de quien reservó)',
+        );
+        expect(within(who).getByText('Cualquier persona,').closest('li')).toHaveTextContent('sus reseñas visibles con el nombre corto');
+        expect(screen.getByText(/Al aceptar estos términos te comprometes a no copiarlos/)).toHaveTextContent(
+            'no compartirlos y no usarlos para publicidad ni para nada más',
+        );
+        const published = screen.getByText(/El teléfono y la foto del parqueadero son públicos/);
+        expect(published).toHaveTextContent('el teléfono empieza con el de tu cuenta (o con el de la solicitud rechazada que reenvías)');
+        expect(published).toHaveTextContent('El super administrador también puede cambiar o quitar el teléfono, y quitar la foto.');
+    });
+
+    test('version 2.0 says how long each new kind of data stays, and what it adds', () => {
+        // Act
+        render(<MemoryRouter><Terms /></MemoryRouter>);
+
+        // Assert
+        const times = screen.getByText(/con estas diferencias:/).nextElementSibling;
+        expect(within(times).getAllByRole('listitem').map((item) => item.textContent.split(' ').slice(0, 4).join(' '))).toEqual([
+            'Cada versión de estos',
+            'La foto de una',
+            'El teléfono y la',
+            'Una reseña queda mientras',
+            'Una invitación a administrar',
+        ]);
+        expect(screen.getByText(/Si pides que borremos tus datos/)).toHaveTextContent(
+            'también tus solicitudes de parqueadero, tus reseñas, tus PQRS y tus invitaciones, salvo',
+        );
+        // #488: a PQRS needs the current terms accepted, so revoking without
+        // accepting them is done by email
+        expect(screen.getByText(/también puedes hacer tu consulta o tu reclamo con una PQRS/)).toHaveTextContent(
+            'la atendemos igual y con los mismos plazos. Si no quieres aceptarlos y quieres revocar tu autorización o que borremos tus datos, escríbenos a ' + CONTACT_EMAIL,
+        );
+        expect(screen.getByText(/no tiene dirección ni teléfono propios/)).toHaveTextContent(
+            'Puedes escribirnos al correo ' + CONTACT_EMAIL + ', donde el equipo de desarrollo del proyecto atiende las solicitudes, o enviarnos una PQRS desde tu cuenta si ya aceptaste estos términos.',
+        );
+        expect(screen.getByText(/Si pides que borremos tus datos/)).toHaveTextContent(
+            'y la prueba de las versiones de estos términos que aceptaste (artículo 17 de la Ley 1581)',
+        );
+        expect(within(screen.getByText('La versión 2.0 agrega:').nextElementSibling).getAllByRole('listitem')).toHaveLength(8);
+        expect(screen.getByText(/Tu nombre y tu teléfono los puedes cambiar/)).toHaveTextContent(
+            'Para todo lo demás, escríbenos o envíanos una PQRS, como explicamos abajo.',
+        );
+    });
+});
+
+describe('The terms 2.0 and the invitations to administer a parking lot (#565)', () => {
+    // #494: only invitations to registered accounts are saved, the inviter
+    // never learns whether the email has an account, the other administrators
+    // see a short name and never an email, and the super admin sees them all
+    test('say what is saved of an invitation and what for', () => {
+        // Act
+        render(<MemoryRouter><Terms /></MemoryRouter>);
+
+        // Assert
+        const kinds = screen.getByRole('heading', { name: 'Qué datos recogemos y para qué' }).nextElementSibling;
+        const invitations = within(kinds).getByText('Tus invitaciones a administrar un parqueadero:').closest('li');
+        expect(invitations).toHaveTextContent(
+            'el parqueadero, quién te invitó, las fechas, tu respuesta y, si te invitó su administrador, si el super administrador la aprobó o la rechazó.',
+        );
+        expect(invitations).toHaveTextContent(
+            'solo guardamos la invitación si el correo es de una cuenta de PARKEA, y a quien invita nunca le decimos si lo es.',
+        );
+    });
+
+    test('say who sees an invitation and the name of whoever sent or accepted it', () => {
+        // Act
+        render(<MemoryRouter><Terms /></MemoryRouter>);
+
+        // Assert
+        const who = screen.getByRole('heading', { name: 'Quién ve tus datos' }).nextElementSibling;
+        expect(within(who).getByText('El super administrador de PARKEA').closest('li')).toHaveTextContent(
+            'su foto, las invitaciones a administrar los parqueaderos, las PQRS',
+        );
+        expect(within(who).getByText('El administrador de un parqueadero').closest('li')).toHaveTextContent(
+            'Si aceptas una invitación a administrar su parqueadero, ve tu nombre corto y el día en que la aceptaste, pero no tu correo.',
+        );
+        expect(screen.getByText(/Si invitas a alguien a administrar tu parqueadero/)).toHaveTextContent(
+            'esa persona ve tu nombre corto en la invitación y en el correo que le llega. Los demás administradores de tu parqueadero ven tu nombre corto y desde qué día lo administras, pero no tu correo.',
+        );
+        expect(within(who).getByText('El super administrador de PARKEA').closest('li')).toHaveTextContent(
+            'el registro de los cambios que hacen los administradores y de las respuestas a las invitaciones.',
+        );
+    });
+
+    test('say how long an invitation stays, and list it among the changes', () => {
+        // Act
+        render(<MemoryRouter><Terms /></MemoryRouter>);
+
+        // Assert
+        expect(screen.getByText(/Una invitación a administrar un parqueadero queda/)).toHaveTextContent(
+            'queda mientras tu cuenta exista, también después de responderla o de que venza, como registro de quién administra cada parqueadero.',
+        );
+        expect(within(screen.getByText('La versión 2.0 agrega:').nextElementSibling).getAllByRole('listitem').at(-1)).toHaveTextContent(
+            'Las invitaciones a administrar un parqueadero y el correo que las avisa.',
+        );
     });
 });
 
@@ -361,6 +502,27 @@ describe('An account without the current terms sees them before anything else', 
         expect(screen.getByRole('heading', { level: 2, name: 'Tus derechos' })).toBeInTheDocument();
         expect(await screen.findByRole('checkbox', { name: ADULT_TEXT })).not.toBeChecked();
         expect(screen.queryByRole('link', { name: /Leer los términos/ })).toBeNull();
+    });
+
+    // #488: the version it accepted before comes with the profile
+    test.each([
+        ['an account that accepted another version is told the terms changed', '1.0', true],
+        ['an account that never accepted them is not told that', null, false],
+    ])('%s', async (_, termsVersion, told) => {
+        // Arrange
+        getProfile.mockResolvedValue({ data: { user: { documentType: 'CC', termsVersion } } });
+
+        // Act
+        renderAt('/vehicles', { ...USER, termsAccepted: false });
+
+        // Assert
+        await screen.findByRole('checkbox', { name: ADULT_TEXT });
+        const intro = screen.getByText(/Para usar PARKEA necesitamos que leas y aceptes/);
+        if (told) {
+            expect(intro).toHaveTextContent('Los actualizamos desde la última vez que los aceptaste: lo nuevo está al final, en «Cambios en estos términos».');
+        } else {
+            expect(intro).not.toHaveTextContent('Los actualizamos');
+        }
     });
 
     test('accepting sends the version and opens the page that was asked for', async () => {

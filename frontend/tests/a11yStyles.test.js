@@ -92,6 +92,58 @@ test('between 1024 and 1087 px, 150 % with more spacing still shows the menu of 
     expect(rule(`${both} [data-header-mobile-nav]`, narrowDesktop)).toEqual({ display: 'block' });
 });
 
+test('the super admin uses the mobile menu while Barlow loads between 1024 and 1087 px (#506)', () => {
+    // Arrange
+    const narrowDesktop = '(64rem <= width < 68rem)';
+    const admin = 'html:not(.header-font-ready) [data-admin-header]';
+
+    // Act
+    const media = css.nodes.filter((node) =>
+        node.type === 'atrule' && node.params === narrowDesktop,
+    );
+
+    // Assert
+    expect(media).toHaveLength(1);
+    expect(rule(`${admin} [data-header-nav]`, narrowDesktop)).toEqual({ display: 'none' });
+    expect(rule(`${admin} [data-header-menu-button]`, narrowDesktop)).toEqual({ display: 'flex' });
+    expect(rule(`${admin} [data-header-mobile-nav]`, narrowDesktop)).toEqual({ display: 'block' });
+});
+
+test('with a fallback font, 150 % and more spacing keep the menu of a phone of the super admin up to 1407 px (#506)', () => {
+    // Arrange
+    const wide = '(85rem <= width < 88rem)';
+    const admin = 'html.a11y-text-150.a11y-spacing:not(.header-font-ready) [data-admin-header]';
+
+    // Act
+    const media = css.nodes.filter((node) => node.type === 'atrule' && node.params === wide);
+
+    // Assert
+    expect(media).toHaveLength(1);
+    expect(rule(`${admin} [data-header-nav]`, wide)).toEqual({ display: 'none' });
+    expect(rule(`${admin} [data-header-menu-button]`, wide)).toEqual({ display: 'flex' });
+    expect(rule(`${admin} [data-header-mobile-nav]`, wide)).toEqual({ display: 'block' });
+});
+
+// HU-37 #493: the six links belong only to the super admin.
+test.each([
+    ['(48rem <= width < 64rem)', '[data-admin-header]', 6],
+    ['(64rem <= width < 85rem)', `${BIGGER} [data-admin-header]`, 3],
+])('the super admin uses the mobile menu at %s', (range, admin, expectedCount) => {
+    // Arrange
+    const media = css.nodes.filter((node) => node.type === 'atrule' && node.params === range);
+
+    // Act
+    const selectors = media.flatMap((block) => block.nodes.filter((node) => node.type === 'rule'));
+
+    // Assert
+    expect(media).toHaveLength(1);
+    expect(selectors).toHaveLength(expectedCount);
+    expect(rule(`${admin} [data-header-nav]`, range)).toEqual({ display: 'none' });
+    expect(rule(`${admin} [data-header-menu-button]`, range)).toEqual({ display: 'flex' });
+    expect(rule(`${admin} [data-header-mobile-nav]`, range)).toEqual({ display: 'block' });
+    expect(selectors.filter((node) => node.selector.startsWith(admin))).toHaveLength(3);
+});
+
 test('with a bigger text or more spacing, the rate of a vehicle type goes under its name below 32rem, and breaks inside if it does not fit (#465)', () => {
     // Arrange
     const narrow = '(width < 32rem)';
@@ -110,7 +162,7 @@ test('with a bigger text or more spacing, below 15rem each datum of a vehicle ty
     // column never grows with its content
     expect(rule(`${BIGGER} [data-type-spots]`, narrowest)).toEqual({ 'grid-template-columns': 'minmax(0, 1fr)' });
     expect(rule(`${BIGGER} [data-type-spots] > li > :not(:first-child)`, narrowest)).toEqual({ 'grid-column': 'auto', 'padding-left': '1.25rem', 'text-align': 'left' });
-    expect(containers).toEqual(['(width < 32rem)', narrowest]);
+    expect(containers).toEqual(['(width < 32rem)', narrowest, '(width < 40rem)']);
 });
 
 test('with a bigger text or more spacing, the data of a vehicle card take columns of 10em, and the description the whole row (#465)', () => {
@@ -129,6 +181,10 @@ test('with a bigger text or more spacing, the data of a vehicle are not split wi
 
 test('with a bigger text or more spacing, the data of a card of "Mis reservas" take columns of 10em (#465)', () => {
     expect(rule(`${BIGGER} [data-reservation-details]`)).toEqual({ 'grid-template-columns': 'repeat(auto-fit, minmax(min(100%, 10em), 1fr))' });
+});
+
+test('with a bigger text or more spacing, the rows of "Detalles de la reserva" use one column below 40rem (#551)', () => {
+    expect(rule(`${BIGGER} [data-reservation-rows]`, '(width < 40rem)')).toEqual({ 'grid-template-columns': 'minmax(0, 1fr)' });
 });
 
 test('below 1024 px the buttons of a vehicle card go one under the other before a word breaks (#465)', () => {
@@ -180,12 +236,42 @@ test('the animations stop as with the reduce motion of the system, and the cards
     expect(rule('html.a11y-no-motion .motion-safe\\:opacity-0')).toEqual({ opacity: '1' });
 });
 
+test('with a bigger text or more spacing, below 26rem the vehicle forms use less padding, hide the round icons of their fields and keep the list of brands inside the form (#496)', () => {
+    // Arrange
+    const narrow = '(width < 26rem)';
+
+    // Assert
+    expect(rule(`${BIGGER} [data-vehicle-form]`, narrow)).toEqual({ padding: '1.5rem' });
+    expect(rule(`${BIGGER} [data-vehicle-form] [data-field-row-icon]`, narrow)).toEqual({ display: 'none' });
+    expect(rule(`${BIGGER} [data-vehicle-form] [data-brand-list]`, narrow)).toEqual({
+        left: '-1rem',
+        right: '-1rem',
+    });
+});
+
 test('the stronger focus is a thick dark outline with a white edge', () => {
     expect(rule('html.a11y-focus :focus-visible')).toEqual({
         outline: '3px solid var(--color-neutral-900)',
         'outline-offset': '2px',
         'box-shadow': '0 0 0 5px #ffffff',
     });
+});
+
+test('larger text or more spacing gives the zone options and days room below 30rem (#532)', () => {
+    // Arrange
+    const narrow = '(width < 30rem)';
+
+    // Assert
+    expect(rule(`${BIGGER} [data-zone-options]`, narrow)).toEqual({ 'padding-inline': '0.5rem' });
+    expect(rule(`${BIGGER} [data-zone-day]`, narrow)).toEqual({ 'flex-wrap': 'wrap' });
+});
+
+test('larger text or more spacing lets both groups of zone edit actions wrap in landscape (#532)', () => {
+    // Arrange
+    const actions = ':is([data-zone-edit-actions], [data-zone-edit-actions] > div)';
+
+    // Assert
+    expect(rule(`${BIGGER} ${actions}`, '(40rem <= width < 64rem)')).toEqual({ 'flex-wrap': 'wrap' });
 });
 
 test('no rule of the panel is inside a cascade layer', () => {

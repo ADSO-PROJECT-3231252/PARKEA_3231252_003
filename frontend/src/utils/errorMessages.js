@@ -14,7 +14,11 @@ const errorMessages = {
     DOCUMENT_ALREADY_REGISTERED: 'Este número de documento ya está registrado',
     ROLE_NOT_CONFIGURED: 'Error de configuración del sistema. Contacta al administrador',
     INVALID_CREDENTIALS: 'Correo o contraseña incorrectos',
-    NOT_ADMIN_ACCOUNT: 'Esta cuenta no tiene privilegios de administrador',
+    // #482: each kind of session has its own login (#481). The texts of
+    // HU-32 AC-03, with their final period.
+    NOT_ADMIN_ACCOUNT: 'Esta cuenta es de usuario. Inicia sesión en el login de usuarios.',
+    USE_ADMIN_LOGIN: 'Esta cuenta es de administrador. Inicia sesión como administrador.',
+    WRONG_SESSION: 'Esta pantalla es de otro tipo de sesión. Inicia sesión en este login para verla',
     NO_TOKEN: 'Debes iniciar sesión para continuar',
     INVALID_TOKEN: 'Tu sesión expiró. Inicia sesión de nuevo',
     FORBIDDEN_ROLE: 'No tienes permiso para realizar esta acción',
@@ -36,6 +40,9 @@ const errorMessages = {
     MIN_ONE_ADMIN_REQUIRED: 'El sistema debe conservar al menos un administrador activo',
     // #348: an account with something open cannot change its role or be deactivated
     USER_HAS_OPEN_RESERVATIONS: 'Este usuario tiene reservas pendientes o activas, o un saldo por pagar. Espera a que se resuelvan para cambiar su rol o desactivarlo',
+    // #485 (HU-32): only when the list was old and the account became a zone
+    // administrator meanwhile; the screen reads the list again
+    ZONE_ADMIN_ONLY_TO_USER: 'Esta cuenta ahora es administrador de zona, así que solo puede pasar a Usuario. Ya actualizamos la lista con su rol actual.',
     INVALID_ROLE: 'Rol inválido',
     INVALID_RANGE: 'El rango de fechas no es válido',
 
@@ -53,7 +60,13 @@ const errorMessages = {
     // Zones
     ZONE_NOT_FOUND: 'Zona no encontrada',
     ZONE_NAME_TAKEN: 'Ya existe una zona con este nombre',
+    // HU-32 AC-07: only the super admin changes the name, the address and the
+    // location of a zone. The form of a zone administrator never sends them,
+    // so this only shows if a request sends them anyway.
+    ZONE_FIELD_LOCKED: 'Solo el administrador de PARKEA puede cambiar el nombre, la dirección y la ubicación de la zona',
     ZONE_INACTIVE: 'Esta zona ya no acepta reservas',
+    // HU-35: removing a photo that someone removed meanwhile
+    PHOTO_NOT_FOUND: 'Esta zona ya no tiene foto',
     MISSING_REQUIRED_FIELDS: 'Completa todos los campos obligatorios',
     NEGATIVE_VALUE: 'Los valores no pueden ser negativos',
     INVALID_CAPACITY: 'La capacidad debe ser un número entero entre 1 y 500',
@@ -64,6 +77,41 @@ const errorMessages = {
     // HU-31 AC-12: the zone does not take that type of vehicle (it may have
     // been turned off since the page opened); the screen names the type
     VEHICLE_TYPE_NOT_ACCEPTED: 'Esta zona no recibe este tipo de vehículo',
+
+    // Parking requests (HU-33)
+    ZONE_REQUEST_PENDING: 'Ya tienes una solicitud pendiente. Espera la respuesta antes de enviar otra',
+    // #485: the answers of approving or rejecting one, in "Solicitudes". The
+    // screen reads the list again by itself after the first two, so they do
+    // not ask to update it (#526)
+    ZONE_REQUEST_ALREADY_REVIEWED: 'Otro administrador ya respondió esta solicitud.',
+    ZONE_REQUEST_NOT_FOUND: 'Esta solicitud ya no existe.',
+    ZONE_REQUEST_ACCOUNT_DEACTIVATED: 'La cuenta que envió esta solicitud está desactivada. Actívala en "Gestión de usuarios" para aprobarla, o recházala.',
+    ZONE_REQUEST_ACCOUNT_IS_ADMIN: 'La cuenta que envió esta solicitud ahora es administrador de PARKEA y no puede administrar una zona. Solo se puede rechazar.',
+
+    // Invitations to administer a zone (HU-38, #494). The screens read their
+    // list again after the answers that mean it changed, so these do not ask
+    // to update it
+    ZONE_INVITATION_SELF: 'No puedes invitarte a ti mismo.',
+    ZONE_INVITATION_NOT_FOUND: 'Esta invitación ya no está disponible.',
+    ZONE_INVITATION_EXPIRED: 'Esta invitación ya venció. Pídele a quien te invitó que te invite de nuevo.',
+    ZONE_INVITATION_ALREADY_ANSWERED: 'Esta invitación ya fue respondida.',
+    ZONE_INVITATION_ALREADY_REVIEWED: 'Otro administrador ya respondió esta solicitud.',
+    ZONE_INVITATION_ACCOUNT_DEACTIVATED: 'La cuenta de esta persona está desactivada. Actívala en "Gestión de usuarios" para aprobarla, o recházala.',
+    ZONE_INVITATION_ACCOUNT_IS_ADMIN: 'Esta persona ahora es administrador de PARKEA y no puede administrar una zona. Solo se puede rechazar.',
+    ZONE_ADMIN_NOT_FOUND: 'Esta persona ya no administra esta zona.',
+
+    // Reviews (HU-36, #491). The screens read the list again after each one,
+    // so they do not ask to update it
+    RESERVATION_NOT_FINISHED: 'Solo puedes calificar una reserva finalizada.',
+    REVIEW_ALREADY_EXISTS: 'Esta reserva ya tiene una reseña.',
+    REVIEW_OWN_ZONE: 'No puedes calificar una zona que administras.',
+    REVIEW_ALREADY_ANSWERED: 'Esta reseña ya tiene una respuesta.',
+    REVIEW_ALREADY_HIDDEN: 'Esta reseña ya estaba oculta.',
+    REVIEW_NOT_FOUND: 'Esta reseña ya no está disponible.',
+
+    // PQRS (#493)
+    PQRS_NOT_FOUND: 'Esta PQRS ya no está disponible.',
+    PQRS_ALREADY_ANSWERED: 'Otro administrador ya respondió esta PQRS.',
 
     // Reservations
     INVALID_DATE: 'La fecha u hora no es válida',

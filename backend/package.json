@@ -1,6 +1,6 @@
 {
   "name": "parkea-backend",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "description": "PARKEA (SIGMUI) - API REST for urban parking management",
   "main": "src/server.js",
   "scripts": {

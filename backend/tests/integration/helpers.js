@@ -88,6 +88,51 @@ async function createZone(totalSlots, { vehicleTypes = [{ vehicleType: 'car', to
     return Zona.findByPk(res.body.zone.id);
 }
 
+// #502, #546: holds every call to Model.create until `count` of them are
+// waiting (or 5 seconds passed), so every request has done the rest of its
+// transaction before any of them saves its row: the order that ended in a
+// deadlock when the old links of an account were expired by user_id.
+// waiting() says how many were held when they were let go.
+function holdCreatesUntil(Model, count) {
+    const create = Model.create.bind(Model);
+    let held = 0;
+    let heldWhenReleased = 0;
+    let release;
+    const released = new Promise((resolve) => { release = resolve; });
+    const letGo = () => {
+        heldWhenReleased = held;
+        release();
+    };
+    const timer = setTimeout(letGo, 5000);
+    jest.spyOn(Model, 'create').mockImplementation(async (...args) => {
+        held += 1;
+        if (held === count) {
+            clearTimeout(timer);
+            letGo();
+        }
+        await released;
+        return create(...args);
+    });
+    return { waiting: () => heldWhenReleased };
+}
+
+// #502, #546: `count` accounts whose ids come one after the other in a
+// user_id index, each with the id of its old link. The old link of every
+// other account sorts before any new link of that account and the rest sort
+// after, so every new link goes into the gap between two neighbors. With an
+// update by user_id, two neighbors each locked the gap where the other one
+// then inserted its link, and one of them ended in a deadlock in every run.
+function neighborIds(count) {
+    const prefix = unique();
+    const number = (i, length) => String(i).padStart(length, '0');
+    return Array.from({ length: count }, (_, i) => ({
+        userId: `${prefix}-0000-4000-8000-${number(i, 12)}`,
+        linkId: i % 2 === 0
+            ? `00000000-0000-4000-8000-${prefix}${number(i, 4)}`
+            : `ffffffff-ffff-4fff-bfff-${prefix}${number(i, 4)}`,
+    }));
+}
+
 // POST /api/reservations for the car of `cuenta`
 function reserve(cuenta, zona, startTime, endTime, extra = {}) {
     return request(app)
@@ -96,4 +141,4 @@ function reserve(cuenta, zona, startTime, endTime, extra = {}) {
         .send({ zoneId: zona.id, vehicleId: cuenta.vehiculo.id, startTime, endTime, ...extra });
 }
 
-module.exports = { app, inMinutes, unique, createUser, adminToken, createZone, reserve, MINUTE_MS };
+module.exports = { app, inMinutes, unique, createUser, adminToken, createZone, reserve, holdCreatesUntil, neighborIds, MINUTE_MS };

@@ -20,3 +20,9 @@ export const createZone = (zone) => api.post('/zones', zone);
 
 // HU-21: edit a zone (admin)
 export const updateZone = (id, zone) => api.put(`/zones/${id}`, zone);
+
+// HU-35 (#489): the photo of a zone. Its administrator uploads it (the photo
+// and its small version in base64, made by utils/photoResize.js) and removes
+// it; the super admin removes it too. Both answer the new photoVersion.
+export const uploadZonePhoto = (id, { photo, thumbnail }) => api.put(`/zones/${id}/photo`, { photo, thumbnail });
+export const removeZonePhoto = (id) => api.delete(`/zones/${id}/photo`);

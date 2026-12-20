@@ -7,6 +7,8 @@ import { useAuth } from '../hooks/useAuth';
 import { Eye, EyeOff, Shield } from 'lucide-react';
 import { translateError } from '../utils/errorMessages';
 import { takeExpiredSessionReturn } from '../utils/expiredSessionReturn';
+import { canOpen, homeOf, sessionView } from '../utils/sessionKind';
+import { sessionEndedMessage } from '../utils/sessionEndedMessage';
 import ResendEmailButton from '../components/ResendEmailButton';
 
 // Confirmation messages handed over by other screens through router state.
@@ -15,9 +17,13 @@ const FLASH_MESSAGES = {
 };
 
 export default function Login() {
-    const [form, setForm] = useState({ email: '', password: '' });
+    const location = useLocation();
+    // #482: the email of the account that comes from the other login
+    const [form, setForm] = useState(() => ({ email: location.state?.email ?? '', password: '' }));
     const [errors, setErrors] = useState({});
     const [serverError, setServerError] = useState('');
+    // #482: USE_ADMIN_LOGIN shows a link to the login of administrators
+    const [serverErrorCode, setServerErrorCode] = useState('');
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
 
@@ -27,17 +33,17 @@ export default function Login() {
 
     const { loginUser } = useAuth();
     const navigate = useNavigate();
-    const location = useLocation();
     const [flash, setFlash] = useState(() => {
         if (location.state?.passwordReset) return FLASH_MESSAGES.passwordReset;
         return '';
     });
     const [searchParams] = useSearchParams();
-    const sessionExpired = searchParams.get('expired') === '1';
-    // HU-23 AC-11: set by api.js when the account was deactivated mid-session.
-    const accountDeactivated = searchParams.get('deactivated') === '1';
-    // DEF-010: set by api.js when the user lost their role mid-session.
-    const roleChanged = searchParams.get('roleChanged') === '1';
+    // Why api.js ended the session (expired, deactivated, roleChanged or
+    // wrongSession), for the message above the form
+    const sessionEnded = sessionEndedMessage(searchParams);
+    // #307: an expired session, and #482 a screen that needs this login,
+    // return to the screen where it was
+    const sessionExpired = searchParams.get('expired') === '1' || searchParams.get('wrongSession') === '1';
 
     useEffect(() => {
         if (!flash) return;
@@ -82,23 +88,24 @@ export default function Login() {
             const { data } = await login(form);
             // #307: the screen where the session of this same account expired
             const savedReturn = takeExpiredSessionReturn(data.user.id);
-            // An admin returning from a regular-user route would land on a screen that
-            // isn't theirs, so admins always go to their dashboard unless they were
-            // actually headed somewhere under /admin.
+            // #482: the screen it was sent away from, or the one where its session
+            // expired, only if this session opens it. Any other one would send it
+            // away again, so it starts on its home.
             const from = location.state?.from || (sessionExpired ? savedReturn : null);
-            const isAdmin = data.user.role === 'admin';
+            const destination = canOpen(sessionView(data.user), from) ? from : homeOf(data.user);
             // #307: GuestRoute sends a signed-in account away from /login. navigate()
             // runs as a low-priority transition, so with loginUser() done apart React
             // would first render /login with the user, and GuestRoute would send it to
             // the home before the navigate to `from` takes effect. In the same
             // transition both apply in one render, as in handleLogout of Header.jsx.
             startTransition(() => {
-                navigate(isAdmin && !from?.startsWith('/admin') ? '/admin/dashboard' : from || '/');
+                navigate(destination);
                 loginUser(data.token, data.user);
             });
         } catch (err) {
             const code = err.response?.data?.code;
             setServerError(translateError(code));
+            setServerErrorCode(code ?? '');
             if (code === 'EMAIL_NOT_VERIFIED') setUnverifiedEmail(form.email.trim());
         } finally {
             setLoading(false);
@@ -110,7 +117,7 @@ export default function Login() {
     return (
         <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 pt-10 pb-20">
             <title>Iniciar sesión | PARKEA</title>
-            <div className="w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200 p-8">
+            <div className="motion-safe:animate-fade-up w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200 p-8">
 
                 {/* Logo */}
                 <div className="flex flex-col items-center mb-6">
@@ -131,22 +138,28 @@ export default function Login() {
                     </div>
 
                     {flash && !serverError && (
-                        <p role="status" className="text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center">
+                        <p role="status" className="motion-safe:animate-fade-in text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center">
                             {flash}
                         </p>
                     )}
-                    {(sessionExpired || accountDeactivated || roleChanged) && !serverError && (
-                        <p role="alert" className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
-                            {roleChanged
-                                ? 'Tus permisos cambiaron. Inicia sesión de nuevo.'
-                                : accountDeactivated
-                                    ? translateError('ACCOUNT_DEACTIVATED')
-                                    : 'Tu sesión expiró. Inicia sesión de nuevo.'}
+                    {sessionEnded && !serverError && (
+                        <p role="alert" className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
+                            {sessionEnded}
                         </p>
                     )}
                     {serverError && (
-                        <p role="alert" className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
+                        <p role="alert" className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center">
                             {serverError}
+                            {/* #482: the account signs in on the login of administrators */}
+                            {serverErrorCode === 'USE_ADMIN_LOGIN' && (
+                                <Link
+                                    to="/admin/login"
+                                    state={{ sessionExpired, from: location.state?.from, email: form.email.trim() }}
+                                    className="mt-1 block font-medium underline hover:no-underline"
+                                >
+                                    Ir al login de administradores
+                                </Link>
+                            )}
                         </p>
                     )}
                     {unverifiedEmail && <ResendEmailButton email={unverifiedEmail} />}
@@ -218,7 +231,7 @@ export default function Login() {
                     <button
                         type="submit"
                         aria-disabled={loading || undefined}
-                        className="w-full rounded-md bg-parkea-600 text-white font-sans font-medium py-2.5 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                        className="press w-full rounded-md bg-parkea-600 text-white font-sans font-medium py-2.5 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-parkea-600 transition aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                     >
                         {loading ? 'Ingresando...' : 'Iniciar sesión'}
                     </button>

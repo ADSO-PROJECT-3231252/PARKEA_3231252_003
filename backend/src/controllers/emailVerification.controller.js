@@ -2,17 +2,18 @@ const { Op } = require('sequelize');
 const { Usuario, EmailVerificationToken, sequelize } = require('../models');
 const { enviarCorreoVerificacion } = require('../utils/mailer');
 const { hashToken, createSecureToken } = require('../utils/secureToken');
+const { expireUnusedLinks } = require('../utils/expireLinks');
 const ErrorCodes = require('../constants/errorCodes');
 
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours (AC-01)
 
 // Creates a new verification link for the account. The links it had before
 // stop working, so only the newest one can be used (AC-05).
-async function crearEnlaceVerificacion(userId, transaction) {
-    await EmailVerificationToken.update(
-        { usedAt: new Date() },
-        { where: { userId, usedAt: null }, transaction }
-    );
+// #502: the old links are expired by their id, after the caller locked the
+// account, so that no gap is locked (utils/expireLinks.js). A new account has
+// no links yet, so isNew skips the query.
+async function crearEnlaceVerificacion(userId, transaction, { isNew = false } = {}) {
+    if (!isNew) await expireUnusedLinks(EmailVerificationToken, userId, transaction);
 
     const { token, tokenHash } = createSecureToken();
     await EmailVerificationToken.create({

@@ -497,7 +497,7 @@ describe('Saving a new reservation (HU-14)', () => {
 
         // Assert: with the type of its spot (HU-31)
         expect(res.status).toBe(201);
-        expect(readAgain).toHaveBeenCalledWith(RESERVATION_ID, { include: [{ model: Zona, as: 'zone' }, { model: Vehiculo, as: 'vehicle' }] });
+        expect(readAgain).toHaveBeenCalledWith(RESERVATION_ID, { include: [{ model: Zona, as: 'zone', attributes: { exclude: ['created_at', 'updated_at'] } }, { model: Vehiculo, as: 'vehicle' }] });
         expect(res.body.reservation).toEqual({ ...withDetails, spotVehicleType: 'car' });
     });
 

@@ -56,7 +56,7 @@ test('refreshes the list when the vehicle selected as default no longer exists',
     renderVehicleList();
 
     const button = await screen.findByRole('button', {
-        name: /marcar .*ABC123 como vehículo predeterminado/i,
+        name: /^Marcar como predeterminado: .*ABC123/i,
     });
     await user.click(button);
 
@@ -160,11 +160,11 @@ test('the message gets the focus again when a second vehicle selected as default
     setDefaultVehicle.mockRejectedValue(notFoundError);
     renderVehicleList();
 
-    await user.click(await screen.findByRole('button', { name: /marcar .*ABC123 como vehículo predeterminado/i }));
+    await user.click(await screen.findByRole('button', { name: /^Marcar como predeterminado: .*ABC123/i }));
     expect(await screen.findByText('Vehículo no encontrado')).toHaveFocus();
     await waitFor(() => expect(screen.queryByText(vehicle.plate)).not.toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: /marcar .*XYZ789 como vehículo predeterminado/i }));
+    await user.click(screen.getByRole('button', { name: /^Marcar como predeterminado: .*XYZ789/i }));
 
     expect(setDefaultVehicle).toHaveBeenLastCalledWith(otherVehicle.id);
     await waitFor(() => expect(screen.queryByText(otherVehicle.plate)).not.toBeInTheDocument());

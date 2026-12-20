@@ -15,9 +15,16 @@ import {
     Menu,
     X,
     Home,
+    SquareParking,
+    ClipboardList,
+    MessageSquare,
+    Inbox,
+    MailPlus,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { getInitials } from '../utils/format';
+import { homeOf, MY_PARKING_PATH, sessionOf, sessionView } from '../utils/sessionKind';
+import { useRoleRefresh } from '../hooks/useRoleRefresh';
 import logo from '../assets/logo.webp';
 import logoMark from '../assets/logo-mark.webp';
 
@@ -33,22 +40,43 @@ const NAV_ITEMS_ADMIN = [
     { to: '/admin/panel', label: 'Panel', icon: LayoutDashboard },
     { to: '/admin/zones', label: 'Zonas', icon: MapPin },
     { to: '/admin/users', label: 'Usuarios', icon: Users },
+    // #485 (HU-33): the requests to register a parking lot
+    { to: '/admin/parking-requests', label: 'Solicitudes', icon: Inbox },
+    { to: '/admin/pqrs', label: 'PQRS', icon: MessageSquare },
 ];
+
+// #482: a zone administrator in an administrator session only sees its parking
+const NAV_ITEMS_ZONE_ADMIN = [
+    { to: MY_PARKING_PATH, label: 'Mi parqueadero', icon: SquareParking },
+];
+
+const NAV_ITEMS = {
+    user: NAV_ITEMS_USER,
+    admin: NAV_ITEMS_ADMIN,
+    zoneAdmin: NAV_ITEMS_ZONE_ADMIN,
+};
 
 const FOCUS_RING =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600 focus-visible:ring-offset-2';
 
 export default function Header() {
-    const { user, logoutUser } = useAuth();
+    const { user, loading, logoutUser } = useAuth();
     const navigate = useNavigate();
     const [menuOpen, setMenuOpen] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const menuRef = useRef(null);
     const menuButtonRef = useRef(null);
 
-    const isAdmin = user?.role === 'admin';
-    const homeLink = isAdmin ? '/admin/dashboard' : '/';
-    const navItems = isAdmin ? NAV_ITEMS_ADMIN : NAV_ITEMS_USER;
+    // #482: what the header shows depends on the role and the kind of session
+    const view = sessionView(user);
+    const isAdminSession = sessionOf(user) === 'admin';
+    const homeLink = homeOf(user);
+    const navItems = NAV_ITEMS[view] ?? NAV_ITEMS_USER;
+    // #482: a zone administrator in a user session reaches its parking through
+    // the login of administrators. The role is read again when the tab comes
+    // back to the front, so the link shows after a request is approved.
+    const showsMyParkingLink = view === 'user' && user?.role === 'zone_admin';
+    useRoleRefresh();
 
     useEffect(() => {
         if (!menuOpen) return;
@@ -108,7 +136,9 @@ export default function Header() {
         }`;
 
     return (
-        <header className="sticky top-0 z-50 border-b border-neutral-200 bg-white">
+        // #493: the menu of the super admin has six items, and only it needs
+        // the rules of data-admin-header in index.css
+        <header className="sticky top-0 z-50 border-b border-neutral-200 bg-white" data-admin-header={view === 'admin' || undefined}>
             {/* #431: at least 64 px, and taller when a bigger text needs two lines */}
             <div className="mx-auto flex min-h-16 w-[92%] max-w-[1800px] items-center gap-3 px-4 sm:gap-4 sm:px-6">
                 <NavLink
@@ -116,26 +146,35 @@ export default function Header() {
                     className={`flex shrink-0 items-center rounded-md ${FOCUS_RING}`}
                     aria-label="Ir al inicio"
                 >
-                    {user && !isAdmin ? (
+                    {/* #507: no logo until the saved session is read, so the first render
+                        does not ask for the logo of a visitor that a user session hides */}
+                    {loading ? null : user && !isAdminSession ? (
                         <img src={logo} alt="PARKEA" className="h-10 w-auto sm:h-15" />
                     ) : (
-                        <>
-                            {/* HU-02 and HU-04 AC-08: below 400px the full logo leaves no room
-                                for the visitor actions or the administrator badge, so only
-                                the mark is shown there. */}
-                            <img src={logoMark} alt="PARKEA" className="h-10 w-10 min-[400px]:hidden" />
-                            <img src={logo} alt="PARKEA" className="hidden h-10 w-auto min-[400px]:block sm:h-15" />
-                        </>
+                        // HU-02 and HU-04 AC-08: below 400px the full logo leaves no room
+                        // for the visitor actions or the administrator badge, so only
+                        // the mark is shown there. #507: one <picture>, so the browser
+                        // downloads only the logo it shows (hiding an <img> with CSS
+                        // does not stop its download), as DecorativeImage does (#337).
+                        // The picture has display: contents and the source is hidden,
+                        // so the img keeps its place in the flex link.
+                        <picture className="contents">
+                            <source media="(min-width: 400px)" srcSet={logo} className="hidden" />
+                            <img src={logoMark} alt="PARKEA" className="h-10 w-10 min-[400px]:w-auto sm:h-15" />
+                        </picture>
                     )}
                 </NavLink>
 
                 <div className="hidden h-8 w-px bg-neutral-200 sm:block" aria-hidden="true" />
 
                 {/* #431: the data-header-* attributes let index.css show the menu of a
-                    phone up to 1023 px when the text is bigger (see index.css) */}
+                    phone on tablets. The six super admin links also use it below 1360 px with larger text or more spacing */}
                 {user && (
                     <nav
-                        className="hidden min-h-16 flex-1 items-center gap-4 self-stretch md:flex lg:gap-6"
+                        className={`hidden min-h-16 flex-1 items-center self-stretch md:flex lg:gap-6 ${
+                            // #493: only the six links of the super admin use the smaller gap
+                            view === 'admin' ? 'gap-3' : 'gap-4'
+                        }`}
                         aria-label="Navegación principal"
                         data-header-nav
                     >
@@ -162,7 +201,7 @@ export default function Header() {
                             </NavLink>
                             <NavLink
                                 to="/register"
-                                className={`flex items-center gap-1.5 whitespace-nowrap rounded-md bg-parkea-600 px-2.5 py-1.5 text-label text-white sm:px-3 transition-colors hover:bg-parkea-700 ${FOCUS_RING}`}
+                                className={`press flex items-center gap-1.5 whitespace-nowrap rounded-md bg-parkea-600 px-2.5 py-1.5 text-label text-white sm:px-3 transition-colors hover:bg-parkea-700 ${FOCUS_RING}`}
                             >
                                 <UserPlus className="hidden h-4 w-4 sm:block" aria-hidden="true" />
                                 Crear cuenta
@@ -174,9 +213,20 @@ export default function Header() {
                         <>
                             {/* HU-04 AC-03: the badge stays visible on every screen size,
                                 smaller on phones so it fits next to the user menu. */}
-                            {isAdmin && (
+                            {view === 'admin' && (
                                 <span className="inline-block whitespace-nowrap rounded-full border border-parkea-600 bg-parkea-50 px-2 py-0.5 text-caption text-parkea-600 sm:px-3 sm:py-1 sm:text-label">
                                     Administrador
+                                </span>
+                            )}
+                            {/* #482: on a phone the short name leaves room for the menus */}
+                            {view === 'zoneAdmin' && (
+                                <span className="inline-block whitespace-nowrap rounded-full border border-parkea-600 bg-parkea-50 px-2 py-0.5 text-caption text-parkea-600 sm:px-3 sm:py-1 sm:text-label">
+                                    <span className="sm:hidden">
+                                        Administrador
+                                        {/* A screen reader hears the whole name */}
+                                        <span className="sr-only"> de zona</span>
+                                    </span>
+                                    <span className="hidden sm:inline">Administrador de zona</span>
                                 </span>
                             )}
 
@@ -205,7 +255,7 @@ export default function Header() {
                                 {menuOpen && (
                                     <div
                                         ref={menuRef}
-                                        className="absolute right-0 top-full mt-2 w-48 rounded-lg border border-neutral-200 bg-white py-1 shadow-lg"
+                                        className="motion-safe:animate-fade-in absolute right-0 top-full mt-2 w-56 rounded-lg border border-neutral-200 bg-white py-1 shadow-lg"
                                     >
                                         <NavLink
                                             to="/profile"
@@ -216,7 +266,7 @@ export default function Header() {
                                             Mi perfil
                                         </NavLink>
 
-                                        {!isAdmin && (
+                                        {view === 'user' && (
                                             <NavLink
                                                 to="/vehicles"
                                                 onClick={() => setMenuOpen(false)}
@@ -224,6 +274,51 @@ export default function Header() {
                                             >
                                                 <Car className="h-4 w-4" aria-hidden="true" />
                                                 Mis vehículos
+                                            </NavLink>
+                                        )}
+
+                                        {/* HU-33: a user session asks to register a parking lot */}
+                                        {view === 'user' && (
+                                            <NavLink
+                                                to="/parking-request"
+                                                onClick={() => setMenuOpen(false)}
+                                                className={`flex items-center gap-2 px-4 py-2 text-label text-neutral-900 hover:bg-neutral-50 ${FOCUS_RING}`}
+                                            >
+                                                <ClipboardList className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                                Registrar mi parqueadero
+                                            </NavLink>
+                                        )}
+                                        {/* HU-38 (#494): the invitations to administer a zone */}
+                                        {view === 'user' && (
+                                            <NavLink
+                                                to="/zone-invitations"
+                                                onClick={() => setMenuOpen(false)}
+                                                className={`flex items-center gap-2 px-4 py-2 text-label text-neutral-900 hover:bg-neutral-50 ${FOCUS_RING}`}
+                                            >
+                                                <MailPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                                Mis invitaciones
+                                            </NavLink>
+                                        )}
+                                        {view === 'user' && (
+                                            <NavLink
+                                                to="/pqrs"
+                                                onClick={() => setMenuOpen(false)}
+                                                className={`flex items-center gap-2 px-4 py-2 text-label text-neutral-900 hover:bg-neutral-50 ${FOCUS_RING}`}
+                                            >
+                                                <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                                PQRS
+                                            </NavLink>
+                                        )}
+
+                                        {showsMyParkingLink && (
+                                            <NavLink
+                                                to="/admin/login"
+                                                state={{ email: user.email }}
+                                                onClick={() => setMenuOpen(false)}
+                                                className={`flex items-center gap-2 px-4 py-2 text-label text-neutral-900 hover:bg-neutral-50 ${FOCUS_RING}`}
+                                            >
+                                                <SquareParking className="h-4 w-4" aria-hidden="true" />
+                                                Mi parqueadero
                                             </NavLink>
                                         )}
 
@@ -262,7 +357,7 @@ export default function Header() {
 
             {user && mobileOpen && (
                 <nav
-                    className="border-t border-neutral-200 bg-white px-4 py-3 md:hidden"
+                    className="motion-safe:animate-fade-in border-t border-neutral-200 bg-white px-4 py-3 md:hidden"
                     aria-label="Navegación principal (móvil)"
                     data-header-mobile-nav
                 >

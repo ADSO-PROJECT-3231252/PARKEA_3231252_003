@@ -84,7 +84,7 @@ export default function ResetPassword() {
             <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 pt-10 pb-20">
                 <title>Enlace no válido | PARKEA</title>
                 <div
-                    className="w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200
+                    className="motion-safe:animate-fade-up w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200
 p-8 text-center"
                 >
                     <h1 className="sr-only">Enlace no válido</h1>
@@ -92,7 +92,7 @@ p-8 text-center"
                         ref={invalidRef}
                         tabIndex={-1}
                         role="alert"
-                        className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 mb-4 focus:outline-none"
+                        className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2 mb-4 focus:outline-none"
                     >
                         {translateError('RESET_TOKEN_INVALID')}
                     </p>
@@ -109,7 +109,7 @@ p-8 text-center"
     return (
         <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 pt-10 pb-20">
             <title>Crear nueva contraseña | PARKEA</title>
-            <div className="w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200 p-8">
+            <div className="motion-safe:animate-fade-up w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200 p-8">
                 <div className="flex flex-col items-center mb-6">
                     <img src={logo} alt="PARKEA" className="h-15 w-auto object-contain" />
                     <p className="font-sans text-caption text-parkea-600 mt-1">
@@ -134,7 +134,7 @@ p-8 text-center"
                 {serverError && (
                     <p
                         role="alert"
-                        className="mb-4 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
+                        className="motion-safe:animate-fade-in mb-4 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
                     >
                         {serverError}
                     </p>
@@ -241,7 +241,7 @@ hover:text-neutral-700"
                     <button
                         type="submit"
                         aria-disabled={loading || undefined}
-                        className="w-full rounded-md bg-parkea-600 text-white font-sans font-medium py-2.5
+                        className="press w-full rounded-md bg-parkea-600 text-white font-sans font-medium py-2.5
 hover:bg-parkea-700 focus:outline-none focus:ring-2 focus:ring-offset-2
 focus:ring-parkea-600 transition aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                     >

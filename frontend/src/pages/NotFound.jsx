@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Home } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { homeOf } from '../utils/sessionKind';
 import notFoundImage from '../assets/not-found.webp';
 
 const FOCUS_RING =
@@ -25,7 +26,8 @@ const TEXT_HALO = { textShadow: '0 0 10px var(--color-illustration), 0 0 4px var
 // picture fills the screen and the page grows below it when the text needs room.
 export default function NotFound() {
     const { user } = useAuth();
-    const homeLink = user?.role === 'admin' ? '/admin/dashboard' : '/';
+    // #482: the start of the role and the kind of session
+    const homeLink = homeOf(user);
 
     // #431: pb-20 leaves room at the end of the page for the button of the
     // accessibility panel, which has no footer to sit over here
@@ -40,7 +42,7 @@ export default function NotFound() {
                 alt="Un carro verde detrás de un enorme 404 en un parqueadero"
                 className="absolute inset-x-0 top-0 h-full w-full object-contain object-top landscape:h-screen landscape:object-cover"
             />
-            <div className="relative z-10 flex flex-col items-center gap-2 landscape:absolute landscape:inset-x-0 landscape:top-(--text-top)">
+            <div className="motion-safe:animate-fade-up relative z-10 flex flex-col items-center gap-2 landscape:absolute landscape:inset-x-0 landscape:top-(--text-top)">
                 <h1 className="font-display text-display text-parkea-700" style={TEXT_HALO}>
                     ¡Oops! Página no encontrada
                 </h1>
@@ -49,7 +51,7 @@ export default function NotFound() {
                 </p>
                 <Link
                     to={homeLink}
-                    className={`mt-3 flex items-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label text-white transition-colors hover:bg-parkea-700 ${FOCUS_RING}`}
+                    className={`press mt-3 flex items-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label text-white transition-colors hover:bg-parkea-700 ${FOCUS_RING}`}
                 >
                     <Home className="h-4 w-4" aria-hidden="true" />
                     Volver al inicio

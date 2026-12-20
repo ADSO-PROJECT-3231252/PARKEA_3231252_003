@@ -3,7 +3,7 @@ const request = require('supertest');
 
 // The database is replaced by spies on the models (tests/setup.js: the tests
 // never reach MySQL)
-const { Usuario, Zona, ZoneSchedule, Reserva, ParkingSpot } = require('../src/models');
+const { Usuario, Zona, ZoneSchedule, Reserva, ParkingSpot, ZoneReview } = require('../src/models');
 const app = require('../src/app');
 const { TERMS_VERSION } = require('../src/constants/terms');
 
@@ -123,4 +123,82 @@ describe('The type of the spot in the list of the reservations (HU-31)', () => {
         ]);
         expect(spotInclude(findAll.mock.calls[0][0])).toEqual({ model: ParkingSpot, as: 'parkingSpot', attributes: ['vehicleType'] });
     });
+});
+
+describe('Review availability in reservation details and history (HU-36, #490)', () => {
+    test.each([
+        ['without a review', null, false],
+        ['with a visible review', { id: 'review-1', isHidden: false }, true],
+        ['with a hidden review', { id: 'review-2', isHidden: true }, true],
+    ])(
+        'returns the correct hasReview value in the detail %s',
+        async (description, review, expected) => {
+            // Arrange
+            const findOne = jest.spyOn(Reserva, 'findOne').mockResolvedValue(
+                reservation({
+                    status: 'Finished',
+                    review,
+                }),
+            );
+
+            // Act
+            const res = await getDetail();
+
+            // Assert
+            expect(res.status).toBe(200);
+            expect(res.body.reservation.hasReview).toBe(expected);
+            expect(res.body.reservation).not.toHaveProperty('review');
+
+            const include = findOne.mock.calls[0][0].include.find(
+                (item) => item.as === 'review',
+            );
+
+            expect(include).toEqual({
+                model: ZoneReview,
+                as: 'review',
+                attributes: ['id'],
+                required: false,
+            });
+        },
+    );
+
+    test.each([
+        ['without a review', null, false],
+        ['with a visible review', { id: 'review-1', isHidden: false }, true],
+        ['with a hidden review', { id: 'review-2', isHidden: true }, true],
+    ])(
+        'returns the correct hasReview value in the history %s',
+        async (description, review, expected) => {
+            // Arrange
+            const findAll = jest.spyOn(Reserva, 'findAndCountAll').mockResolvedValue({
+                count: 1,
+                rows: [
+                    reservation({
+                        status: 'Finished',
+                        review,
+                    }),
+                ],
+            });
+
+            // Act
+            const res = await getList();
+
+            // Assert
+            expect(res.status).toBe(200);
+            expect(res.body.reservations).toHaveLength(1);
+            expect(res.body.reservations[0].hasReview).toBe(expected);
+            expect(res.body.reservations[0]).not.toHaveProperty('review');
+
+            const include = findAll.mock.calls[0][0].include.find(
+                (item) => item.as === 'review',
+            );
+
+            expect(include).toEqual({
+                model: ZoneReview,
+                as: 'review',
+                attributes: ['id'],
+                required: false,
+            });
+        },
+    );
 });

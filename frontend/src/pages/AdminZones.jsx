@@ -11,6 +11,7 @@ import {
     ChevronLeft,
     ChevronRight,
     RefreshCw,
+    Users,
 } from 'lucide-react';
 import { getAllZones, toggleZone } from '../services/zoneService';
 import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
@@ -20,6 +21,7 @@ import { getZoneAvailability, getZoneToggleDialog, getZoneToggleSuccess } from '
 import { getPageWindow } from '../utils/adminUsersHelpers';
 import { vehicleTypeLabel } from '../utils/vehicleTypes';
 import ConfirmDialog from '../components/ConfirmDialog';
+import ZoneAdminsDialog from '../components/ZoneAdminsDialog';
 import ZoneStatusBadge from '../components/ZoneStatusBadge';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
 
@@ -92,9 +94,21 @@ function ZoneTypes({ zone, inTable = false }) {
 }
 
 // AC-05: edit opens the edit form (HU-21). AC-06: activate or deactivate.
-function ZoneActions({ zone, onToggle }) {
+// #503: `checking` while the reservations of the zone are read again, before
+// its dialog opens
+function ZoneActions({ zone, onToggle, onAdmins, checking = false }) {
     return (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+            {/* HU-38 (#494): who administers it, invite and remove */}
+            <button
+                type="button"
+                onClick={() => onAdmins(zone)}
+                aria-label={`Administradores de ${zone.name}`}
+                className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-parkea-600 bg-white px-2.5 py-1 text-caption text-parkea-600 transition-colors hover:bg-parkea-50"
+            >
+                <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                Administradores
+            </button>
             <Link
                 to={`/admin/zones/${zone.id}/edit`}
                 aria-label={`Editar ${zone.name}`}
@@ -104,14 +118,18 @@ function ZoneActions({ zone, onToggle }) {
                 Editar
             </Link>
             {/* AC-14: the "off" state uses neutral-500 so the switch keeps a 3:1
-                contrast against the white background (WCAG 1.4.11). */}
+                contrast against the white background (WCAG 1.4.11). #503: while
+                the reservations are read it is aria-disabled, so it keeps the
+                focus (#412), and it keeps its colors, since the zone did not
+                change. */}
             <button
                 type="button"
                 role="switch"
                 aria-checked={zone.isActive}
                 aria-label={`Zona activa: ${zone.name}`}
+                aria-disabled={checking || undefined}
                 onClick={() => onToggle(zone)}
-                className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600 focus-visible:ring-offset-2 ${zone.isActive ? 'border-parkea-600 bg-parkea-600' : 'border-neutral-500 bg-neutral-500'}`}
+                className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600 focus-visible:ring-offset-2 aria-disabled:cursor-wait ${zone.isActive ? 'border-parkea-600 bg-parkea-600' : 'border-neutral-500 bg-neutral-500'}`}
             >
                 <span
                     className={`absolute left-0.5 top-0.5 size-4.5 rounded-full bg-white shadow-sm transition-transform ${zone.isActive ? 'translate-x-5' : 'translate-x-0'}`}
@@ -140,6 +158,8 @@ export default function AdminZones() {
     const location = useLocation();
     const navigate = useNavigate();
     const [zones, setZones] = useState([]);
+    // HU-38 (#494): the zone whose "Administradores" is open
+    const [adminsZone, setAdminsZone] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
 
@@ -155,6 +175,10 @@ export default function AdminZones() {
     const [confirming, setConfirming] = useState(false);
     const [actionError, setActionError] = useState('');
     const [successMessage, setSuccessMessage] = useState('');
+    // #503: the zone whose reservations are read before its dialog opens, and
+    // why that reading failed (#385), if it did
+    const [checkingId, setCheckingId] = useState(null);
+    const [countFailure, setCountFailure] = useState(null);
     const titleRef = useRef(null);
     const toggledRef = useRef(false);
 
@@ -274,9 +298,28 @@ export default function AdminZones() {
         setPage(1);
     };
 
-    const openToggle = (zone) => {
+    // #503: the list is read again before the dialog opens, so it counts the
+    // reservations of this moment and not the ones of when the page opened.
+    // The zone in the table takes the new data too (another administrator may
+    // have changed it). If the reading fails, the dialog has no number and
+    // says why, and the zone can still be changed.
+    const openToggle = async (zone) => {
+        // #412: the switch is aria-disabled while it reads, so a second click still arrives here
+        if (checkingId) return;
         setActionError('');
-        setPendingZone(zone);
+        setCheckingId(zone.id);
+        let current = null;
+        let failure = null;
+        try {
+            const { data } = await getAllZones();
+            current = data.zones.find((z) => z.id === zone.id) ?? null;
+        } catch (err) {
+            failure = loadFailure(err);
+        }
+        if (current) setZones((prev) => prev.map((z) => (z.id === current.id ? { ...z, ...current } : z)));
+        setCountFailure(failure);
+        setPendingZone(current ? { ...zone, ...current } : { ...zone, activeReservations: null });
+        setCheckingId(null);
     };
 
     const closeToggle = useCallback(() => {
@@ -305,7 +348,11 @@ export default function AdminZones() {
 
     // AC-07 / AC-08: the dialog explains the effect; if the zone has Pending or
     // Active reservations it warns that they stay valid until they end.
+    // #503: without the count, deactivating also says why it is missing
     const dialog = pendingZone ? getZoneToggleDialog(pendingZone) : null;
+    if (dialog && countFailure && pendingZone.isActive) {
+        dialog.message += ` ${loadErrorText('No pudimos consultar el número de reservas.', countFailure, null)}`;
+    }
 
     const pageButton =
         'flex items-center gap-1 rounded-md border border-neutral-200 px-2 py-1 text-caption text-neutral-700 transition-colors hover:bg-neutral-50 ' +
@@ -324,7 +371,7 @@ export default function AdminZones() {
                 {/* AC-04: opens the creation form (HU-20) */}
                 <Link
                     to="/admin/zones/new"
-                    className="flex w-full items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 sm:w-auto"
+                    className="press flex w-full items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 sm:w-auto"
                 >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     Crear zona
@@ -335,7 +382,7 @@ export default function AdminZones() {
                 page so screen readers announce the new text. */}
             <div role="status" aria-live="polite">
                 {successMessage && (
-                    <p className="mt-4 flex items-center gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700">
+                    <p className="motion-safe:animate-fade-in mt-4 flex items-center gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700">
                         <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {successMessage}
                     </p>
@@ -398,7 +445,7 @@ export default function AdminZones() {
 
                 {/* AC-12: clear error with a retry action */}
                 {!loading && error && (
-                    <div role="alert" className="flex flex-col items-start gap-3 p-6">
+                    <div role="alert" className="motion-safe:animate-fade-in flex flex-col items-start gap-3 p-6">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {loadErrorText('No pudimos cargar las zonas.', error)}
@@ -465,7 +512,7 @@ export default function AdminZones() {
                                                 <ZoneStatusBadge isActive={zone.isActive} />
                                             </td>
                                             <td className="px-4 py-3">
-                                                <ZoneActions zone={zone} onToggle={openToggle} />
+                                                <ZoneActions zone={zone} onToggle={openToggle} onAdmins={setAdminsZone} checking={checkingId === zone.id} />
                                             </td>
                                         </tr>
                                     ))}
@@ -503,7 +550,7 @@ export default function AdminZones() {
                                             </dd>
                                         </div>
                                     </dl>
-                                    <ZoneActions zone={zone} onToggle={openToggle} />
+                                    <ZoneActions zone={zone} onToggle={openToggle} onAdmins={setAdminsZone} checking={checkingId === zone.id} />
                                 </li>
                             ))}
                         </ul>
@@ -559,6 +606,9 @@ export default function AdminZones() {
                     </>
                 )}
             </div>
+
+            {/* A new one for each zone, so nothing of the last zone stays */}
+            {adminsZone && <ZoneAdminsDialog key={adminsZone.id} zone={adminsZone} onClose={() => setAdminsZone(null)} />}
 
             <ConfirmDialog
                 open={Boolean(pendingZone)}
