@@ -173,7 +173,7 @@ export default function TodayReservations({ zoneId, refreshKey = 0, className = 
         );
     } else if (failure) {
         list = (
-            <div role="alert" className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+            <div role="alert" className="motion-safe:animate-fade-in flex flex-col items-center gap-3 px-6 py-10 text-center">
                 <p className="flex items-center gap-2 text-body text-danger">
                     <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                     {loadErrorText('No pudimos cargar las reservas de hoy.', failure)}

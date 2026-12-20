@@ -328,7 +328,7 @@ function EditZoneForm({ initialZone, adminTypes, forZoneAdmin }) {
                 {/* AC-07: outcome of activating or deactivating, next to the button */}
                 <div role="status" aria-live="polite">
                     {toggleMessage && (
-                        <p className="mx-5 mb-5 flex items-start gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700 sm:mx-8 sm:mb-8">
+                        <p className="motion-safe:animate-fade-in mx-5 mb-5 flex items-start gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700 sm:mx-8 sm:mb-8">
                             <CheckCircle2 className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
                             {toggleMessage}
                         </p>
@@ -362,7 +362,7 @@ function EditZoneForm({ initialZone, adminTypes, forZoneAdmin }) {
                         <button
                             type="submit"
                             aria-disabled={saving || toggling || checking || undefined}
-                            className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                            className="press flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                         >
                             <Save className="h-4 w-4" aria-hidden="true" />
                             {saving ? 'Guardando…' : 'Guardar cambios'}

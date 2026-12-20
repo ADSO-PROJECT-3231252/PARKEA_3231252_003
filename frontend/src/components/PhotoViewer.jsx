@@ -61,7 +61,7 @@ export default function PhotoViewer({ src, alt, onClose, failed: readFailed = fa
             onClick={(event) => {
                 if (event.target === event.currentTarget) onClose();
             }}
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-neutral-900/90 p-4 focus:outline-none sm:p-10"
+            className="motion-safe:animate-fade-in fixed inset-0 z-[60] flex items-center justify-center bg-neutral-900/90 p-4 focus:outline-none sm:p-10"
         >
             <button
                 ref={closeRef}

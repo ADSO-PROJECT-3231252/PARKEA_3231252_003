@@ -9,7 +9,7 @@ export default function AuthCard({ pageTitle, title, icon: Icon, children }) {
     return (
         <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 pt-10 pb-20">
             <title>{`${pageTitle} | PARKEA`}</title>
-            <div className="w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200 p-8">
+            <div className="motion-safe:animate-fade-up w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200 p-8">
                 <div className="flex flex-col items-center mb-6">
                     <img src={logo} alt="PARKEA" className="h-15 w-auto object-contain" />
                     <p className="font-sans text-caption text-parkea-600 mt-1">

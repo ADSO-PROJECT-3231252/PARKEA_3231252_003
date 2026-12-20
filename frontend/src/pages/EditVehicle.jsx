@@ -232,7 +232,7 @@ export default function EditVehicle() {
                 <h1 className="text-title font-display uppercase text-neutral-900">Editar vehículo</h1>
                 <div
                     role="alert"
-                    className={`mt-6 flex flex-col items-start gap-3 rounded-lg border
+                    className={`motion-safe:animate-fade-in mt-6 flex flex-col items-start gap-3 rounded-lg border
 border-danger-soft bg-danger-soft p-5`}
                 >
                     <p className="flex items-center gap-2 text-body text-danger">
@@ -285,7 +285,7 @@ transition-colors hover:bg-white`}
                         ref={serverErrorRef}
                         tabIndex={-1}
                         role="alert"
-                        className={`mb-6 rounded-md bg-danger-soft px-3 py-2 text-center
+                        className={`motion-safe:animate-fade-in mb-6 rounded-md bg-danger-soft px-3 py-2 text-center
 text-caption text-danger focus:outline-none`}
                     >
                         {serverError}
@@ -444,7 +444,7 @@ hover:text-parkea-600`}
                     <button
                         type="submit"
                         aria-disabled={saving || undefined}
-                        className={`flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2
+                        className={`press flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2
 text-label text-white transition-colors hover:bg-parkea-700
 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600`}
                     >

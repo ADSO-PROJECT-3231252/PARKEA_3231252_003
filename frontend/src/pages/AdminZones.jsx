@@ -371,7 +371,7 @@ export default function AdminZones() {
                 {/* AC-04: opens the creation form (HU-20) */}
                 <Link
                     to="/admin/zones/new"
-                    className="flex w-full items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 sm:w-auto"
+                    className="press flex w-full items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 sm:w-auto"
                 >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     Crear zona
@@ -382,7 +382,7 @@ export default function AdminZones() {
                 page so screen readers announce the new text. */}
             <div role="status" aria-live="polite">
                 {successMessage && (
-                    <p className="mt-4 flex items-center gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700">
+                    <p className="motion-safe:animate-fade-in mt-4 flex items-center gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption text-parkea-700">
                         <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {successMessage}
                     </p>
@@ -445,7 +445,7 @@ export default function AdminZones() {
 
                 {/* AC-12: clear error with a retry action */}
                 {!loading && error && (
-                    <div role="alert" className="flex flex-col items-start gap-3 p-6">
+                    <div role="alert" className="motion-safe:animate-fade-in flex flex-col items-start gap-3 p-6">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {loadErrorText('No pudimos cargar las zonas.', error)}

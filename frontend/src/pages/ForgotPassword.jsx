@@ -68,7 +68,7 @@ export default function ForgotPassword() {
     return (
         <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 pt-10 pb-20">
             <title>Recuperar contraseña | PARKEA</title>
-            <div className="w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200 p-8">
+            <div className="motion-safe:animate-fade-up w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200 p-8">
                 <div className="flex flex-col items-center mb-6">
                     <img src={logo} alt="PARKEA" className="h-15 w-auto object-contain" />
                     <p className="font-sans text-caption text-parkea-600 mt-1">
@@ -92,7 +92,7 @@ export default function ForgotPassword() {
                         ref={sentRef}
                         tabIndex={-1}
                         role="status"
-                        className="text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center focus:outline-none"
+                        className="motion-safe:animate-fade-in text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2 text-center focus:outline-none"
                     >
                         Si existe una cuenta con ese correo, te hemos enviado un enlace de recuperación.
                     </p>
@@ -105,7 +105,7 @@ export default function ForgotPassword() {
                         {serverError && (
                             <p
                                 role="alert"
-                                className="mb-4 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
+                                className="motion-safe:animate-fade-in mb-4 text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
                             >
                                 {serverError}
                             </p>
@@ -146,7 +146,7 @@ focus:ring-2 focus:ring-parkea-600 ${errors.email ? 'border-danger' : 'border-ne
                             <button
                                 type="submit"
                                 aria-disabled={loading || undefined}
-                                className="w-full rounded-md bg-parkea-600 text-white font-sans font-medium
+                                className="press w-full rounded-md bg-parkea-600 text-white font-sans font-medium
 py-2.5 hover:bg-parkea-700 focus:outline-none focus:ring-2
 focus:ring-offset-2 focus:ring-parkea-600 transition aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                             >

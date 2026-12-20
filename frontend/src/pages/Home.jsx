@@ -52,7 +52,8 @@ function HeroIllustration({ src, width }) {
 }
 
 // #330: the main button of the hero of the three homes. It appears after the
-// title and the text, and on hover it rises a little, with a shadow.
+// title and the text, and on hover it rises a little, with a shadow. It has no
+// press (#529): pressing would stop its fade-up, and releasing would play it again.
 const HERO_BUTTON =
     'group mt-6 flex w-full max-w-full items-center justify-center gap-2 rounded-md bg-parkea-600 px-4 py-3 text-center text-subtitle-sm text-white transition-[background-color,translate,box-shadow] duration-200 hover:bg-parkea-700 hover:shadow-md hover:shadow-parkea-900/20 motion-safe:hover:-translate-y-0.5 motion-safe:animate-fade-up-3 sm:inline-flex sm:w-auto sm:px-12 sm:text-subtitle';
 // #330: a card with an action (user and admin homes) rises a little on hover,

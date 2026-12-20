@@ -297,7 +297,7 @@ export default function RegisterVehicle() {
                         ref={serverErrorRef}
                         tabIndex={-1}
                         role="alert"
-                        className="mb-6 rounded-md bg-danger-soft px-3 py-2 text-center text-caption text-danger focus:outline-none"
+                        className="motion-safe:animate-fade-in mb-6 rounded-md bg-danger-soft px-3 py-2 text-center text-caption text-danger focus:outline-none"
                     >
                         {serverError}
                     </p>
@@ -503,7 +503,7 @@ export default function RegisterVehicle() {
                     <button
                         type="submit"
                         aria-disabled={loading || undefined}
-                        className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                        className="press flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                     >
                         <Car className="h-4 w-4" aria-hidden="true" />
                         {loading ? 'Registrando…' : 'Registrar vehículo'}

@@ -185,13 +185,13 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6">
-            <div className="absolute inset-0 bg-neutral-900/50" aria-hidden="true" onClick={close} />
+            <div className="motion-safe:animate-fade-in absolute inset-0 bg-neutral-900/50" aria-hidden="true" onClick={close} />
             <div
                 ref={dialogRef}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="zone-admins-dialog-title"
-                className="relative flex max-h-full w-full max-w-2xl flex-col overflow-y-auto rounded-lg bg-white p-6 shadow-lg wrap-anywhere"
+                className="motion-safe:animate-dialog-in relative flex max-h-full w-full max-w-2xl flex-col overflow-y-auto rounded-lg bg-white p-6 shadow-lg wrap-anywhere"
             >
                 <div className="flex items-start justify-between gap-3">
                     <h2 id="zone-admins-dialog-title" ref={titleRef} tabIndex={-1} className="text-title font-display uppercase text-neutral-900 focus:outline-none">
@@ -212,7 +212,7 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
                         role={notice.kind}
                         ref={feedbackRef}
                         tabIndex={-1}
-                        className={`mt-3 rounded-md px-3 py-2 text-body ${notice.kind === 'alert' ? 'bg-danger-soft text-danger' : 'bg-parkea-50 text-parkea-700'}`}
+                        className={`motion-safe:animate-fade-in mt-3 rounded-md px-3 py-2 text-body ${notice.kind === 'alert' ? 'bg-danger-soft text-danger' : 'bg-parkea-50 text-parkea-700'}`}
                     >
                         {notice.text}
                     </p>
@@ -247,7 +247,7 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
                     <>
                         {!data && !failure && <p role="status" className="mt-4 text-body text-neutral-600">Cargando los administradores…</p>}
                         {failure && (
-                            <div role="alert" className="mt-4 rounded-lg border border-danger-soft bg-danger-soft p-4">
+                            <div role="alert" className="motion-safe:animate-fade-in mt-4 rounded-lg border border-danger-soft bg-danger-soft p-4">
                                 <p className="flex items-center gap-2 text-body text-danger">
                                     <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                                     {loadErrorText('No pudimos cargar los administradores.', failure)}
@@ -341,7 +341,7 @@ export default function ZoneAdminsDialog({ zone, onClose }) {
                                 <button
                                     type="submit"
                                     aria-disabled={sending || undefined}
-                                    className="flex min-h-11 items-center gap-2 rounded-md bg-parkea-600 px-5 text-label font-medium text-white hover:bg-parkea-700 aria-disabled:opacity-60"
+                                    className="press flex min-h-11 items-center gap-2 rounded-md bg-parkea-600 px-5 text-label font-medium text-white hover:bg-parkea-700 aria-disabled:opacity-60"
                                 >
                                     <Send className="h-4 w-4" aria-hidden="true" />
                                     {sending ? 'Invitando…' : 'Invitar'}

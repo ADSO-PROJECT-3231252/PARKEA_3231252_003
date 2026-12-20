@@ -93,7 +93,7 @@ export default function CreateZone() {
                     <button
                         type="submit"
                         aria-disabled={saving || undefined}
-                        className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                        className="press flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                     >
                         <Save className="h-4 w-4" aria-hidden="true" />
                         {saving ? 'Guardando…' : 'Guardar zona'}

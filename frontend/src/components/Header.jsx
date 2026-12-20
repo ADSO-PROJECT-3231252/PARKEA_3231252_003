@@ -201,7 +201,7 @@ export default function Header() {
                             </NavLink>
                             <NavLink
                                 to="/register"
-                                className={`flex items-center gap-1.5 whitespace-nowrap rounded-md bg-parkea-600 px-2.5 py-1.5 text-label text-white sm:px-3 transition-colors hover:bg-parkea-700 ${FOCUS_RING}`}
+                                className={`press flex items-center gap-1.5 whitespace-nowrap rounded-md bg-parkea-600 px-2.5 py-1.5 text-label text-white sm:px-3 transition-colors hover:bg-parkea-700 ${FOCUS_RING}`}
                             >
                                 <UserPlus className="hidden h-4 w-4 sm:block" aria-hidden="true" />
                                 Crear cuenta
@@ -255,7 +255,7 @@ export default function Header() {
                                 {menuOpen && (
                                     <div
                                         ref={menuRef}
-                                        className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-neutral-200 bg-white py-1 shadow-lg"
+                                        className="motion-safe:animate-fade-in absolute right-0 top-full mt-2 w-56 rounded-lg border border-neutral-200 bg-white py-1 shadow-lg"
                                     >
                                         <NavLink
                                             to="/profile"
@@ -357,7 +357,7 @@ export default function Header() {
 
             {user && mobileOpen && (
                 <nav
-                    className="border-t border-neutral-200 bg-white px-4 py-3 md:hidden"
+                    className="motion-safe:animate-fade-in border-t border-neutral-200 bg-white px-4 py-3 md:hidden"
                     aria-label="Navegación principal (móvil)"
                     data-header-mobile-nav
                 >

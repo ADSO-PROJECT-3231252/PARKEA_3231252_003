@@ -175,7 +175,7 @@ export default function MyParking() {
         );
     } else if (failure) {
         content = (
-            <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-neutral-200 bg-white p-6">
+            <div role="alert" className="motion-safe:animate-fade-in flex flex-col items-start gap-3 rounded-lg border border-neutral-200 bg-white p-6">
                 <p className="flex items-center gap-2 text-body text-danger">
                     <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                     {loadErrorText('No pudimos cargar tus zonas.', failure)}

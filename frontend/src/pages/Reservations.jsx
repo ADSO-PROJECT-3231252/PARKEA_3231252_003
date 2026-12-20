@@ -631,7 +631,7 @@ text-body text-neutral-900"
                     ref={resultMessageRef}
                     tabIndex={-1}
                     role="status"
-                    className="mt-4 flex items-start gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption
+                    className="motion-safe:animate-fade-in mt-4 flex items-start gap-2 rounded-md bg-parkea-50 px-3 py-2 text-caption
 text-parkea-700 focus:outline-none"
                 >
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -676,7 +676,7 @@ bg-white p-5"
                         <button
                             type="button"
                             onClick={() => navigate('/zones')}
-                            className="flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2
+                            className="press flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2
 text-label text-white transition-colors hover:bg-parkea-700"
                         >
                             <Search className="h-4 w-4" aria-hidden="true" />

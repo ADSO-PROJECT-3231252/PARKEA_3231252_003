@@ -80,14 +80,14 @@ export default function AccessibilityPanel() {
 
             {open && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-4">
-                    <div className="absolute inset-0 bg-neutral-900/50" aria-hidden="true" onClick={() => setOpen(false)} />
+                    <div className="motion-safe:animate-fade-in absolute inset-0 bg-neutral-900/50" aria-hidden="true" onClick={() => setOpen(false)} />
                     <div
                         ref={dialogRef}
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="a11y-dialog-title"
                         aria-describedby="a11y-dialog-description"
-                        className="relative max-h-full w-full max-w-md overflow-y-auto rounded-lg bg-white p-5 shadow-lg sm:p-6"
+                        className="motion-safe:animate-dialog-in relative max-h-full w-full max-w-md overflow-y-auto rounded-lg bg-white p-5 shadow-lg sm:p-6"
                     >
                         <div className="flex items-start justify-between gap-3">
                             <h2 id="a11y-dialog-title" className="font-display text-title uppercase text-neutral-900">
@@ -169,7 +169,7 @@ export default function AccessibilityPanel() {
                             <button
                                 type="button"
                                 onClick={() => setOpen(false)}
-                                className="rounded-md bg-parkea-600 px-4 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
+                                className="press rounded-md bg-parkea-600 px-4 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
                             >
                                 Listo
                             </button>

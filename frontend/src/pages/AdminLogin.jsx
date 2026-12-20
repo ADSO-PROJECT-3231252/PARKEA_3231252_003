@@ -92,7 +92,7 @@ export default function AdminLogin() {
     return (
         <main className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 pt-10 pb-20">
             <title>Acceso administrador | PARKEA</title>
-            <div className="w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200
+            <div className="motion-safe:animate-fade-up w-full max-w-sm bg-white rounded-lg shadow-sm border border-neutral-200
                 overflow-hidden">
 
                 <div className="bg-parkea-700 h-12 flex items-center justify-center">
@@ -123,7 +123,7 @@ export default function AdminLogin() {
                         {sessionEnded && !serverError && (
                             <p
                                 role="alert"
-                                className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
+                                className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
                             >
                                 {sessionEnded}
                             </p>
@@ -131,7 +131,7 @@ export default function AdminLogin() {
                         {serverError && (
                             <p
                                 role="alert"
-                                className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
+                                className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2 text-center"
                             >
                                 {serverError}
                                 {/* #482: the account signs in on the login of users */}
@@ -224,7 +224,7 @@ export default function AdminLogin() {
                         <button
                             type="submit"
                             aria-disabled={loading || undefined}
-                            className="w-full rounded-md bg-parkea-700 text-white font-sans font-medium py-2.5
+                            className="press w-full rounded-md bg-parkea-700 text-white font-sans font-medium py-2.5
                                 hover:bg-parkea-800 focus:outline-none focus:ring-2 focus:ring-offset-2
                                 focus:ring-parkea-700 transition aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-700"
                         >
