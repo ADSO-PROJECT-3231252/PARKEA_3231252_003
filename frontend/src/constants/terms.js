@@ -8,7 +8,7 @@ export const TERMS_VERSION = '2.0';
 
 // The day this version takes effect, as the page shows it: the day of the
 // deploy of v0.5
-export const TERMS_EFFECTIVE_DATE = '19 de diciembre de 2026';
+export const TERMS_EFFECTIVE_DATE = '20 de diciembre de 2026';
 
 // Where the requests about the personal data are answered
 export const CONTACT_EMAIL = 'contacto@parkeaweb.me';
