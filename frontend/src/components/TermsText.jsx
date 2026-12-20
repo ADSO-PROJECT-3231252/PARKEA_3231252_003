@@ -130,8 +130,9 @@ export default function TermsText({ headingLevel = 2 }) {
                     <Item name="El super administrador de PARKEA">
                         ve los datos de todas las cuentas, los últimos pagos en su panel (con la reserva, el parqueadero y el nombre de
                         quien reservó), las solicitudes de parqueadero con su NIT o RUT y su foto, las invitaciones a administrar los
-                        parqueaderos, las PQRS y el registro de los cambios que hacen los administradores. Los usa para atender las
-                        cuentas, las reservas, los parqueaderos y las solicitudes, y también puede ocultar una reseña.
+                        parqueaderos, las PQRS y el registro de los cambios que hacen los administradores y de las respuestas a las
+                        invitaciones. Los usa para atender las cuentas, las reservas, los parqueaderos y las solicitudes, y también
+                        puede ocultar una reseña.
                     </Item>
                     <Item name="El administrador de un parqueadero">
                         ve, de cada reserva pagada para el día de hoy en su parqueadero, tu nombre corto (tu primer nombre y la inicial
@@ -163,7 +164,7 @@ export default function TermsText({ headingLevel = 2 }) {
                 </p>
                 <p className={p}>
                     Si invitas a alguien a administrar tu parqueadero, esa persona ve tu nombre corto en la invitación y en el correo
-                    que le llega.
+                    que le llega. Los demás administradores de tu parqueadero ven tu nombre corto, pero no tu correo.
                 </p>
             </Section>
 
