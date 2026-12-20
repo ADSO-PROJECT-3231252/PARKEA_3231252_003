@@ -307,7 +307,7 @@ describe('The status filter in the URL (#307)', () => {
 
 describe('Keyboard focus when a paid stay reaches its exit time (#361)', () => {
     const endingStay = { ...paid, startTime: at(-30 * MINUTE), endTime: at(MINUTE) };
-    const extendName = 'Ampliar la estadía de la reserva BBBBBBBB en Zona Pagada';
+    const extendName = 'Ampliar estadía de la reserva BBBBBBBB en Zona Pagada';
     const detailName = 'Ver detalle de la reserva BBBBBBBB en Zona Pagada';
 
     test.each(['tr', 'li'])('moves focus to the detail button in the same %s', async (selector) => {
@@ -601,4 +601,24 @@ describe('The brand and the model whole in the list (#465)', () => {
         expect(card[0].children).toHaveLength(4);
         expect(document.querySelectorAll('[data-reservation-details]')).toHaveLength(1);
     });
+});
+
+test.each([
+    ['Ampliar estadía', {}],
+    ['Terminar estadía', { openEnded: true, endTime: null }],
+    ['Pagar saldo', { status: 'Finished', openEnded: true, endTime: at(-5 * MINUTE), openStay: { pendingBalance: 2000 } }],
+])('the accessible name of "%s" starts with the visible label in both layouts (#499)', async (label, values) => {
+    // Arrange
+    answer([{ ...paid, startTime: at(-30 * MINUTE), ...values }]);
+
+    // Act
+    renderList();
+    const actions = await screen.findAllByText(label, { selector: 'button' });
+
+    // Assert
+    expect(actions).toHaveLength(2);
+    for (const layout of ['tr', 'li']) {
+        const button = actions.find((action) => action.closest(layout));
+        expect(button).toHaveAccessibleName(`${label} de la reserva BBBBBBBB en Zona Pagada`);
+    }
 });

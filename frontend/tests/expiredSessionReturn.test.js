@@ -33,15 +33,17 @@ function renderAt(path) {
         <MemoryRouter initialEntries={[path]}>
             <AuthProvider>
                 <Routes>
-                    <Route element={<GuestRoute />}>
+                    <Route element={<GuestRoute session="user" />}>
                         <Route path="/login" element={<Login />} />
+                    </Route>
+                    <Route element={<GuestRoute session="admin" />}>
                         <Route path="/admin/login" element={<AdminLogin />} />
                     </Route>
                     <Route path="/" element={<h1>Inicio</h1>} />
-                    <Route path="/vehicles" element={<ProtectedRoute role="user"><h1>Mis vehículos</h1></ProtectedRoute>} />
-                    <Route path="/reservations" element={<ProtectedRoute role="user"><h1>Mis reservas</h1></ProtectedRoute>} />
-                    <Route path="/admin/dashboard" element={<ProtectedRoute role="admin"><h1>Panel</h1></ProtectedRoute>} />
-                    <Route path="/admin/zones" element={<ProtectedRoute role="admin"><h1>Gestión de zonas</h1></ProtectedRoute>} />
+                    <Route path="/vehicles" element={<ProtectedRoute view="user"><h1>Mis vehículos</h1></ProtectedRoute>} />
+                    <Route path="/reservations" element={<ProtectedRoute view="user"><h1>Mis reservas</h1></ProtectedRoute>} />
+                    <Route path="/admin/dashboard" element={<ProtectedRoute view="admin"><h1>Panel</h1></ProtectedRoute>} />
+                    <Route path="/admin/zones" element={<ProtectedRoute view="admin"><h1>Gestión de zonas</h1></ProtectedRoute>} />
                 </Routes>
                 <CurrentPath />
             </AuthProvider>
@@ -140,19 +142,28 @@ describe('After signing in, the person goes back to the screen it was on (#307)'
         expect(sessionStorage.getItem('expiredSessionReturnTo')).toBeNull();
     });
 
-    test.each([
-        ['/admin/zones', 'Gestión de zonas'],
-        ['/vehicles', 'Panel'],
-    ])('an administrator sent to the login from %s and signed in on the admin form opens %s', async (path, heading) => {
+    // #482: an admin screen sends a visitor to the admin form directly
+    test('an administrator sent to the admin form from /admin/zones opens Gestión de zonas', async () => {
         // Arrange
-        renderAt(path);
+        renderAt('/admin/zones');
+
+        // Act
+        await signInAs(ADMIN, loginAdmin);
+
+        // Assert
+        expect(await screen.findByRole('heading', { name: 'Gestión de zonas' })).toBeInTheDocument();
+    });
+
+    test('an administrator sent to the login from /vehicles and signed in on the admin form opens Panel', async () => {
+        // Arrange
+        renderAt('/vehicles');
 
         // Act
         await userEvent.click(await screen.findByRole('link', { name: /iniciar sesión como administrador/i }));
         await signInAs(ADMIN, loginAdmin);
 
         // Assert
-        expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { name: 'Panel' })).toBeInTheDocument();
     });
 
     test('going back from the admin form keeps the expired session', async () => {
@@ -171,15 +182,15 @@ describe('After signing in, the person goes back to the screen it was on (#307)'
 
     test('going back from the admin form keeps the screen the person was sent away from', async () => {
         // Arrange
-        renderAt('/admin/zones');
+        renderAt('/vehicles');
         await userEvent.click(await screen.findByRole('link', { name: /iniciar sesión como administrador/i }));
         await userEvent.click(await screen.findByRole('link', { name: /volver al inicio de sesión de usuario/i }));
 
-        // Act: the administrator signs in on the user form
-        await signInAs(ADMIN);
+        // Act: the user signs in on the user form
+        await signInAs(USER);
 
         // Assert
-        expect(await screen.findByRole('heading', { name: 'Gestión de zonas' })).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { name: 'Mis vehículos' })).toBeInTheDocument();
     });
 
     test('another account that signs in on that tab starts on its home', async () => {

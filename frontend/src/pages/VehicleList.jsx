@@ -75,6 +75,7 @@ function FrameReference({ frameSerial }) {
 function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete }) {
     const typeLabel = vehicleTypeLabel(vehicle.vehicleType);
     const isSettingThis = settingDefaultId === vehicle.id;
+    const defaultActionLabel = isSettingThis ? 'Marcando…' : 'Marcar como predeterminado';
     const vehicleDescription = `${vehicle.brand} ${vehicle.model}, ${vehicleIdText(vehicle)}`;
 
     return (
@@ -100,11 +101,11 @@ function VehicleCard({ vehicle, onSetDefault, settingDefaultId, onEdit, onDelete
                         type="button"
                         onClick={() => onSetDefault(vehicle.id)}
                         aria-disabled={settingDefaultId !== null || undefined}
-                        aria-label={`Marcar ${vehicleDescription} como vehículo predeterminado`}
+                        aria-label={`${defaultActionLabel}: ${vehicleDescription}`}
                         className="flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3 py-1 text-label font-medium text-neutral-600 transition-colors hover:border-parkea-600 hover:text-parkea-600 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:border-neutral-300 aria-disabled:hover:text-neutral-600"
                     >
                         <Star className="h-3.5 w-3.5 text-neutral-400" aria-hidden="true" />
-                        {isSettingThis ? 'Marcando…' : 'Marcar como predeterminado'}
+                        {defaultActionLabel}
                     </button>
                 )}
             </div>
@@ -376,7 +377,7 @@ export default function VehicleList() {
                         onClick={handleAdd}
                         aria-disabled={atVehicleLimit || undefined}
                         aria-describedby={atVehicleLimit ? 'vehicle-limit-notice' : undefined}
-                        className="flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                        className="press flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                     >
                         <Plus className="h-4 w-4" aria-hidden="true" />
                         Agregar vehículo
@@ -391,13 +392,13 @@ export default function VehicleList() {
             </div>
 
             {flash && (
-                <p role="status" className="mt-4 rounded-md bg-parkea-50 px-3 py-2 text-center text-caption text-parkea-700">
+                <p role="status" className="motion-safe:animate-fade-in mt-4 rounded-md bg-parkea-50 px-3 py-2 text-center text-caption text-parkea-700">
                     {flash}
                 </p>
             )}
 
             {pageError && (
-                <p ref={pageErrorRef} tabIndex={-1} role="alert" className="mt-4 rounded-md bg-danger-soft px-3 py-2 text-body text-danger focus:outline-none">
+                <p ref={pageErrorRef} tabIndex={-1} role="alert" className="motion-safe:animate-fade-in mt-4 rounded-md bg-danger-soft px-3 py-2 text-body text-danger focus:outline-none">
                     {pageError}
                 </p>
             )}
@@ -410,7 +411,7 @@ export default function VehicleList() {
                 )}
 
                 {!loading && error && (
-                    <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
+                    <div role="alert" className="motion-safe:animate-fade-in flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {loadErrorText('No pudimos cargar tus vehículos.', error)}
@@ -432,7 +433,7 @@ export default function VehicleList() {
                         <button
                             type="button"
                             onClick={() => navigate('/vehicles/new')}
-                            className="flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700"
+                            className="press flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700"
                         >
                             <Plus className="h-4 w-4" aria-hidden="true" />
                             Agregar vehículo

@@ -17,6 +17,8 @@ jest.mock('../src/services/zoneService', () => ({
     getAllZones: jest.fn(),
     toggleZone: jest.fn(),
 }));
+// #491: the reviews of the zone are not part of these tests
+jest.mock('../src/services/reviewService', () => ({ getZoneReviews: jest.fn(() => new Promise(() => {})) }));
 const realService = jest.requireActual('../src/services/zoneService');
 
 const CENTRO = {

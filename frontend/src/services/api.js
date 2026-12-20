@@ -2,6 +2,7 @@ import axios from 'axios';
 import { API_URL } from '../config';
 import { saveExpiredSessionReturn } from '../utils/expiredSessionReturn';
 import { readSavedSession } from '../utils/session';
+import { loginOf, sessionOf } from '../utils/sessionKind';
 import { TERMS_REQUIRED_EVENT } from '../utils/termsEvent';
 import { startRequest, settleRequest } from './slowRequests';
 
@@ -35,17 +36,37 @@ api.interceptors.request.use((config) => {
 // again while the first redirect is in progress can cancel it.
 let redirecting = false;
 
+const isLoginPage = (pathname) => pathname === '/login' || pathname === '/admin/login';
+
 export function endSession(reason) {
     // #307: the account whose session ends, read before it is cleared
-    const userId = readSavedSession()?.id;
+    const savedSession = readSavedSession();
+    const userId = savedSession?.id;
     localStorage.removeItem('token');
     localStorage.removeItem('user');
-    if (redirecting || window.location.pathname === '/login') return;
+    if (redirecting || isLoginPage(window.location.pathname)) return;
     redirecting = true;
     if (reason === 'expired') {
         saveExpiredSessionReturn(userId);
     }
-    window.location.href = `/login?${reason}=1`;
+    // #482: the session goes back to its own login. An account that lost its
+    // role (DEF-010) is no longer an administrator, so it goes to the login
+    // of users.
+    const login = reason === 'roleChanged' ? '/login' : loginOf(sessionOf(savedSession));
+    window.location.href = `${login}?${reason}=1`;
+}
+
+// #482: the API answers WRONG_SESSION (#481) when the screen needs the session
+// of the other login. The session is still good, so it is kept: the login of
+// the other kind replaces it, and then returns to the same screen (#307).
+function goToOtherLogin() {
+    const savedSession = readSavedSession();
+    if (!savedSession || redirecting) return;
+    const login = loginOf(sessionOf(savedSession) === 'admin' ? 'user' : 'admin');
+    if (window.location.pathname === login) return;
+    redirecting = true;
+    saveExpiredSessionReturn(savedSession.id);
+    window.location.href = `${login}?wrongSession=1`;
 }
 
 api.interceptors.response.use(
@@ -70,6 +91,9 @@ api.interceptors.response.use(
                 FORBIDDEN_ROLE: 'roleChanged',
             };
             endSession(reasons[code] || 'expired');
+        }
+        if (hadSession && code === 'WRONG_SESSION') {
+            goToOtherLogin();
         }
         // #376: the session goes on, but the app shows the terms before
         // anything else, instead of ending it

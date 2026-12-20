@@ -14,20 +14,26 @@ import {
     AlertCircle,
     RefreshCw,
     Info,
+    Phone,
 } from 'lucide-react';
 import { getZone } from '../services/zoneService';
 import { getVehicles } from '../services/vehicleService';
 import { createReservation, hasPendingBalance } from '../services/reservationService';
 import { useSpotsForHours } from '../hooks/useSpotsForHours';
 import SpotsForHours from '../components/SpotsForHours';
-import { formatCurrency, formatDuration } from '../utils/format';
+import ZonePhoto from '../components/ZonePhoto';
+import { zonePhotoUrl } from '../utils/zonePhoto';
+import ZoneRating from '../components/ZoneRating';
+import ZoneReviews from '../components/ZoneReviews';
+import useZoneReviews from '../hooks/useZoneReviews';
+import { formatCurrency, formatDuration, formatPhone, phoneHref } from '../utils/format';
 import { acceptedTypesOf, getZoneAvailability, joinTypes, zoneTypeOf } from '../utils/zones';
 import { VEHICLE_TYPES, vehicleTypeLabel, vehicleTypePlural } from '../utils/vehicleTypes';
 // #428: "Sin placa" for a bicycle
 import { plateText } from '../utils/vehicleIdentity';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
 import { REQUIRED_MESSAGE } from '../utils/validators';
-import { loadErrorText, loadFailure, translateError } from '../utils/errorMessages';
+import { loadErrorText, loadFailure, MAX_ACTIVE_VEHICLES, translateError } from '../utils/errorMessages';
 import {
     closingOf,
     colombiaTime,
@@ -132,7 +138,10 @@ function ZoneHours({ zone, entry }) {
 // HU-31 AC-11: none of the vehicles of the user is of a type the zone
 // accepts. It offers the zones for each type the user has (the list with that
 // filter, AC-09) and registering a vehicle, which comes back here (#217).
-function NoVehicleFits({ zone, acceptedTypes, ownTypes, typeTurnedOff, vehicleAdded, turnedOffRef }) {
+// #500: with the most vehicles allowed, registering one would only end in the
+// 409 after the whole form, so it says so and sends to "Mis vehículos"
+// instead, as that screen does (#389).
+function NoVehicleFits({ zone, acceptedTypes, ownTypes, atVehicleLimit, typeTurnedOff, vehicleAdded, turnedOffRef }) {
     // AC-12: the form disappeared because the type was turned off meanwhile,
     // so the focus goes to the message that says it
     useEffect(() => {
@@ -152,35 +161,48 @@ function NoVehicleFits({ zone, acceptedTypes, ownTypes, typeTurnedOff, vehicleAd
                     Vehículo registrado correctamente.
                 </p>
             )}
-            <h2 className="flex items-center gap-2 break-words text-subtitle-sm font-display uppercase text-neutral-900">
-                <MapPin className="h-4 w-4 shrink-0 text-parkea-600" aria-hidden="true" />
-                {zone.name}
-            </h2>
             <p className="text-body text-neutral-700">
                 {acceptedTypes.length > 0
                     ? `Esta zona recibe ${joinTypes(acceptedTypes)}, y ninguno de tus vehículos es de ${acceptedTypes.length === 1 ? 'ese tipo' : 'esos tipos'}.`
                     : 'Esta zona no está recibiendo reservas en este momento.'}
             </p>
+            {atVehicleLimit && (
+                <p id="reserve-vehicle-limit-notice" className="flex items-start gap-1.5 text-caption text-neutral-600">
+                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Tienes el máximo de {MAX_ACTIVE_VEHICLES} vehículos. Elimina uno para registrar otro.
+                </p>
+            )}
             <div className="flex flex-wrap gap-3">
                 {ownTypes.map((type) => (
                     <Link
                         key={type}
                         to={`/zones?type=${type}`}
-                        className="flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700"
+                        className="press flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700"
                     >
                         <Map className="h-4 w-4" aria-hidden="true" />
                         Ver zonas para {vehicleTypePlural(type)}
                     </Link>
                 ))}
-                {/* #217: after saving the vehicle, the app comes back here */}
-                <Link
-                    to="/vehicles/new"
-                    state={{ returnTo: `/reserve/${zone.id}` }}
-                    className="flex items-center gap-2 rounded-md border border-neutral-200 px-4 py-2 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600"
-                >
-                    <Car className="h-4 w-4" aria-hidden="true" />
-                    Registrar un vehículo
-                </Link>
+                {atVehicleLimit ? (
+                    <Link
+                        to="/vehicles"
+                        aria-describedby="reserve-vehicle-limit-notice"
+                        className="flex items-center gap-2 rounded-md border border-neutral-200 px-4 py-2 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600"
+                    >
+                        <Car className="h-4 w-4" aria-hidden="true" />
+                        Mis vehículos
+                    </Link>
+                ) : (
+                    // #217: after saving the vehicle, the app comes back here
+                    <Link
+                        to="/vehicles/new"
+                        state={{ returnTo: `/reserve/${zone.id}` }}
+                        className="flex items-center gap-2 rounded-md border border-neutral-200 px-4 py-2 text-label text-neutral-900 transition-colors hover:border-parkea-600 hover:text-parkea-600"
+                    >
+                        <Car className="h-4 w-4" aria-hidden="true" />
+                        Registrar un vehículo
+                    </Link>
+                )}
             </div>
         </div>
     );
@@ -204,6 +226,9 @@ export default function ReserveSpot() {
     }, [location, navigate]);
 
     const [zone, setZone] = useState(null);
+    // HU-36 AC-05 (#491): the reviews of the zone, read on their own
+    const reviews = useZoneReviews(zoneId);
+    const reviewsHeadingRef = useRef(null);
     const [zoneLoading, setZoneLoading] = useState(true);
     const [zoneError, setZoneError] = useState(false);
 
@@ -336,7 +361,9 @@ export default function ReserveSpot() {
         durationLabel = formatDuration(startDateTime, endDateTime);
         const totalMinutes = Math.round((endDateTime - startDateTime) / 60000);
         hoursDecimal = totalMinutes / 60;
-        hoursLabel = Number.isInteger(hoursDecimal) ? String(hoursDecimal) : hoursDecimal.toFixed(1);
+        hoursLabel = Number.isInteger(hoursDecimal)
+            ? `${hoursDecimal} ${hoursDecimal === 1 ? 'hora' : 'horas'}`
+            : durationLabel;
     }
 
     // HU-27 AC-03: an open stay shows its summary as soon as the entry is set;
@@ -514,7 +541,7 @@ export default function ReserveSpot() {
             <div className="mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6">
                 <title>Reservar cupo | PARKEA</title>
                 <h1 className="text-title font-display uppercase text-neutral-900">Reservar cupo</h1>
-                <div role="alert" className="mt-6 flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
+                <div role="alert" className="motion-safe:animate-fade-in mt-6 flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                     <p className="flex items-center gap-2 text-body text-danger">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {loadErrorText('No pudimos cargar esta zona.', zoneError, null)}
@@ -547,12 +574,112 @@ export default function ReserveSpot() {
     const typePlural = zoneType ? vehicleTypePlural(zoneType.vehicleType) : null;
     const acceptedTypes = acceptedTypesOf(zone);
 
+    // AC-01: the zone, read-only. #491: also on the screens without a form
+    // (no vehicles, or none the zone accepts), so its reviews help to decide
+    const zoneCard = (
+        <div className="mt-6 flex flex-col gap-4 rounded-lg border border-neutral-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className={`flex min-w-0 gap-3 ${zonePhotoUrl(zone) ? 'flex-col min-[480px]:flex-row min-[480px]:items-start' : 'items-start'}`}>
+                {/* HU-35 AC-03: the small version of its photo, which opens
+                    large, instead of the icon */}
+                <ZonePhoto
+                    zone={zone}
+                    className="aspect-[4/3] w-full max-w-60 shrink-0 min-[480px]:w-32"
+                    fallback={
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600">
+                            <MapPin className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                    }
+                />
+                <div className="min-w-0">
+                    <h2 className="break-words text-subtitle-sm font-display uppercase text-neutral-900">{zone.name}</h2>
+                    {zone.address && <p className="break-words text-body text-neutral-600">{zone.address}</p>}
+                    {/* HU-36 (#491): the average of its visible reviews */}
+                    <ZoneRating zone={zone} />
+                    {/* HU-33 AC-09: the public phone of the parking lot, never
+                        the personal phone of its owner */}
+                    {zone.contactPhone && (
+                        <p className="flex items-start gap-1.5 text-body text-neutral-600">
+                            {/* The icon is centered on the first line, and the text
+                                wraps beside it, also with a bigger text (#465) */}
+                            <span className="flex h-[1.6em] shrink-0 items-center">
+                                <Phone className="h-4 w-4 text-neutral-500" aria-hidden="true" />
+                            </span>
+                            <span className="min-w-0">
+                                Teléfono del parqueadero:{' '}
+                                {phoneHref(zone.contactPhone) ? (
+                                    <a
+                                        href={phoneHref(zone.contactPhone)}
+                                        className="rounded-sm font-medium text-parkea-700 underline hover:text-parkea-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600 focus-visible:ring-offset-2"
+                                    >
+                                        {formatPhone(zone.contactPhone)}
+                                    </a>
+                                ) : (
+                                    formatPhone(zone.contactPhone)
+                                )}
+                            </span>
+                        </p>
+                    )}
+                    {/* HU-31: the types it accepts, so a vehicle that is not
+                        in the list makes sense */}
+                    {acceptedTypes.length > 0 && (
+                        <p className="text-body text-neutral-600">Recibe {joinTypes(acceptedTypes)}.</p>
+                    )}
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full px-2.5 py-1 text-label font-medium ${BADGE_CLASSES[availability.state]}`}>
+                            {availability.text}
+                        </span>
+                        {zone.isActive !== false && (
+                            <span className="flex flex-wrap items-center gap-1 text-body text-neutral-600">
+                                <Users className="h-3.5 w-3.5 shrink-0 text-neutral-500" aria-hidden="true" />
+                                <span className="font-mono tabular-nums">{spotsNow.availableSlots}</span>
+                                <span>de</span>
+                                <span className="font-mono tabular-nums">{spotsNow.totalSlots}</span>
+                                <span>{typePlural ? `cupos de ${typePlural} libres ahora` : 'cupos libres ahora'}</span>
+                            </span>
+                        )}
+                    </div>
+                    {/* #373: the count is the room now; other hours may have room */}
+                    {availability.state === 'full' && (
+                        <p className="mt-1.5 text-caption text-neutral-600">
+                            {typePlural
+                                ? `No hay cupos de ${typePlural} en este momento, pero puedes reservar para otro horario.`
+                                : 'No hay cupos en este momento, pero puedes reservar para otro horario.'}
+                        </p>
+                    )}
+                </div>
+            </div>
+
+            {/* HU-31 AC-10: the rate of the type of the chosen vehicle */}
+            {zoneType && (
+                <div className="flex shrink-0 items-center gap-3 sm:border-l sm:border-neutral-200 sm:pl-6">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600">
+                        <Banknote className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div>
+                        <p className="text-caption text-neutral-600">Tarifa por hora de {typePlural}</p>
+                        <p className="font-mono text-subtitle-sm text-neutral-900">{formatCurrency(hourlyRate)}</p>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+
+    // HU-36 AC-05 (#491): the reviews of the zone, under the form. A failed
+    // load does not stop the reservation.
+    const reviewsSection = (
+        <div className="mt-6">
+            <ZoneReviews reviews={reviews} headingRef={reviewsHeadingRef} />
+        </div>
+    );
+
     // AC-04: no vehicles at all block the flow entirely, don't render the form.
     if (!vehiclesError && vehicles.length === 0) {
         return (
             <div className="mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6">
                 <title>Reservar cupo | PARKEA</title>
                 <h1 className="text-title font-display uppercase text-neutral-900">Reservar cupo</h1>
+                {/* #491: the zone and its reviews also help to decide here */}
+                {zoneCard}
                 <div className="mt-6 flex flex-col items-start gap-3 rounded-lg border border-neutral-200 bg-white p-5">
                     <p className="text-body text-neutral-600">
                         Necesitas registrar un vehículo antes de hacer una reserva.
@@ -561,12 +688,13 @@ export default function ReserveSpot() {
                     <Link
                         to="/vehicles/new"
                         state={{ returnTo: `/reserve/${zoneId}` }}
-                        className="flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700"
+                        className="press flex items-center gap-2 rounded-md bg-parkea-600 px-4 py-2 text-label text-white transition-colors hover:bg-parkea-700"
                     >
                         <Car className="h-4 w-4" aria-hidden="true" />
                         Registrar vehículo
                     </Link>
                 </div>
+                {reviewsSection}
             </div>
         );
     }
@@ -579,14 +707,17 @@ export default function ReserveSpot() {
             <div className="mx-auto w-[92%] max-w-[1800px] px-4 py-8 sm:px-6">
                 <title>Reservar cupo | PARKEA</title>
                 <h1 className="text-title font-display uppercase text-neutral-900">Reservar cupo</h1>
+                {zoneCard}
                 <NoVehicleFits
                     zone={zone}
                     acceptedTypes={acceptedTypes}
                     ownTypes={ownTypes}
+                    atVehicleLimit={vehicles.length >= MAX_ACTIVE_VEHICLES}
                     typeTurnedOff={typeTurnedOff}
                     vehicleAdded={returned.vehicleAdded}
                     turnedOffRef={turnedOffRef}
                 />
+                {reviewsSection}
             </div>
         );
     }
@@ -598,68 +729,18 @@ export default function ReserveSpot() {
             <p className="mt-1 text-body text-neutral-600">Completa la información para asegurar tu cupo de parqueo.</p>
 
             {/* AC-01: zone context, read-only */}
-            <div className="mt-6 flex flex-col gap-4 rounded-lg border border-neutral-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex min-w-0 items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600">
-                        <MapPin className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                        <h2 className="break-words text-subtitle-sm font-display uppercase text-neutral-900">{zone.name}</h2>
-                        {zone.address && <p className="break-words text-body text-neutral-600">{zone.address}</p>}
-                        {/* HU-31: the types it accepts, so a vehicle that is not
-                            in the list makes sense */}
-                        {acceptedTypes.length > 0 && (
-                            <p className="text-body text-neutral-600">Recibe {joinTypes(acceptedTypes)}.</p>
-                        )}
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                            <span className={`rounded-full px-2.5 py-1 text-label font-medium ${BADGE_CLASSES[availability.state]}`}>
-                                {availability.text}
-                            </span>
-                            {zone.isActive !== false && (
-                                <span className="flex flex-wrap items-center gap-1 text-body text-neutral-600">
-                                    <Users className="h-3.5 w-3.5 shrink-0 text-neutral-500" aria-hidden="true" />
-                                    <span className="font-mono tabular-nums">{spotsNow.availableSlots}</span>
-                                    <span>de</span>
-                                    <span className="font-mono tabular-nums">{spotsNow.totalSlots}</span>
-                                    <span>{typePlural ? `cupos de ${typePlural} libres ahora` : 'cupos libres ahora'}</span>
-                                </span>
-                            )}
-                        </div>
-                        {/* #373: the count is the room now; other hours may have room */}
-                        {availability.state === 'full' && (
-                            <p className="mt-1.5 text-caption text-neutral-600">
-                                {typePlural
-                                    ? `No hay cupos de ${typePlural} en este momento, pero puedes reservar para otro horario.`
-                                    : 'No hay cupos en este momento, pero puedes reservar para otro horario.'}
-                            </p>
-                        )}
-                    </div>
-                </div>
-
-                {/* HU-31 AC-10: the rate of the type of the chosen vehicle */}
-                {zoneType && (
-                    <div className="flex shrink-0 items-center gap-3 sm:border-l sm:border-neutral-200 sm:pl-6">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-parkea-50 text-parkea-600">
-                            <Banknote className="h-5 w-5" aria-hidden="true" />
-                        </span>
-                        <div>
-                            <p className="text-caption text-neutral-600">Tarifa por hora de {typePlural}</p>
-                            <p className="font-mono text-subtitle-sm text-neutral-900">{formatCurrency(hourlyRate)}</p>
-                        </div>
-                    </div>
-                )}
-            </div>
+            {zoneCard}
 
             <ZoneHours zone={zone} entry={startDateTime ?? combineDateTime(form.startDate, '12:00')} />
 
             {zone.isActive === false && (
-                <p id="zone-inactive-notice" role="alert" className="mt-6 rounded-md bg-danger-soft px-3 py-2 text-body text-danger">
+                <p id="zone-inactive-notice" role="alert" className="motion-safe:animate-fade-in mt-6 rounded-md bg-danger-soft px-3 py-2 text-body text-danger">
                     {translateError('ZONE_INACTIVE')}
                 </p>
             )}
 
             {pendingBalance && serverErrorCode !== 'PENDING_BALANCE' && (
-                <div role="alert" className="mt-6 flex flex-col items-start gap-2 rounded-md bg-danger-soft px-3 py-2">
+                <div role="alert" className="motion-safe:animate-fade-in mt-6 flex flex-col items-start gap-2 rounded-md bg-danger-soft px-3 py-2">
                     <p className="text-body text-danger">{translateError('PENDING_BALANCE')}</p>
                     <Link to="/reservations" className="rounded-md border border-danger px-3 py-1 text-caption text-danger transition-colors hover:bg-white">
                         Ver mis reservas
@@ -673,7 +754,7 @@ export default function ReserveSpot() {
 
                 <div className="mt-6 space-y-6">
                     {vehiclesError && (
-                        <div role="alert" className="flex items-center justify-between gap-3 rounded-md bg-danger-soft px-3 py-2">
+                        <div role="alert" className="motion-safe:animate-fade-in flex items-center justify-between gap-3 rounded-md bg-danger-soft px-3 py-2">
                             <p className="text-caption text-danger">{loadErrorText('No pudimos cargar tus vehículos.', vehiclesError, null)}</p>
                             <button
                                 type="button"
@@ -902,7 +983,7 @@ export default function ReserveSpot() {
                                                 <p className="text-caption text-neutral-600">Costo total estimado</p>
                                                 <p className="font-mono text-body font-medium text-neutral-900">{formatCurrency(estimatedCost)}</p>
                                                 <p className="text-caption text-neutral-600">
-                                                    (Tarifa: {formatCurrency(hourlyRate)} x {hoursLabel} {hoursLabel === '1' ? 'hora' : 'horas'})
+                                                    (Tarifa: {formatCurrency(hourlyRate)} x {hoursLabel})
                                                 </p>
                                             </>
                                         )}
@@ -918,7 +999,7 @@ export default function ReserveSpot() {
                     </p>
 
                     {serverErrorCode && (
-                        <div role="alert" className="flex flex-col items-center gap-2 rounded-md bg-danger-soft px-3 py-2 text-center">
+                        <div role="alert" className="motion-safe:animate-fade-in flex flex-col items-center gap-2 rounded-md bg-danger-soft px-3 py-2 text-center">
                             <p className="text-caption text-danger">{translateError(serverErrorCode)}</p>
                             {/* HU-27 AC-11 and #299: the balance and the reservations waiting for payment are paid from the list of reservations */}
                             {(serverErrorCode === 'PENDING_BALANCE' || serverErrorCode === 'TOO_MANY_PENDING_RESERVATIONS') && (
@@ -946,13 +1027,15 @@ export default function ReserveSpot() {
                         type="submit"
                         aria-disabled={submitting || zone.isActive === false || undefined}
                         aria-describedby={zone.isActive === false ? 'zone-inactive-notice' : undefined}
-                        className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                        className="press flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2 text-label text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                     >
                         <CalendarCheck className="h-4 w-4" aria-hidden="true" />
                         {submitting ? 'Reservando…' : 'Reservar cupo'}
                     </button>
                 </div>
             </form>
+
+            {reviewsSection}
         </div>
     );
 }

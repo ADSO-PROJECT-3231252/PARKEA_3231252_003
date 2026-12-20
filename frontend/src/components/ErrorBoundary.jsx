@@ -2,6 +2,7 @@ import { Component } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Home, RefreshCw } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { homeOf } from '../utils/sessionKind';
 
 const FOCUS_RING =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parkea-600 focus-visible:ring-offset-2';
@@ -12,7 +13,8 @@ const FOCUS_RING =
 // that failed.
 function PageError() {
     const { user } = useAuth();
-    const homeLink = user?.role === 'admin' ? '/admin/dashboard' : '/';
+    // #482: the start of the role and the kind of session
+    const homeLink = homeOf(user);
 
     return (
         <main className="flex min-h-screen flex-col items-center justify-center bg-neutral-50 px-4 py-10 text-center">
@@ -35,7 +37,7 @@ function PageError() {
                 {/* The transparent border gives it the height of "Recargar" */}
                 <Link
                     to={homeLink}
-                    className={`flex items-center gap-2 rounded-md border border-transparent bg-parkea-600 px-5 py-2.5 text-label text-white transition-colors hover:bg-parkea-700 ${FOCUS_RING}`}
+                    className={`press flex items-center gap-2 rounded-md border border-transparent bg-parkea-600 px-5 py-2.5 text-label text-white transition-colors hover:bg-parkea-700 ${FOCUS_RING}`}
                 >
                     <Home className="h-4 w-4" aria-hidden="true" />
                     Volver al inicio

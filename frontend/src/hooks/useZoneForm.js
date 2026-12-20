@@ -15,8 +15,10 @@ import { DAYS } from '../utils/zoneHours';
 
 // State of the zone form, shared by create (HU-20) and edit (HU-21): the
 // values, the error of each field, the error that has no field, and the link
-// between the coordinate fields and the map.
-export default function useZoneForm(initialForm = EMPTY_ZONE_FORM) {
+// between the coordinate fields and the map. HU-33: a screen with more fields
+// after the zone ones (the NIT and the description of a parking request)
+// gives their names in `extraFields`, in the order they are on screen.
+export default function useZoneForm(initialForm = EMPTY_ZONE_FORM, { extraFields = [] } = {}) {
     const [form, setForm] = useState(initialForm);
     const [errors, setErrors] = useState({});
     const [serverError, setServerError] = useState('');
@@ -150,13 +152,14 @@ export default function useZoneForm(initialForm = EMPTY_ZONE_FORM) {
 
     // Shows the errors of the form and focuses the first one on screen.
     const showErrors = (newErrors) => {
-        pendingFocus.current = ZONE_FIELDS.find((f) => newErrors[f]);
+        pendingFocus.current = [...ZONE_FIELDS, ...extraFields].find((f) => newErrors[f]);
         setErrors(newErrors);
     };
 
     // Shows a failed save: under its field when it has one, or on top.
-    const showApiError = (err) => {
-        const { fields, general } = mapZoneApiError(err, form);
+    // HU-33: a parking request maps its own fields too (mapRequestApiError).
+    const showApiError = (err, mapError = mapZoneApiError) => {
+        const { fields, general } = mapError(err, form);
         if (fields) {
             showErrors(fields);
         } else {

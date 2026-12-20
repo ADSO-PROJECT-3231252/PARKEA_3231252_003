@@ -400,8 +400,9 @@ describe('The boxes of the confirmation with a bigger text (#465)', () => {
         renderScreen();
 
         // Assert
+        // #551: the spot is in a column of the box, which it never goes out of
         const spot = (await screen.findAllByText('Cupo asignado'))[0].closest('.flex');
-        expect(spot).toHaveClass('flex', 'max-w-full', 'shrink-0');
+        expect(spot).toHaveClass('flex', 'min-w-0');
         expect(screen.getByRole('link', { name: /Ver en el mapa/ })).toHaveClass('max-w-full', 'shrink-0');
         expect(screen.getByRole('button', { name: /Copiar/ })).toHaveClass('max-w-full', 'shrink-0');
         const total = screen.getByText('Total a pagar').parentElement;
@@ -412,5 +413,135 @@ describe('The boxes of the confirmation with a bigger text (#465)', () => {
         expect(total.lastElementChild).toHaveTextContent(/^\$\s4\.000$/);
         expect(total.lastElementChild).toHaveClass('min-w-0', 'wrap-anywhere');
         expect(total.lastElementChild).not.toHaveClass('whitespace-nowrap');
+    });
+});
+
+// #551: "Cupo asignado" starts where "Salida" starts, with its icon at the
+// top, and the state never leaves the card
+describe('The rows of "Detalles de la reserva" (#551)', () => {
+    // The block of a datum of the box (its icon and its texts) by its label
+    const block = (label) => screen.getAllByText(label)[0].closest('.flex');
+    const rows = () => document.querySelector('[data-reservation-rows]');
+
+    test('the zone and the spot, and the entry and the exit, share the two columns of the box from 27rem', async () => {
+        // Act
+        answer();
+        renderScreen();
+        await screen.findAllByText('Cupo asignado');
+
+        // Assert: the columns are chosen by the width of the box
+        expect(rows().closest('.rounded-lg')).toHaveClass('@container');
+        expect(rows()).toHaveClass('grid', 'grid-cols-1', 'gap-x-6', '@min-[27rem]:grid-cols-[minmax(0,1fr)_fit-content(50%)]');
+        // "Cupo asignado" and "Salida" are the second column of their rows,
+        // which take the columns of the box (subgrid)
+        for (const [left, right] of [['Zona', 'Cupo asignado'], ['Entrada', 'Salida']]) {
+            const row = block(right).parentElement;
+            expect(row.parentElement).toBe(rows());
+            expect(row).toHaveClass('col-span-full', 'grid', 'grid-cols-subgrid', 'items-start', 'gap-y-3');
+            expect([...row.children]).toEqual([block(left), block(right)]);
+        }
+        // the code, the vehicle and the duration take the whole row
+        expect([...rows().children]).toHaveLength(5);
+        for (const row of rows().children) expect(row).toHaveClass('col-span-full');
+    });
+
+    test('the icon of "Cupo asignado" is at the top, as the one of "Salida"', async () => {
+        // Act
+        answer({ spotVehicleType: 'truck' });
+        renderScreen();
+        await screen.findAllByText('4 · Vehículo pesado');
+
+        // Assert
+        for (const label of ['Cupo asignado', 'Salida']) {
+            expect(block(label)).toHaveClass('flex', 'min-w-0', 'items-start', 'gap-3');
+            expect(block(label)).not.toHaveClass('items-center', 'shrink-0');
+        }
+        // a long spot breaks between its words inside its column
+        expect(screen.getAllByText('4 · Vehículo pesado')[0]).toHaveClass('break-words');
+    });
+
+    test('the latest end of an open stay wraps inside the column of the exit', async () => {
+        // Act
+        answer({ endTime: null, openEnded: true, durationHours: null });
+        renderScreen();
+
+        // Assert
+        expect(await screen.findByText('Sin hora de salida')).toBeInTheDocument();
+        expect(screen.getByText(/^Termina a más tardar el/)).toHaveClass('break-words');
+        expect(block('Salida')).toHaveClass('flex', 'min-w-0', 'items-start');
+        expect(block('Salida').parentElement).toHaveClass('grid-cols-subgrid');
+    });
+
+    test('the state wraps inside the card instead of being cut', async () => {
+        // Act
+        answer();
+        renderScreen();
+        await screen.findAllByText('Cupo asignado');
+
+        // Assert
+        const state = screen.getAllByText('Pendiente de pago').find((element) => element.getAttribute('tabindex') === '-1');
+        expect(state).toHaveClass('flex', 'max-w-full', 'items-center');
+        expect(state).not.toHaveClass('shrink-0');
+        expect(state.querySelector('svg')).toHaveClass('shrink-0');
+    });
+});
+
+describe('Keyboard focus when an open stay ends automatically (#505)', () => {
+    const stay = {
+        status: 'Active',
+        openEnded: true,
+        holdExpiresAt: null,
+        startTime: at(-30 * MINUTE),
+        latestEndTime: at(MINUTE),
+        endTime: null,
+        durationHours: null,
+        paymentSummary: { ...reservation().paymentSummary, paidTotal: 2000 },
+    };
+
+    const finishAutomatically = async () => {
+        answer({
+            ...stay,
+            status: 'Finished',
+            endTime: stay.latestEndTime,
+            openStay: { usedMinutes: 31, chargedHours: 1, total: 2000, paid: 2000, balance: 0 },
+        });
+        await wait(MINUTE);
+    };
+
+    test('focuses the status when the focused finish button disappears', async () => {
+        // Arrange
+        answer(stay);
+        renderScreen();
+        const button = await screen.findByRole('button', { name: 'Terminar estadía' });
+        button.focus();
+        expect(button).toHaveFocus();
+
+        // Act
+        await finishAutomatically();
+
+        // Assert
+        expect(button).not.toBeInTheDocument();
+        expect(screen.getByText('Finalizada')).toHaveFocus();
+    });
+
+    test('focuses the status when the finish dialog closes after its opener disappears', async () => {
+        // Arrange
+        answer(stay);
+        renderScreen();
+        const opener = await screen.findByRole('button', { name: 'Terminar estadía' });
+        opener.focus();
+        fireEvent.click(opener);
+        const keep = screen.getByRole('button', { name: 'Seguir en mi cupo' });
+        expect(keep).toHaveFocus();
+
+        // Act
+        await finishAutomatically();
+        expect(opener).not.toBeInTheDocument();
+        expect(keep).toHaveFocus();
+        fireEvent.keyDown(document, { key: 'Escape' });
+
+        // Assert
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+        expect(screen.getByText('Finalizada')).toHaveFocus();
     });
 });

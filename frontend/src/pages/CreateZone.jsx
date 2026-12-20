@@ -4,13 +4,17 @@ import { X, Save } from 'lucide-react';
 import { createZone } from '../services/zoneService';
 import { formatCurrency } from '../utils/format';
 import { VEHICLE_TYPES } from '../utils/vehicleTypes';
-import { ZONE_LIMITS, validateZoneForm, buildZonePayload } from '../utils/zoneForm';
+import { ZONE_LIMITS, EMPTY_ZONE_FORM, validateZoneForm, buildZonePayload } from '../utils/zoneForm';
 import useZoneForm from '../hooks/useZoneForm';
 import ZoneFormFields from '../components/ZoneFormFields';
 
+// #531: the super admin can give the zone the phone of its parking lot
+// (HU-33 AC-09), optional and empty at the start
+const NEW_ZONE = { ...EMPTY_ZONE_FORM, contactPhone: '' };
+
 export default function CreateZone() {
     const navigate = useNavigate();
-    const zoneForm = useZoneForm();
+    const zoneForm = useZoneForm(NEW_ZONE);
     const { form, setServerError, showErrors, showApiError } = zoneForm;
     const [saving, setSaving] = useState(false);
 
@@ -43,6 +47,7 @@ export default function CreateZone() {
     const hints = {
         name: 'Nombre con el que los usuarios verán la zona. No puede repetirse.',
         address: 'Dirección exacta de la zona de parqueo.',
+        contactPhone: 'Celular de 10 dígitos. Los usuarios lo ven al reservar para llamar al parqueadero. Déjalo vacío si no quieres mostrar ninguno.',
     };
 
     // HU-31 AC-01: the line under the spots and the rate of each type
@@ -88,7 +93,7 @@ export default function CreateZone() {
                     <button
                         type="submit"
                         aria-disabled={saving || undefined}
-                        className="flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
+                        className="press flex items-center justify-center gap-2 rounded-md bg-parkea-600 px-5 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-parkea-600"
                     >
                         <Save className="h-4 w-4" aria-hidden="true" />
                         {saving ? 'Guardando…' : 'Guardar zona'}

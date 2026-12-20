@@ -9,6 +9,7 @@ import { todayHoursLabel } from '../utils/zoneHours';
 import { buildPinHtml } from '../utils/zonePin';
 import { vehicleTypePlural } from '../utils/vehicleTypes';
 import ZoneTypeSpots from './ZoneTypeSpots';
+import ZonePhoto from './ZonePhoto';
 import { motionStopped } from '../utils/a11yPrefs';
 import { useStillMap } from '../hooks/useStillMap';
 
@@ -83,6 +84,8 @@ function ZoneSummary({ zone, type, availability, onReserve }) {
 
     return (
         <div className="p-4 text-neutral-900" onKeyDown={handleKeyDown}>
+            {/* HU-35 AC-03: the small version of its photo, which opens large */}
+            <ZonePhoto zone={zone} className="mb-3 aspect-[2/1] w-full" />
             <div className="flex items-start gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-parkea-50 text-parkea-600">
                     <SquareParking className="h-5 w-5" aria-hidden="true" />
@@ -134,7 +137,7 @@ function ZoneSummary({ zone, type, availability, onReserve }) {
                 onClick={() => onReserve(zone)}
                 aria-label={`Reservar en ${zone.name}`}
                 aria-describedby={fullNow ? noteId : undefined}
-                className="mt-4 w-full rounded-md bg-parkea-600 px-4 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700"
+                className="press mt-4 w-full rounded-md bg-parkea-600 px-4 py-2.5 text-label font-medium text-white transition-colors hover:bg-parkea-700"
             >
                 Reservar
             </button>

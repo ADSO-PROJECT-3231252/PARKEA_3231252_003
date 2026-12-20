@@ -9,6 +9,8 @@ import { normalizeText } from '../utils/normalizeText';
 import { VEHICLE_TYPES, vehicleTypeLabel, vehicleTypePlural } from '../utils/vehicleTypes';
 import VehicleTypeIcon from '../components/VehicleTypeIcon';
 import ZoneTypeSpots from '../components/ZoneTypeSpots';
+import ZonePhoto from '../components/ZonePhoto';
+import ZoneRating from '../components/ZoneRating';
 import { loadErrorText, loadFailure } from '../utils/errorMessages';
 
 // HU-25: Leaflet is only downloaded when the map view is opened. If that
@@ -51,6 +53,8 @@ function ZoneCard({ zone, type, onReserve }) {
 
     return (
         <div className="@container flex flex-col rounded-lg border border-neutral-200 bg-white p-5">
+            {/* HU-35 AC-03: the small version of its photo, which opens large */}
+            <ZonePhoto zone={zone} className="mb-4 h-40 w-full" />
             <div className="flex items-start justify-between gap-3">
                 <h2 className="flex items-center gap-1.5 text-subtitle-sm font-display uppercase text-neutral-900">
                     <MapPin className="h-4 w-4 shrink-0 text-parkea-600" aria-hidden="true" />
@@ -63,6 +67,9 @@ function ZoneCard({ zone, type, onReserve }) {
             </div>
 
             {zone.address && <p className="mt-1 pl-[22px] text-body text-neutral-600">{zone.address}</p>}
+
+            {/* HU-36 (#491): the average of its visible reviews, or "Sin reseñas todavía" */}
+            <ZoneRating zone={zone} className="mt-1 pl-[22px]" />
 
             {/* HU-29 AC-06: the hours of today */}
             <p className="mt-2 flex items-start gap-1.5 text-body text-neutral-900">
@@ -81,7 +88,7 @@ function ZoneCard({ zone, type, onReserve }) {
                 onClick={() => onReserve(zone)}
                 aria-label={`Reservar en ${zone.name}`}
                 aria-describedby={fullNow ? noteId : undefined}
-                className="mt-4 w-full rounded-md bg-parkea-600 px-4 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
+                className="press mt-4 w-full rounded-md bg-parkea-600 px-4 py-2 text-label font-medium text-white transition-colors hover:bg-parkea-700"
             >
                 Reservar
             </button>
@@ -374,7 +381,7 @@ export default function Zones() {
 
             <div className="mt-6">
                 {mapFailed && view === 'list' && (
-                    <p role="alert" className="mb-4 flex items-center gap-2 rounded-md bg-warning-soft px-3 py-2 text-body text-warning">
+                    <p role="alert" className="motion-safe:animate-fade-in mb-4 flex items-center gap-2 rounded-md bg-warning-soft px-3 py-2 text-body text-warning">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         No pudimos cargar el mapa. Te mostramos la lista de zonas.
                     </p>
@@ -387,7 +394,7 @@ export default function Zones() {
                 )}
 
                 {!loading && error && (
-                    <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
+                    <div role="alert" className="motion-safe:animate-fade-in flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {loadErrorText('No pudimos cargar las zonas.', error)}

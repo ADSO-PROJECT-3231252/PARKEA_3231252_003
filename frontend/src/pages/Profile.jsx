@@ -227,7 +227,7 @@ export default function Profile() {
                 <title>Mi perfil | PARKEA</title>
                 <div className="max-w-4xl mx-auto">
                     <h1 className="font-display text-title text-neutral-900 uppercase">Mi perfil</h1>
-                    <div role="alert" className="mt-6 flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
+                    <div role="alert" className="motion-safe:animate-fade-in mt-6 flex flex-col items-start gap-3 rounded-lg border border-danger-soft bg-danger-soft p-5">
                         <p className="flex items-center gap-2 text-body text-danger">
                             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {loadErrorText('No pudimos cargar tu perfil.', loadError)}
@@ -291,12 +291,12 @@ export default function Profile() {
                             </div>
 
                             {profileServerError && (
-                                <p role="alert" className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2">
+                                <p role="alert" className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2">
                                     {profileServerError}
                                 </p>
                             )}
                             {profileSuccess && (
-                                <p role="status" className="text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2">
+                                <p role="status" className="motion-safe:animate-fade-in text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2">
                                     {profileSuccess}
                                 </p>
                             )}
@@ -398,12 +398,12 @@ export default function Profile() {
                         </p>
 
                         {pwServerError && (
-                            <p role="alert" className="text-caption text-danger bg-danger-soft rounded-md px-3 py-2">
+                            <p role="alert" className="motion-safe:animate-fade-in text-caption text-danger bg-danger-soft rounded-md px-3 py-2">
                                 {pwServerError}
                             </p>
                         )}
                         {pwSuccess && (
-                            <p role="status" className="text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2">
+                            <p role="status" className="motion-safe:animate-fade-in text-caption text-parkea-700 bg-parkea-50 rounded-md px-3 py-2">
                                 {pwSuccess}
                             </p>
                         )}
@@ -536,7 +536,7 @@ export default function Profile() {
                         <button
                             type="submit"
                             aria-disabled={saving || !hasChanges || undefined}
-                            className="inline-flex items-center justify-center gap-2 w-full max-w-md rounded-md
+                            className="press inline-flex items-center justify-center gap-2 w-full max-w-md rounded-md
                                 bg-parkea-600 text-white text-label font-medium px-6 py-2.5 hover:bg-parkea-700
                                 aria-disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-parkea-600"
                         >
