@@ -83,9 +83,16 @@ export default function TermsText({ headingLevel = 2 }) {
                         tarifas, el horario y, si los pones, su teléfono, el NIT o RUT y una foto. Sirven para revisar tu solicitud
                         y, si la aprobamos, para crear la zona de tu parqueadero.
                     </Item>
+                    <Item name="Tus invitaciones a administrar un parqueadero:">
+                        el parqueadero, quién te invitó, las fechas, tu respuesta y, si te invitó su administrador, si el super
+                        administrador la aprobó o la rechazó. Un administrador de parqueadero o el super administrador te invita
+                        escribiendo tu correo; solo guardamos la invitación si el correo es de una cuenta de PARKEA, y a quien invita
+                        nunca le decimos si lo es. Sirven para que decidas si administras ese parqueadero.
+                    </Item>
                     <Item name="Los correos de PARKEA:">
                         usamos tu correo para confirmarlo, para recuperar tu contraseña, para avisarte si tu solicitud de parqueadero
-                        fue aprobada o rechazada (con el motivo) y para enviarte la respuesta a tus PQRS.
+                        fue aprobada o rechazada (con el motivo), para avisarte si te invitan a administrar un parqueadero y para
+                        enviarte la respuesta a tus PQRS.
                     </Item>
                 </ul>
                 <p className={p}>
@@ -122,14 +129,16 @@ export default function TermsText({ headingLevel = 2 }) {
                 <ul className={list}>
                     <Item name="El super administrador de PARKEA">
                         ve los datos de todas las cuentas, los últimos pagos en su panel (con la reserva, el parqueadero y el nombre de
-                        quien reservó), las solicitudes de parqueadero con su NIT o RUT y su foto, las PQRS y el registro de los
-                        cambios que hacen los administradores. Los usa para atender las cuentas, las reservas, los parqueaderos y las
-                        solicitudes, y también puede ocultar una reseña.
+                        quien reservó), las solicitudes de parqueadero con su NIT o RUT y su foto, las invitaciones a administrar los
+                        parqueaderos, las PQRS y el registro de los cambios que hacen los administradores y de las respuestas a las
+                        invitaciones. Los usa para atender las cuentas, las reservas, los parqueaderos y las solicitudes, y también
+                        puede ocultar una reseña.
                     </Item>
                     <Item name="El administrador de un parqueadero">
                         ve, de cada reserva pagada para el día de hoy en su parqueadero, tu nombre corto (tu primer nombre y la inicial
                         de tu apellido, como «Laura M.»), tu teléfono y la placa de tu vehículo o el serial del marco de tu bicicleta,
-                        para recibirte y llamarte por esa reserva. No ve tu nombre completo, tu correo ni tu documento.
+                        para recibirte y llamarte por esa reserva. No ve tu nombre completo, tu correo ni tu documento. Si aceptas una
+                        invitación a administrar su parqueadero, ve tu nombre corto y el día en que la aceptaste, pero no tu correo.
                     </Item>
                     <Item name="Cualquier persona,">
                         aunque no tenga cuenta, ve el nombre, la dirección, la ubicación, el horario, las tarifas, el teléfono y la
@@ -152,6 +161,11 @@ export default function TermsText({ headingLevel = 2 }) {
                     personas ni placas. Después los cambias o los
                     quitas en «Mi parqueadero». El super administrador también puede cambiar o quitar el teléfono, y quitar la
                     foto. Tus respuestas a las reseñas también son públicas.
+                </p>
+                <p className={p}>
+                    Si invitas a alguien a administrar tu parqueadero, esa persona ve tu nombre corto en la invitación y en el correo
+                    que le llega. Los demás administradores de tu parqueadero ven tu nombre corto y desde qué día lo administras,
+                    pero no tu correo.
                 </p>
             </Section>
 
@@ -244,12 +258,16 @@ export default function TermsText({ headingLevel = 2 }) {
                         Una reseña queda mientras el parqueadero exista. En PARKEA no se edita ni se borra, pero puedes escribirnos
                         para que borremos la tuya. Una reseña que ocultamos deja de verse, pero se guarda.
                     </li>
+                    <li>
+                        Una invitación a administrar un parqueadero queda mientras tu cuenta exista, también después de responderla o
+                        de que venza, como registro de quién administra cada parqueadero.
+                    </li>
                 </ul>
                 <p className={p}>
                     Si pides que borremos tus datos, la cuenta se desactiva y tus datos se borran, también tus solicitudes de
-                    parqueadero, tus reseñas y tus PQRS, salvo el registro de tus reservas y pagos que las zonas necesitan para su
-                    historial, del que quitamos tu nombre, tu correo, tu teléfono y tu documento, y la prueba de las versiones de
-                    estos términos que aceptaste (artículo 17 de la Ley 1581).
+                    parqueadero, tus reseñas, tus PQRS y tus invitaciones, salvo el registro de tus reservas y pagos que las zonas
+                    necesitan para su historial, del que quitamos tu nombre, tu correo, tu teléfono y tu documento, y la prueba de las
+                    versiones de estos términos que aceptaste (artículo 17 de la Ley 1581).
                 </p>
             </Section>
 
@@ -267,6 +285,7 @@ export default function TermsText({ headingLevel = 2 }) {
                     <li>Las PQRS, también para tus consultas y reclamos sobre tus datos, y el correo con su respuesta.</li>
                     <li>La descripción de los vehículos y el serial del marco de las bicicletas.</li>
                     <li>Que guardamos cada versión de estos términos que aceptas.</li>
+                    <li>Las invitaciones a administrar un parqueadero y el correo que las avisa.</li>
                 </ul>
             </Section>
         </div>
