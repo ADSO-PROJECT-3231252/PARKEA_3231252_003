@@ -16,7 +16,7 @@ cd PARKEA_3231252_003
 git checkout develop
 ```
 
-`main` only has the first commit; the working code is in `develop`.
+`main` has the last release (`v0.5`, with its tag), and `develop` has the latest integrated work, which goes to `main` with each release. Work from `develop`.
 
 ## 3. Run the backend
 
@@ -31,7 +31,7 @@ Open `backend/.env` and fill in:
 
 - `DATABASE_URL`: your local MySQL user and password, for example `mysql://root:your_password@localhost:3306/parkea_db`. If the password has special characters, encode them (`$` → `%24`, `@` → `%40`). The user must be allowed to create databases.
 - `JWT_SECRET`: at least 32 characters, and not the example value of `.env.example`, which is public. Create one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` and paste it.
-- `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER`, `MAILTRAP_PASS`: the SMTP settings of your Mailtrap sandbox inbox. They send the email that confirms a new account and the password recovery email. Without them you can still sign in as the administrator, but a new account cannot be confirmed.
+- `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER`, `MAILTRAP_PASS`: the SMTP settings of your Mailtrap sandbox inbox. They send every email of PARKEA: the one that confirms a new account, the password recovery, the answer to a parking request, the invitation to administer a zone and the answer to a PQRS. Without them you can still sign in as the administrator, but a new account cannot be confirmed.
 - `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`: the email and password you want for the administrator. Write the password between the single quotes of `.env.example`, for example `PRIMARY_ADMIN_PASSWORD='...'`: without them, dotenv cuts it at a `#`, and it cannot have a single quote itself. It needs 8 to 20 characters, an uppercase letter, a number and a special character. Only the PARKEA team, who knows the password of the demo administrator `admin@parkea.com`, can leave both empty and keep `SEED_DEMO_ADMIN=true`: that password is not written in the repository, so anyone else fills in these two values.
 
 Install the dependencies, create the database and load the demo data:
@@ -105,6 +105,8 @@ npm test
 ```
 
 Every test is listed with ✓ when it passes. They are in `backend/tests/`.
+
+The backend integration tests (`npm run test:integration`, in `backend/tests/integration/`) do need MySQL: they run on the database of `TEST_DATABASE_URL`, whose name must end in `_test`, because they delete it and build it again (see Environment Variables in the [README](README.md)).
 
 The frontend tests use Jest and React Testing Library. They don't need the backend running.
 
