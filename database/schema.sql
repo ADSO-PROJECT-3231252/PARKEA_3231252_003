@@ -1,15 +1,18 @@
 -- PARKEA (SIGMUI) — Official database schema
 -- Written from a database built with the Sequelize migrations in
--- backend/src/migrations (49 migrations, up to
--- 20261213200000-create-zone-photos), with SHOW CREATE
--- TABLE, so it has the same tables, columns, defaults, indexes, foreign keys
--- and CHECK constraints. The 41st migration (#429) only rewrites saved data;
--- the 42nd (#391) adds the dates of reservations, payments and zones; the
--- 43rd to 45th (#480) add the role of the zone administrator, the table of
--- the administrators of each zone and the new actions of the change log;
--- the 46th and 47th (#483) add the three tables of the parking requests and
--- the phone of a zone; the 48th (#490) adds the reviews of the zones,
--- and the 49th (#489) the photo of a zone and the one of a request.
+-- backend/src/migrations (the 53 migrations of v0.5, up to
+-- 20261219100100-add-invitation-actions-to-admin-action-logs), with SHOW
+-- CREATE TABLE, so it has the same tables, columns, defaults, indexes,
+-- foreign keys and CHECK constraints. The 41st migration (#429) only rewrites
+-- saved data; the 42nd (#391) adds the dates of reservations, payments and
+-- zones; the 43rd to 45th (#480) add the role of the zone administrator, the
+-- table of the administrators of each zone and the new actions of the change
+-- log; the 46th and 47th (#483) add the three tables of the parking requests
+-- and the phone of a zone; the 48th (#490) adds the reviews of the zones; the
+-- 49th (#489) the photo of a zone and the one of a request; the 50th (#492)
+-- the PQRS; the 51st (#488) the history of the acceptances of the terms; and
+-- the 52nd and 53rd (#494) the invitations to administer a zone and their
+-- actions in the change log.
 -- The application's database is created with those migrations and
 -- seeders (see README); this file is the readable reference of the same
 -- design, and the comments explain each table.
@@ -52,6 +55,12 @@ CREATE TABLE `roles` (
 -- guardian_consent_at: only for TI, when the person declared that the legal
 -- representative authorized the processing of the data, with the same date
 -- as the terms. It stays when the person turns 18 and the document changes
+-- Every version that the account accepted is also kept in terms_acceptances
+-- (#488)
+-- #498: when the person asks to delete their data, the row stays, because
+-- reservations, the change log and terms_acceptances point to it, but it is
+-- deactivated and loses the name ("Cuenta eliminada"), the email, the phone,
+-- the document and the password
 CREATE TABLE `users` (
     `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `full_name` varchar(100) NOT NULL,
@@ -81,6 +90,9 @@ CREATE TABLE `users` (
 -- Relation: users (1) - (N) vehicles
 -- Soft delete: deleted_at is set instead of removing the row, so the booking
 -- history keeps showing the correct plate
+-- #498: deleting the data of an account removes its vehicles that no
+-- reservation uses; the ones of its reservations stay, deleted, without the
+-- serial and the description, and with the plate ELIMINADA (NULL for a bicycle)
 -- plate_active is NULL for deleted vehicles and MySQL allows several NULLs in
 -- a unique index, so a plate is unique only among vehicles that are not
 -- deleted: the plate of a deleted vehicle can be registered again (HU-10, AC-04)
@@ -368,8 +380,10 @@ CREATE TABLE `email_verification_tokens` (
 -- Relation: users (1) - (N) admin_action_logs, twice (admin and target)
 -- Relation: zones (1) - (N) admin_action_logs (target zone, HU-32)
 -- Audit trail of the changes made by administrators (HU-23, AC-14): roles
--- and account status, and since HU-32 (#480) the requests, the
--- administrators of each zone, the photos and the reviews. Some of these
+-- and account status, since HU-32 (#480) the requests, the administrators
+-- of each zone, the photos and the reviews, and since HU-38 (#494) the
+-- invitations to administer a zone, where admin_id is the account that
+-- acted, also a user who answers its invitation. Some of these
 -- point only to a zone, so target_user_id can be NULL, and the CHECK keeps
 -- an account or a zone in every row. RESTRICT keeps the trail even if an
 -- account or a zone is removed
@@ -378,7 +392,7 @@ CREATE TABLE `admin_action_logs` (
     `admin_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     `target_user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
     `target_zone_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
-    `action` enum('role_changed','status_changed','request_approved','request_rejected','zone_admin_added','zone_admin_removed','zone_photo_removed','review_hidden') NOT NULL,
+    `action` enum('role_changed','status_changed','request_approved','request_rejected','zone_admin_added','zone_admin_removed','zone_photo_removed','review_hidden','zone_admin_invited','zone_admin_invitation_accepted','zone_admin_invitation_rejected','zone_admin_invitation_approved') NOT NULL,
     `details` varchar(255) NOT NULL,
     `created_at` datetime NOT NULL,
     PRIMARY KEY (`id`),
@@ -420,7 +434,8 @@ CREATE TABLE `zone_admins` (
 -- The requests to register a parking lot (HU-33, #483). A user (or a zone
 -- admin who wants one more zone) sends the data of a zone; the super admin
 -- approves it, which creates the zone in one transaction (zone_id), or
--- rejects it with a reason. Requests are never deleted
+-- rejects it with a reason. Requests are never deleted, except with the data
+-- of their account (#498)
 -- pending_user_id is generated by MySQL: user_id while the request is
 -- Pending, NULL after. Its unique index keeps one Pending request per
 -- account, also when two are sent at the same moment
@@ -596,4 +611,109 @@ CREATE TABLE `zone_reviews` (
     CONSTRAINT `zone_reviews_hidden_fields` CHECK ((((`is_hidden` = 0) and (`hidden_at` is null)) or ((`is_hidden` = 1) and (`hidden_at` is not null)))),
     CONSTRAINT `zone_reviews_rating_range` CHECK ((`rating` between 1 and 5)),
     CONSTRAINT `zone_reviews_reply_fields` CHECK ((((`owner_reply` is null) and (`replied_at` is null)) or ((`owner_reply` is not null) and (`replied_at` is not null))))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 20. Table: pqrs
+-- Relations: users (1) - (N) pqrs, twice (the author and the super admin who
+-- answered), zones (1) - (N) pqrs
+-- HU-37 (#492): the petitions, complaints, claims and suggestions (Petition,
+-- Complaint, Claim and Suggestion) that a user sends to PARKEA, about a zone
+-- or not (zone_id can be NULL)
+-- status: New, InReview when the super admin marks it, and Answered, from
+-- New or InReview; an answered PQRS does not change again. answer and
+-- answered_at only when it is Answered (CHECK pqrs_status_fields)
+-- answered_by is the super admin who answered, NULL when that account is
+-- deleted. RESTRICT on user_id keeps the PQRS of an account; deleting the data
+-- of an account (#498) deletes its PQRS
+-- created_at keeps milliseconds: the lists show the newest first
+CREATE TABLE `pqrs` (
+    `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `type` enum('Petition','Complaint','Claim','Suggestion') NOT NULL,
+    `subject` varchar(100) NOT NULL,
+    `message` varchar(2000) NOT NULL,
+    `zone_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+    `status` enum('New','InReview','Answered') NOT NULL DEFAULT 'New',
+    `answer` varchar(2000) DEFAULT NULL,
+    `answered_by` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+    `answered_at` datetime DEFAULT NULL,
+    `created_at` datetime(3) NOT NULL DEFAULT (utc_timestamp(3)),
+    `updated_at` datetime NOT NULL DEFAULT (utc_timestamp()),
+    PRIMARY KEY (`id`),
+    KEY `zone_id` (`zone_id`),
+    KEY `answered_by` (`answered_by`),
+    KEY `pqrs_user_created` (`user_id`,`created_at`),
+    KEY `pqrs_status_created` (`status`,`created_at`),
+    CONSTRAINT `pqrs_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `pqrs_ibfk_2` FOREIGN KEY (`zone_id`) REFERENCES `zones` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `pqrs_ibfk_3` FOREIGN KEY (`answered_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `pqrs_status_fields` CHECK ((((`status` in (_utf8mb4'New',_utf8mb4'InReview')) and (`answer` is null) and (`answered_at` is null)) or ((`status` = _utf8mb4'Answered') and (`answer` is not null) and (`answered_at` is not null))))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 21. Table: terms_acceptances
+-- Relation: users (1) - (N) terms_acceptances
+-- #488: every version of the terms and the personal data policy that an
+-- account accepted, with its date, as the proof of the authorization (Ley 1581
+-- de 2012, article 17 b). users keeps only the last one, which the gate of the
+-- terms reads (#376), so a new version never loses the date of the old one. A
+-- row is never changed. Its migration copied the acceptances already in users
+-- guardian_consent_at: for TI, the declaration of the legal representative,
+-- only with the acceptance of the same moment (CHECK
+-- terms_acceptances_guardian_with_acceptance)
+-- The rows go with their account (CASCADE); deleting the data of an account
+-- (#498) keeps them as proof
+CREATE TABLE `terms_acceptances` (
+    `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `terms_version` varchar(20) NOT NULL,
+    `accepted_at` datetime NOT NULL,
+    `guardian_consent_at` datetime DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    KEY `terms_acceptances_user_accepted` (`user_id`,`accepted_at`),
+    CONSTRAINT `terms_acceptances_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `terms_acceptances_guardian_with_acceptance` CHECK (((`guardian_consent_at` is null) or (`guardian_consent_at` = `accepted_at`)))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 22. Table: zone_admin_invitations
+-- Relations: zones (1) - (N) zone_admin_invitations, users (1) - (N)
+-- zone_admin_invitations, three times (the invited account, who invited and
+-- the super admin who reviewed it)
+-- HU-38 (#494): a zone administrator (for their zones) or the super admin
+-- invites a registered account to administer a zone, and the account accepts
+-- or rejects it within 7 days (CHECK zone_admin_invitations_expires_in_7_days).
+-- An email without an account leaves no row
+-- requires_approval is 1 when a zone administrator invited: once the account
+-- accepts (Accepted), the super admin approves it (Approved) or rejects it
+-- (Rejected). Expired is saved only when someone answers it after its date.
+-- What each status keeps is in CHECK zone_admin_invitations_status_fields
+-- open_user_id is generated by MySQL: invited_user_id while the invitation is
+-- Pending or Accepted, NULL after. Its unique index keeps one open invitation
+-- for each zone and account, also when two are sent at the same moment
+-- invited_by and reviewed_by become NULL when that account is deleted; the
+-- zone and the invited account take their invitations with them (CASCADE)
+CREATE TABLE `zone_admin_invitations` (
+    `id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `zone_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `invited_user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `open_user_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin GENERATED ALWAYS AS (if((`status` in (_utf8mb4'Pending',_utf8mb4'Accepted')),`invited_user_id`,NULL)) VIRTUAL,
+    `invited_by` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+    `requires_approval` tinyint(1) NOT NULL,
+    `status` enum('Pending','Accepted','Rejected','Expired','Approved') NOT NULL DEFAULT 'Pending',
+    `expires_at` datetime NOT NULL,
+    `responded_at` datetime DEFAULT NULL,
+    `reviewed_by` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+    `reviewed_at` datetime DEFAULT NULL,
+    `created_at` datetime NOT NULL DEFAULT (utc_timestamp()),
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `zone_admin_invitations_one_open` (`zone_id`,`open_user_id`),
+    KEY `invited_by` (`invited_by`),
+    KEY `reviewed_by` (`reviewed_by`),
+    KEY `zone_admin_invitations_user_status` (`invited_user_id`,`status`),
+    KEY `zone_admin_invitations_review` (`requires_approval`,`status`,`responded_at`),
+    CONSTRAINT `zone_admin_invitations_ibfk_1` FOREIGN KEY (`zone_id`) REFERENCES `zones` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `zone_admin_invitations_ibfk_2` FOREIGN KEY (`invited_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `zone_admin_invitations_ibfk_3` FOREIGN KEY (`invited_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `zone_admin_invitations_ibfk_4` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `zone_admin_invitations_expires_in_7_days` CHECK ((`expires_at` = (`created_at` + interval 7 day))),
+    CONSTRAINT `zone_admin_invitations_status_fields` CHECK ((((`status` = _utf8mb4'Pending') and (`responded_at` is null) and (`reviewed_at` is null)) or ((`status` = _utf8mb4'Accepted') and (`requires_approval` = 1) and (`responded_at` is not null) and (`reviewed_at` is null)) or ((`status` = _utf8mb4'Approved') and (`responded_at` is not null) and ((`reviewed_at` is not null) = (`requires_approval` = 1))) or ((`status` = _utf8mb4'Rejected') and (`responded_at` is not null) and ((`reviewed_at` is null) or (`requires_approval` = 1))) or ((`status` = _utf8mb4'Expired') and (`responded_at` is null) and (`reviewed_at` is null))))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
