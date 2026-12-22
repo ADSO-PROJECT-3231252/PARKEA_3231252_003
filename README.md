@@ -44,7 +44,10 @@
 - Reserve a spot in advance to guarantee their space
 - Make simulated payments (no real money is charged)
 - Manage their registered vehicles
-- Administrators: manage zones and their opening hours, users, and view real-time metrics
+- Rate a zone after their stay and read the reviews of other users
+- Send a petition, complaint, claim or suggestion (PQRS) and follow its answer
+- Parking lot owners: ask to register their parking lot and, once it is approved, manage it as zone administrators, with its photo, today's reservations and the people they invite to help them
+- The super admin: manage zones and their opening hours, users, the parking requests, the reviews and the PQRS, and view real-time metrics
 
 The system is designed under a **MERN-like** architecture (React + Node.js + MySQL) with clear separation between frontend, backend, and persistence layer.
 
@@ -65,7 +68,7 @@ The system is designed under a **MERN-like** architecture (React + Node.js + MyS
 | **Stiven Sánchez** | Scrum Master (Sprint 4) · Developer | [@Stiven5-ctrl](https://github.com/Stiven5-ctrl) | `stiven_backend`, `stiven_frontend` |
 | **David León** | Scrum Master (Sprint 2) · Developer | [@David-Leon1089](https://github.com/David-Leon1089) | `leon_backend`, `leon_frontend` |
 | **Jhoan Almario** | Scrum Master (Sprint 3) · Developer | [@centinel117](https://github.com/centinel117) | `almario_backend`, `almario_frontend` |
-| **Julián Quintero** | Developer | [@JulianQuintero-02](https://github.com/JulianQuintero-02) | `julian_backend`, `julian_frontend` |
+| **Julián Quintero** | Scrum Master (Sprint 5) · Developer | [@JulianQuintero-02](https://github.com/JulianQuintero-02) | `julian_backend`, `julian_frontend` |
 
 > The Product Owner is the same for the whole project. The Scrum Master rotates every sprint.
 
@@ -103,8 +106,8 @@ Versions are the ranges declared in each `package.json`.
 | Helmet | ^8.3.0 | HTTP security headers |
 | CORS | ^2.8.6 | Cross-origin policy |
 | dotenv | ^17.4.2 | Loads the `.env` file |
-| express-rate-limit | ^8.7.1 | Attempt limits on sign-in, sign-up, password recovery and the verification email |
-| Nodemailer | ^10.1.7 | Verification and password recovery emails (Mailtrap on your computer, Resend on the published site) |
+| express-rate-limit | ^8.7.1 | Attempt limits on sign-in, sign-up, password recovery, the verification email, the password change, the parking requests, the photos, the reviews, the PQRS and the invitations |
+| Nodemailer | ^10.1.7 | The emails: verification, password recovery, the answer to a parking request, the invitation to administer a zone and the answer to a PQRS (Mailtrap on your computer, Resend on the published site) |
 | UUID | ^14.0.1 | Unique identifiers |
 | nodemon | ^3.1.14 | Auto-reload in development (dev dependency) |
 | Jest + Supertest | ^30.5.2 / ^7.3.1 | Backend tests (dev dependencies) |
@@ -137,16 +140,16 @@ PARKEA_3231252_003/
 │   │   ├── server.js         # Entry point (checks the variables and the DB connection, starts the jobs, listens)
 │   │   ├── 📁 assets/        # Logo that travels inside the emails
 │   │   ├── 📁 config/        # Sequelize config (reads DATABASE_URL) and the check of the variables at startup (checkEnv.js)
-│   │   ├── 📁 constants/     # Centralized error codes (errorCodes.js)
+│   │   ├── 📁 constants/     # Error codes (errorCodes.js), vehicle types and brands, PQRS types and statuses, version of the terms
 │   │   ├── 📁 controllers/   # Business logic (one per module)
 │   │   ├── 📁 jobs/          # Background jobs (reservation expiration and finalization)
 │   │   ├── 📁 middlewares/   # Auth, attempt limits (rateLimit.js) and express-validator rules (*.validator.js)
-│   │   ├── 📁 migrations/    # 49 Sequelize migrations: they create the database
-│   │   ├── 📁 models/        # Sequelize models (19 tables)
+│   │   ├── 📁 migrations/    # 53 Sequelize migrations: they create the database
+│   │   ├── 📁 models/        # Sequelize models (22 tables)
 │   │   ├── 📁 routes/        # API route definitions
 │   │   ├── 📁 seeders/       # Demo data: roles, zones, the primary administrator and the demo zone administrator
-│   │   ├── 📁 services/      # Rules shared by controllers (availability.js: the free spots of a zone for some hours)
-│   │   └── 📁 utils/         # Helpers (mailer and email layout, link and session tokens, simulated payment, stay pricing, zone hours, validation, the checks of a photo, log of server errors)
+│   │   ├── 📁 services/      # Rules shared by controllers: free spots for some hours (availability.js), vehicle types and creation of a zone, administrators of each zone, the zone admin panel, photos, reviews, open items of an account and deletion of its data (#498)
+│   │   └── 📁 utils/         # Helpers (mailer and email layout, link and session tokens, simulated payment, stay pricing, zone hours, validation, rules of plates, brands, names, phones and NIT, offensive words, the checks of a photo, history of the terms, log of server errors)
 │   ├── 📁 tests/             # Jest + Supertest tests (npm test)
 │   │   └── 📁 integration/   # Tests against a MySQL database (npm run test:integration)
 │   ├── 📁 scripts/           # CP-060 load test (prepare-cp060.js, load-cp060.js) and the deletion of the data of an account (delete-account-data.js, #498)
@@ -164,13 +167,14 @@ PARKEA_3231252_003/
 │   │   ├── App.jsx           # Router + AuthProvider
 │   │   ├── index.css         # Tailwind CSS + PARKEA theme (design tokens via @theme)
 │   │   ├── 📁 assets/        # Images, logos, illustrations
-│   │   ├── 📁 components/    # Shared UI (Header, Footer, Layout, AuthCard, ResendEmailButton, dialogs, FieldRow, MetricCard, ZoneMap, LocationPicker, ZoneFormFields, ZoneScheduleFields, and the terms: TermsText, TermsConsent, TermsGate, TermsCheck)
+│   │   ├── 📁 components/    # Shared UI (Header, Footer, Layout, AuthCard, dialogs, FieldRow, MetricCard, ZoneMap, LocationPicker, the zone form, the photos, the stars and reviews, "Mi parqueadero", the accessibility panel, and the terms: TermsText, TermsConsent, TermsGate, TermsCheck)
+│   │   ├── 📁 constants/     # Version of the terms (terms.js), the same as the backend
 │   │   ├── 📁 context/       # Global state (AuthContext)
-│   │   ├── 📁 hooks/         # Custom React hooks (useAuth, useZoneForm)
+│   │   ├── 📁 hooks/         # Custom React hooks (useAuth, useZoneForm, useZoneReviews, usePqrsList and others)
 │   │   ├── 📁 pages/         # Route-based views
-│   │   ├── 📁 routes/        # Route definitions and ProtectedRoute
+│   │   ├── 📁 routes/        # Route definitions and the guards (ProtectedRoute, GuestRoute, NotForAdminRoute)
 │   │   ├── 📁 services/      # API calls (Axios)
-│   │   ├── 📁 utils/         # Helpers: format, validators, error messages, statuses, open and extended stays, zone hours
+│   │   ├── 📁 utils/         # Helpers: format, validators, error messages, statuses, open and extended stays, zone hours, photos, reviews, PQRS, invitations, the session
 │   │   └── config.js         # Address of the API (VITE_API_URL)
 │   ├── 📁 tests/             # Jest + React Testing Library tests (npm test)
 │   ├── .env.example
@@ -181,7 +185,7 @@ PARKEA_3231252_003/
 │   └── vite.config.js
 │
 ├── 📁 database/
-│   ├── schema.sql            # Readable reference of the database design (19 tables)
+│   ├── schema.sql            # Readable reference of the database design (22 tables)
 │   └── README.md
 │
 ├── 📁 docs/
@@ -212,14 +216,15 @@ PARKEA_3231252_003/
 
 ### Pull request checks
 
-Open the pull request and select the **Checks** tab. The **CI** workflow has two jobs:
+Open the pull request and select the **Checks** tab. The **CI** workflow has three jobs:
 
 - **Frontend** installs dependencies, runs ESLint and Jest, and builds the frontend.
-- **Backend** installs dependencies, runs ESLint when the branch has the `lint` script (`backend` has it, and `develop` gets it with the next integration), and runs Jest.
+- **Backend** installs dependencies, runs ESLint and runs the Jest unit tests.
+- **Backend integration (MySQL)** (#381) installs dependencies and runs the integration tests (`npm run test:integration`) against a MySQL 8 database of its own, built from zero with the migrations and the seeders.
 
-A green check means all steps in that job passed. Pull requests to `develop` run both jobs. On pull requests to `frontend` or `backend`, only the matching job runs, so the other job appears as `skipped`. If a job shows a red X, open it and expand the failed step to read the error. For a Jest failure, look for `FAIL` in the **Run tests** log to find the test file and the failing assertion.
+A green check means all steps in that job passed. Pull requests to `develop` run the three jobs. Pull requests to `frontend` run only **Frontend**, and pull requests to `backend` run **Backend** and **Backend integration (MySQL)**; the jobs that do not run appear as `skipped`. If a job shows a red X, open it and expand the failed step to read the error. For a Jest failure, look for `FAIL` in the **Run tests** (or **Run the integration tests**) log to find the test file and the failing assertion.
 
-To check the five-minute target, open the workflow run summary and read the duration of each job. A job that runs for more than 10 minutes is stopped and shows a red X.
+To check the five-minute target, open the workflow run summary and read the duration of each job. **Frontend** and **Backend** are stopped after 10 minutes and **Backend integration (MySQL)** after 15, and a stopped job shows a red X.
 
 ---
 
@@ -262,7 +267,7 @@ npx sequelize-cli db:migrate
 npx sequelize-cli db:seed:all
 ```
 
-> The 49 migrations create the 19 tables: roles, users, vehicles, zones, zone_schedules, zone_vehicle_types, parking_spots, reservations, payments, password_reset_tokens, email_verification_tokens, admin_action_logs, zone_admins, zone_requests, zone_request_vehicle_types, zone_request_schedules, zone_photos, zone_request_photos and zone_reviews.
+> The 53 migrations create the 22 tables: roles, users, vehicles, zones, zone_schedules, zone_vehicle_types, parking_spots, reservations, payments, password_reset_tokens, email_verification_tokens, admin_action_logs, zone_admins, zone_requests, zone_request_vehicle_types, zone_request_schedules, zone_photos, zone_request_photos, zone_reviews, pqrs, terms_acceptances and zone_admin_invitations.
 > The seeders add the `admin`, `user` and `zone_admin` roles, 4 demo zones open 24 hours with their vehicle types and their parking spots, and the primary administrator, already verified, which accepts the terms the first time it signs in (#376). It gets the email and password of `PRIMARY_ADMIN_EMAIL` and `PRIMARY_ADMIN_PASSWORD`. With both empty and `SEED_DEMO_ADMIN=true` (the value of `.env.example`), it is the demo administrator `admin@parkea.com`, whose password the repository does not keep: demo mode is for the PARKEA team, who knows it, and anyone else sets the two values. Demo mode also adds the demo zone administrator `zona@parkea.com`, of the zone Centro, with the same password (HU-32). With neither, the seeders stop and create no administrator (see Environment Variables).
 > A new account accepts the terms with the checkbox of the sign-up, and must confirm its email before signing in. On your computer the email arrives in your Mailtrap inbox, so fill in the `MAILTRAP_*` variables (see Environment Variables).
 
@@ -329,7 +334,8 @@ JWT_EXPIRES_IN=1h
 # CORS: address of the frontend
 FRONTEND_URL=http://localhost:5173
 
-# Emails (verification and password recovery): Mailtrap on your computer
+# Emails (verification, password recovery, parking requests, invitations and
+# PQRS answers): Mailtrap on your computer
 MAIL_FROM=
 MAILTRAP_HOST=sandbox.smtp.mailtrap.io
 MAILTRAP_PORT=2525
@@ -357,7 +363,7 @@ SEED_DEMO_ADMIN=true
 | `TEST_DATABASE_URL` | MySQL database of the integration tests only. Its name must end in `_test`: the tests delete it and build it again with the migrations and the seeders. Not needed to run the project or `npm test` |
 | `JWT_SECRET` / `JWT_EXPIRES_IN` | Signing and lifetime of the session token (default 1h). `JWT_SECRET` needs at least 32 characters and cannot be the example value of `.env.example`, which is public: without a valid one the API does not start (#378) |
 | `FRONTEND_URL` | Origin allowed by CORS, and address of the links in the emails (default `http://localhost:5173`) |
-| `MAILTRAP_*` | SMTP account for the verification and password recovery emails. On your computer, the Mailtrap sandbox: without it a new account cannot be confirmed. The published site uses Resend with the same names (see [docs/deployment.md](docs/deployment.md)) |
+| `MAILTRAP_*` | SMTP account for the emails: verification, password recovery, the answer to a parking request, the invitation to administer a zone and the answer to a PQRS. On your computer, the Mailtrap sandbox: without it a new account cannot be confirmed. The published site uses Resend with the same names (see [docs/deployment.md](docs/deployment.md)) |
 | `MAIL_FROM` | Sender of the emails. Leave it empty on your computer; the published site uses `no-reply@parkeaweb.me` |
 | `PRIMARY_ADMIN_EMAIL` / `PRIMARY_ADMIN_PASSWORD` | Email and password of the primary administrator that the seeders create on a new database. Set both or neither. The password needs 8 to 20 characters, an uppercase letter, a number and a special character. Write it between single quotes, as in `.env.example`: without them, dotenv cuts it at a `#`, and it cannot have a single quote itself |
 | `SEED_DEMO_ADMIN` | With `true` and both values above empty, the seeders create the demo administrator `admin@parkea.com`, only on a database of your computer (`localhost`, `127.0.0.1` or `::1`). With `true` they also create the demo zone administrator `zona@parkea.com`, of the zone Centro, with the same password (HU-32). It is for the PARKEA team, who knows its password: anyone else sets the two values above |
@@ -448,6 +454,7 @@ Base URL: `http://localhost:3000/api`. **Public**: no token. **Authenticated**: 
 | Vehicles | `PUT /vehicles/:id`, `PATCH /vehicles/:id/default` | User | HU-11, HU-12 |
 | Vehicles | `DELETE /vehicles/:id` (soft delete) | User | HU-13 |
 | Zones | `GET /zones`, `GET /zones/:id` (with the opening hours) | Public | HU-09, HU-29 |
+| Zones | `GET /zones/:id/availability` (the free spots of a vehicle type for some hours, before reserving) | Public | HU-14, HU-29, HU-31 |
 | Zones | `GET /zones/all` (a zone admin gets only its zones) | Admin, zone admin | HU-19, HU-32 |
 | Zones | `POST /zones` (with the opening hours and an optional `contactPhone`) | Admin | HU-20, HU-29, HU-33 |
 | Zones | `PUT /zones/:id` (with the opening hours and an optional `contactPhone`; a zone admin does not send the name, the address or the location) | Admin, zone admin | HU-21, HU-29, HU-32, HU-33 |
@@ -455,11 +462,13 @@ Base URL: `http://localhost:3000/api`. **Public**: no token. **Authenticated**: 
 | Zones | `GET /zones/:id/photo`, `GET /zones/:id/photo/thumbnail` (the photo and its small version, as files; `?v=` is the `photoVersion` of the zone) | Public | HU-35 |
 | Zones | `PUT /zones/:id/photo` (the photo and its small version in base64) | Zone admin | HU-35 |
 | Zones | `DELETE /zones/:id/photo` | Admin, zone admin | HU-35 |
+| Reviews | `GET /zones/:id/reviews` (the visible reviews of a zone and their replies, newest first) | Public | HU-36 |
 | Reservations | `POST /reservations` (inside the opening hours; with `openEnded: true` for a stay without an exit time) | User | HU-14, HU-27, HU-29 |
 | Reservations | `GET /reservations` (paginated), `GET /reservations/:id` | User | HU-15, HU-18 |
 | Reservations | `PATCH /reservations/:id/cancel` | User | HU-16 |
 | Reservations | `PATCH /reservations/:id/finish` (finish an open stay) | User | HU-27 |
 | Reservations | `PATCH /reservations/:id/extend` (extend a stay or switch it to an open stay, up to the closing time) | User | HU-28, HU-29 |
+| Reviews | `POST /reservations/:reservationId/review` (one review of a finished reservation) | User | HU-36 |
 | Payments | `POST /payments/:reservationId` | User | HU-17 |
 | Payments | `POST /payments/:reservationId/balance` (balance of an open stay) | User | HU-27 |
 | Dashboard | `GET /admin/dashboard` and `/admin/dashboard/{occupancy, payments-status, recent-payments, reservations-by-zone, alerts}` | Admin | HU-22 |
@@ -469,8 +478,17 @@ Base URL: `http://localhost:3000/api`. **Public**: no token. **Authenticated**: 
 | Parking requests | `GET /zone-requests/:id/photo`, `GET /zone-requests/:id/photo/thumbnail` (the photo of one of my requests while it is Pending) | User | HU-35 |
 | Parking requests | `GET /admin/zone-requests?status=`, `POST /admin/zone-requests/:id/approve` (creates the zone and makes the account its zone admin), `POST /admin/zone-requests/:id/reject` (with a reason) | Admin | HU-33 |
 | Parking requests | `GET /admin/zone-requests/:id/photo`, `GET /admin/zone-requests/:id/photo/thumbnail` (the photo of a Pending request) | Admin | HU-35 |
+| Mi parqueadero | `GET /my-parking/zones/:id/summary` (spots taken now, reservations and income of today), `GET /my-parking/zones/:id/reservations` ("Reservas de hoy") | Zone admin | HU-34 |
+| Reviews | `POST /my-parking/reviews/:reviewId/reply` (one reply to a review of my zone) | Zone admin | HU-36 |
+| Reviews | `PATCH /admin/reviews/:reviewId/hide` | Admin | HU-36 |
+| PQRS | `POST /pqrs`, `GET /pqrs/mine` | User | HU-37 |
+| PQRS | `GET /admin/pqrs?status=`, `PATCH /admin/pqrs/:id/review` (status `InReview`), `PATCH /admin/pqrs/:id/answer` | Admin | HU-37 |
+| Invitations | `GET /my-parking/zones/:id/admins`, `POST /my-parking/zones/:id/invitations` (invite a registered account to administer my zone) | Zone admin | HU-38 |
+| Invitations | `GET /zone-invitations`, `POST /zone-invitations/:id/accept`, `POST /zone-invitations/:id/reject` (the invitations of my account) | User | HU-38 |
+| Invitations | `GET /admin/zones/:id/admins`, `POST /admin/zones/:id/invitations`, `DELETE /admin/zones/:zoneId/admins/:userId` (remove a zone admin from one zone) | Admin | HU-38 |
+| Invitations | `GET /admin/zone-invitations`, `POST /admin/zone-invitations/:id/approve`, `POST /admin/zone-invitations/:id/reject` (the invitations of a zone admin wait for the super admin) | Admin | HU-38 |
 
-Business errors come back as `{ "code": "...", "message": "..." }`. Validation errors come back as `{ "code": "VALIDATION_ERROR", "errors": [...] }`, without `message`: each item of `errors` names the field (`path`) and its message (`msg`), and an item about one day of the opening hours also has its `day`. The errors of a reservation outside the opening hours (`OUTSIDE_ZONE_HOURS`, `ZONE_CLOSED_THAT_DAY`) also bring `hours`, the hours of that day. A route that does not exist returns 404 `ROUTE_NOT_FOUND`. Sign-in, sign-up, password recovery, the verification email, the password change, the parking requests and the uploads of a photo have attempt limits and answer 429 `TOO_MANY_REQUESTS` when one is reached. The codes are listed in `backend/src/constants/errorCodes.js`, and the frontend shows them in Spanish with `translateError(code)`. Every endpoint, with its rules, its errors and the attempt limits, is described in [backend/API_REFERENCE.md](backend/API_REFERENCE.md).
+Business errors come back as `{ "code": "...", "message": "..." }`. Validation errors come back as `{ "code": "VALIDATION_ERROR", "errors": [...] }`, without `message`: each item of `errors` names the field (`path`) and its message (`msg`), and an item about one day of the opening hours also has its `day`. The errors of a reservation outside the opening hours (`OUTSIDE_ZONE_HOURS`, `ZONE_CLOSED_THAT_DAY`) also bring `hours`, the hours of that day. A route that does not exist returns 404 `ROUTE_NOT_FOUND`. Sign-in, sign-up, password recovery, the verification email, the password change, the parking requests, the uploads of a photo, the reviews, the PQRS and the invitations have attempt limits and answer 429 `TOO_MANY_REQUESTS` when one is reached. The codes are listed in `backend/src/constants/errorCodes.js`, and the frontend shows them in Spanish with `translateError(code)`. Every endpoint, with its rules, its errors and the attempt limits, is described in [backend/API_REFERENCE.md](backend/API_REFERENCE.md).
 
 ---
 
@@ -519,10 +537,11 @@ Colors are defined in `frontend/src/index.css` as Tailwind v4 custom CSS variabl
 ### Other Colors
 | Token | Hex | Use |
 |-------|-----|-----|
-| `gold-500` | `#F5C518` | Default vehicle star |
+| `gold-500` | `#F5C518` | Default vehicle star and the stars of the zone reviews (HU-36) |
 | `flag-yellow` | `#FCD116` | Colombian plate stripe |
 | `flag-blue` | `#003893` | Colombian plate stripe |
 | `flag-red` | `#CE1126` | Colombian plate stripe |
+| `illustration` | `#F1F8F1` | Background of the 404 page, the light green at the edges of its picture |
 
 > A color that is not in this palette is added as a new token in `@theme`, never as a loose value.
 
@@ -582,6 +601,14 @@ Each user story is an issue with its acceptance criteria, traceability and Defin
 | HU-28 | Extend Stay | @jhoanmarin227 | [#226](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/226) |
 | HU-29 | Parking Zone Opening Hours | @MichaelIsaza | [#242](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/242) |
 | HU-30 | Email Verification | @jhoanmarin227 | [#265](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/265) |
+| HU-31 | Vehicle Types per Parking Zone | @MichaelIsaza | [#416](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/416) |
+| HU-32 | Zone Administrator | @jhoanmarin227 | [#473](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/473) |
+| HU-33 | Parking Registration Requests | @jhoanmarin227 | [#474](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/474) |
+| HU-34 | Zone Administrator Panel | @MichaelIsaza | [#475](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/475) |
+| HU-35 | Photo of a Zone | @MichaelIsaza | [#476](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/476) |
+| HU-36 | Zone Reviews | @Stiven5-ctrl | [#477](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/477) |
+| HU-37 | PQRS (Petitions, Complaints, Claims and Suggestions) | @JulianQuintero-02 | [#478](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/478) |
+| HU-38 | Zone Administrator Invitations | @JulianQuintero-02 | [#479](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/issues/479) |
 
 ### Signed-in home and sign-out
 
@@ -590,7 +617,7 @@ Each user story is an issue with its acceptance criteria, traceability and Defin
 
 ### Terms and personal data (#376)
 
-`/terminos`, linked from the footer and the sign-up, has the terms and the personal data policy (Ley 1581 de 2012). The sign-up asks to accept them, and with `TI` also the authorization of the legal representative. An account that has not accepted the current version, user or administrator, sees them with "Aceptar" and "Cerrar sesión" before anything else. Requests about the data go to `contacto@parkeaweb.me` (see [docs/deployment.md](docs/deployment.md)).
+`/terminos`, linked from the footer and the sign-up, has the terms and the personal data policy (Ley 1581 de 2012). The sign-up asks to accept them, and with `TI` also the authorization of the legal representative. An account that has not accepted the current version, user or administrator, sees them with "Aceptar" and "Cerrar sesión" before anything else. The current version is 2.0 (#488, #565), and every version an account accepts is kept with its date in `terms_acceptances` (#488). Requests about the data go to `contacto@parkeaweb.me`, and the data of an account is deleted on request with `backend/scripts/delete-account-data.js` (#498, see [docs/deployment.md](docs/deployment.md)).
 
 ---
 
@@ -646,19 +673,23 @@ The work is managed with Scrum on the **PARKEA - Sprint Board** (Projects tab of
 | Sprint 3 | Nov 10 – Nov 23, 2026 | Version `v0.3`, deployed on Nov 23 |
 | Sprint 4 | Nov 24 – Dec 7, 2026 | Version `v0.4`, deployed on Dec 6 |
 | Feature freeze | Nov 24, 2026 | From this date only fixes. Some new features still entered in Sprint 4, because the instructor allowed it |
-| Final demo | To be confirmed | Demo and individual presentation. It was planned for Dec 1, 2026 |
+| Sprint 5 | Dec 8 – Dec 21, 2026 | Version `v0.5`, deployed on Dec 20. Feature freeze from Dec 18 |
+| Sprint 6 | 2027, to be confirmed | |
+| Final demo | 2027, to be confirmed | Demo and individual presentation. It was planned for Dec 1, 2026 |
 
 **Sprint 1 goal:** finish the reservation confirmation, the simulated payment, zone management and creation, user management and the zones map, and close the pending fixes of the stories already delivered.
 
 **Sprint 2 goal:** let users cancel a reservation, see their booking history, park without a chosen exit time and extend a stay (HU-16, HU-18, HU-27 and HU-28), and make the system more reliable with stronger validations and error handling, attempt limits, safe handling of simultaneous requests, real recovery emails and the first frontend tests.
 
+**Sprint 5 goal:** a third role, the zone administrator, for the owners of a parking lot: they ask to register it, and once the super admin approves it they manage only their own zones; and the reviews of the zones and the PQRS (HU-32 to HU-38).
+
 ### Technical Work Status
 
 | Task | Priority | Status |
 |------|----------|--------|
-| Integrate `backend` and `frontend` into `develop` | High | Done at the end of every sprint: `v0.1` (Sprint 1), `v0.2` (Sprint 2), `v0.3` (Sprint 3) and `v0.4` (Sprint 4) |
-| Automated testing (unit + integration) | High | In progress: Jest + Supertest in the backend since Sprint 1 and Jest + React Testing Library in the frontend since Sprint 2. At the end of Sprint 2: 105 backend tests and 77 frontend tests. Since #373 the backend also has integration tests against MySQL (`npm run test:integration`) |
-| Server/cloud deployment | Low | Done: published on Azure (App Service + Azure Database for MySQL), see [docs/deployment.md](docs/deployment.md). It runs `integration/sprint-4` |
+| Integrate `backend` and `frontend` into `develop` | High | Done at the end of every sprint: `v0.1` (Sprint 1), `v0.2` (Sprint 2), `v0.3` (Sprint 3), `v0.4` (Sprint 4) and `v0.5` (Sprint 5). Since `v0.4`, `develop` goes to `main` with each release |
+| Automated testing (unit + integration) | High | In progress: Jest + Supertest in the backend since Sprint 1 and Jest + React Testing Library in the frontend since Sprint 2; since #373 the backend also has integration tests against MySQL (`npm run test:integration`). At `v0.5`: 1918 backend unit tests, 622 backend integration tests and 2922 frontend tests, 5462 in 303 files, all passing (see the [Testing](https://github.com/ADSO-PROJECT-3231252/PARKEA_3231252_003/wiki/Testing) page of the wiki) |
+| Server/cloud deployment | Low | Done: published on Azure (App Service + Azure Database for MySQL), see [docs/deployment.md](docs/deployment.md). It runs `integration/sprint-5` (`v0.5`), deployed on December 20, 2026 |
 | Performance measurement | Medium | Done: the SRS load test CP-060 (under 3 seconds with 50 concurrent users) passed on December 2, 2026, against the local API (#384). See [CP-060 local load test](#cp-060-local-load-test). Not against the published site: its free plan has 60 CPU minutes a day |
 | API documentation (Swagger/OpenAPI) | Medium | Today the reference is the endpoint table above and [backend/API_REFERENCE.md](backend/API_REFERENCE.md) |
 

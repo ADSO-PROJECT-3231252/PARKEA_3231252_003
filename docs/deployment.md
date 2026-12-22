@@ -29,7 +29,7 @@ Notes:
 
 ## What runs where
 
-- The live site runs the code of the branch that was last deployed. For Sprint 4 that is `integration/sprint-4`.
+- The live site runs the code of the branch that was last deployed. For Sprint 5 that is `integration/sprint-5` (version `v0.5`), deployed on December 20, 2026. It is the same code as `main` and `develop`.
 - App changes follow the normal flow: personal branch, PR to `frontend` or `backend`, review, merge. To publish them, merge `frontend` and `backend` into the branch you deploy from, then deploy.
 - Changes for the hosted version follow the same flow. The encrypted database connection of `backend/src/config/config.js` is in `backend` too (#380): it is only used when `NODE_ENV` is `production`. A fix made directly in `develop` or in an integration branch goes back to its area branch through a pull request in the same sprint.
 - The version of each release (#508): before the integration of a sprint, write it in both `package.json` and their `package-lock.json`, with a pull request to `backend` and another to `frontend`. In each folder run, for example for Sprint 5, `npm version 0.5.0 --no-git-tag-version`: it changes both files and makes no commit or tag. The footer of the site shows it with the name of the release, the same as its tag on `main` (`0.5.0` is `v0.5`, and a later fix `0.5.1` is `v0.5.1`), so after a deploy anyone can tell which release is live. A fix released later, such as `v0.5.1`, first changes the version the same way (`npm version 0.5.1 --no-git-tag-version`) in both folders, also when the fix changes only one of them, so the footer and the tag say the same.
@@ -190,15 +190,38 @@ If the backend also changed, deploy the backend first.
 
 ## Database changes (migrations and seeders)
 
-New migrations must be run on the hosted database before (or right after) deploying the backend that needs them. From the repository root:
+New migrations must run on the hosted database right before deploying the backend that needs them: from the moment a migration changes a table, the old API may fail until the new one is deployed. So package the API first (step 2 of Deploy the backend), then migrate, then upload it (step 3).
+
+Before migrating:
+
+1. Make a copy of the hosted database in MySQL Workbench: **Server > Data Export**, mark `parkea_db`, **Export to Self-Contained File**, **Start Export**. The copy has real personal data: keep it only on your computer, outside the repository, and delete it when the deploy is checked.
+2. Read the new migrations and run, read-only (`SELECT`), the checks of their guards. Every count must be 0; if not, fix the data first.
+
+From the root of the repository:
 
 ```
 cd backend
 ```
 
+Ask for the database password without showing it or keeping it in the history. Do not edit the text between the quotes: it is only the question. Type the password when it appears (nothing is shown) and press Enter:
+
 ```
-export DATABASE_URL='mysql://parkeaadmin:<password>@parkea-db-sena.mysql.database.azure.com:3306/parkea_db'
+read -rs -p 'Database password: ' DB_PASS && export DB_PASS && echo
 ```
+
+Build the address. `encodeURIComponent` keeps symbols such as `@`, `#` or `/` of the password from breaking it. In Git Bash use `node.exe` here, not `node`: inside `$( )`, `node` fails with `stdout is not a tty` and the password stays empty.
+
+```
+export DATABASE_URL="mysql://parkeaadmin:$(node.exe -e "process.stdout.write(encodeURIComponent(process.env.DB_PASS))")@parkea-db-sena.mysql.database.azure.com:3306/parkea_db"
+```
+
+See which migrations are pending (it changes nothing):
+
+```
+npx sequelize-cli db:migrate:status --env production
+```
+
+Run them:
 
 ```
 npx sequelize-cli db:migrate --env production
@@ -227,16 +250,25 @@ Both values follow the rules of the sign-up: a valid email of at most 100 charac
 Always finish with:
 
 ```
-unset DATABASE_URL
+unset DATABASE_URL DB_PASS
 ```
+
+Never run `npm run db:reset` against the hosted database: it deletes the whole database.
 
 The database firewall only accepts the IP addresses listed in **parkea-db-sena > Networking**. If the commands fail with `ETIMEDOUT` or `ECONNREFUSED`, add your current IP there with **Add current client IP address** and save.
 
 The hosted database is separate from everyone's local database. Everything done on the live site stays there.
 
+Migrations applied to the hosted database:
+
+- End of Sprint 2 (November 9, 2026): `20261103080000-add-type-to-payments` and `20261103080100-add-open-ended-to-reservations`, for HU-27 and HU-28. With them it had the 21 migrations of `v0.2`.
+- End of Sprint 3 (November 23, 2026): the 12 from `20261111170000-add-email-verified-at-to-users` to `20261123100200-require-api-required-columns` (HU-30, #199, HU-29, #304, #373 and #372). With them it had the 33 migrations of `v0.3`. A copy of the database was made before, and the read-only checks were all 0.
+- Sprint 4 (December 6, 2026): the 8 from `20261124100000-create-zone-vehicle-types` to `20261205100000-write-vehicle-brands-as-the-list` (HU-31, #376, #428 and #429). With them it had the 41 migrations of `v0.4`. A copy of the database was made before.
+- Sprint 5 (December 20, 2026): the 12 from `20261210200000-add-dates-to-reservations-payments-and-zones` to `20261219100100-add-invitation-actions-to-admin-action-logs` (#391, HU-32, HU-33, HU-36, HU-35, HU-37, #488 and HU-38). With them it has the 53 migrations of `v0.5`. A copy of `parkea_db` was exported before, and a read-only check confirmed that none of the new tables existed (pull request #577).
+
 ## Email (Resend)
 
-Password recovery emails reach real inboxes through [Resend](https://resend.com). The code still reads the `MAILTRAP_*` names, so on our own computers those settings keep pointing to the Mailtrap sandbox and nothing changes there.
+Since Sprint 2 (card #241) the emails of the live site reach real inboxes through [Resend](https://resend.com). Today they are the password recovery, the email verification (HU-30), the answer to a parking request (HU-33), the invitation to administer a zone (HU-38) and the answer to a PQRS (HU-37). The code still reads the `MAILTRAP_*` names, so on our own computers those settings keep pointing to the Mailtrap sandbox and nothing changes there.
 
 Resend only sends from a domain verified in its account, so PARKEA has its own domain just for email.
 
@@ -329,7 +361,7 @@ Each request, with a MySQL client connected to `parkea-db-sena` and always on th
     ```
 
     It must answer `1 row(s) affected`. `guardian_consent_at` stays, as proof of the authorization given while the person was a minor, and so does the acceptance as a minor in `terms_acceptances` (#488). The next time the person uses PARKEA, the terms appear with the box for adults only, and nothing else works until they accept them. If another account already has that number, MySQL answers `Duplicate entry` and changes nothing: ask the person.
-- **Delete the data or revoke the authorization (#498):** run `backend/scripts/delete-account-data.js` from the folder `backend` of the deployed version, in a terminal with the `DATABASE_URL` of `parkea-db-sena` exported as for the migrations, and `unset DATABASE_URL` afterwards:
+- **Delete the data or revoke the authorization (#498):** run `backend/scripts/delete-account-data.js` from the folder `backend` of the deployed version, in a terminal with the `DATABASE_URL` of `parkea-db-sena` exported as for the migrations, and `unset DATABASE_URL DB_PASS` afterwards:
 
     ```bash
     NODE_ENV=production node scripts/delete-account-data.js EMAIL_OF_THE_ACCOUNT
@@ -359,6 +391,7 @@ To stop or start an app: web app, **Overview**, **Stop** or **Start**.
 | Login shows "El servidor no respondió. Intenta de nuevo en unos segundos" and the browser console says "blocked by CORS policy" | `FRONTEND_URL` in the backend is missing or different from the web app URL. Fix it and click Apply twice. |
 | `az: command not found` | VS Code was open while Azure CLI was installed. Close VS Code completely, or restart the computer. |
 | Migrations fail with `ETIMEDOUT` | Your IP is not in the database firewall. See Database changes. |
+| Migrations fail with `Access denied ... (using password: NO)` | `DATABASE_URL` has no password: `DB_PASS` was empty, or `node` was used instead of `node.exe` in Git Bash. Run the `read` and the `export` again. |
 | Creating a resource fails with "policy violation" | The region is not allowed. Use one of the allowed regions listed above. |
 | The recovery email does not arrive | Check the spam folder, then Resend > Emails. If it is not there, read the API log (row below) and look for `Could not send the recovery email`. If Resend is down or the domain expired, switch back to Mailtrap (see Email (Resend)). |
 | The website shows "Application Error" or does not open | The startup command is not `pm2 start /home/site/wwwroot/server.cjs --no-daemon`, or the zip has no `server.cjs` (it was built before #302). Check the startup command, build again and deploy. |
