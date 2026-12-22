@@ -39,6 +39,7 @@ After every `git pull` that brings frontend changes, run `npm ci` again, so any 
 - `src/assets/` — images and logos
 - `public/server.cjs` — serves the build in Azure with the security headers; Vite copies it into `dist` (see `docs/deployment.md`)
 - `public/a11y-init.js` — applies the display options of the accessibility panel before React renders (#431)
+- `public/robots.txt` — allows search engines to read the site
 - `tests/` — the Jest tests; `tests/setup.js` replaces `src/config.js` with a fixed API address, `tests/mocks/` replaces the CSS and the images, and `tests/helpers/` has data shared by several tests
 
 ## Running tests
